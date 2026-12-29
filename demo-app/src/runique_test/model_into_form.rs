@@ -9,7 +9,7 @@ use runique::{
     forms::constants::FORM_NAME_KEY,
     prelude::*,
     runique_test::{TestFailure, runique_test},
-    security::constants::CSRF_TOKEN_KEY,
+    security::csrf::CSRF_TOKEN_KEY,
     serde_json::json,
 };
 use sea_orm::{ColumnTrait, DbErr, ModelTrait, QuerySelect, Value, prelude::Decimal};

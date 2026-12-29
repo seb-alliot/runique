@@ -18,13 +18,13 @@
 use std::collections::HashSet;
 
 use runique::{
+    aliases::ADb,
     auth::user,
     macros::database::query::RuniqueQueryBuilder,
     sea_orm::{
         ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, DbBackend,
         EntityTrait, Schema, TransactionTrait,
     },
-    utils::ADb,
 };
 use serial_test::serial;
 

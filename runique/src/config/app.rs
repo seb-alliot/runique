@@ -6,9 +6,8 @@ use tera::{Tera, TeraResult};
 
 use crate::{
     component::Replacements,
-    config::{server::ServerConfig, static_files::StaticConfig},
+    config::{lang::SiteLangs, server::ServerConfig, static_files::StaticConfig},
     log::RuniqueLog,
-    middleware::lang::SiteLangs,
     security::password::PasswordConfig,
 };
 

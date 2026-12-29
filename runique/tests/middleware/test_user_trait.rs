@@ -9,7 +9,7 @@ use crate::helpers::pk::pk;
 // ═══════════════════════════════════════════════════════════════
 
 struct MockUser {
-    id: runique::schema::pk::Pk,
+    id: runique::schema::pk_type::Pk,
     username: String,
     email: String,
     is_active: bool,
@@ -17,7 +17,7 @@ struct MockUser {
 }
 
 impl RuniqueUser for MockUser {
-    fn user_id(&self) -> runique::schema::pk::Pk {
+    fn user_id(&self) -> runique::schema::pk_type::Pk {
         self.id
     }
     fn username(&self) -> &str {

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::{Router, routing::get};
-use runique::middleware::rate_limit::{RateLimiter, rate_limit_middleware};
+use runique::security::abuse::rate_limit::{RateLimiter, rate_limit_middleware};
 
 use crate::helpers::{assert::assert_status, request};
 
@@ -248,7 +248,7 @@ mod client_key {
         routing::get,
     };
     use http_body_util::BodyExt;
-    use runique::middleware::{ClientIp, RateLimiter, rate_limit_middleware};
+    use runique::security::{ClientIp, RateLimiter, rate_limit_middleware};
     use tower::ServiceExt;
 
     fn app(max: u32) -> Router {

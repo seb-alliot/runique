@@ -1,7 +1,7 @@
 // Tests pour sanitize_strict, sanitize_rich, sanitize
 // (complement to inline tests in sanitizer.rs)
 
-use runique::security::sanitizer::{sanitize, sanitize_rich, sanitize_strict};
+use runique::security::html::sanitizer::{sanitize, sanitize_rich, sanitize_strict};
 
 // ═══════════════════════════════════════════════════════════════
 // sanitize_strict — comportements de base

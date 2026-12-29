@@ -9,9 +9,9 @@ use std::error::Error;
 use sea_orm::DbErr;
 
 use crate::{
+    aliases::StrMap,
     security::password::{PasswordService, hash, password_get},
     translation::tf,
-    utils::aliases::StrMap,
 };
 
 /// Why a value from the form data can't be saved.

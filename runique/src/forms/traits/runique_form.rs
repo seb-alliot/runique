@@ -6,16 +6,17 @@ use sea_orm::{DbErr, sea_query::ValueType};
 use serde::Serialize;
 
 pub use crate::forms::{
-    form::Forms, renderer::FormRenderer, traits::form_field::FormField, validator::ValidationError,
+    form::{Forms, renderer::FormRenderer, validator::ValidationError},
+    traits::form_field::FormField,
 };
 use crate::{
+    aliases::{ATera, StrMap},
     forms::{
         data::column_value::column_value,
         fields::{FileSize, discard_staged_uploads},
     },
     http::Request,
     translation::t,
-    utils::aliases::{ATera, StrMap},
 };
 
 dyn_clone::clone_trait_object!(FormField);
@@ -92,7 +93,7 @@ pub trait RuniqueForm: FormAccess {
         let mut form = request.form::<Self>(name);
         // Not `is_submitted`: false for a GET form sent back empty, and what was
         // emptied would be filled again.
-        if !form.forms().sent_by(request) {
+        if !form.forms().sent_by(&request.prisme) {
             form.forms_mut().fill_from_model(model);
         }
         form

@@ -1,5 +1,5 @@
 // Tests pour CurrentUser (auth_session)
-use runique::auth::current_user::CurrentUser;
+use runique::auth::user::current_user::CurrentUser;
 
 use crate::helpers::pk::pk;
 

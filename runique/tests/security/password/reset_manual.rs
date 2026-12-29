@@ -9,11 +9,9 @@ mod support;
 use std::time::Duration;
 
 use runique::{
+    auth::reset_token,
     db::ADb,
-    security::{
-        password::{Manual, PasswordConfig, PasswordService, password_get},
-        reset_token,
-    },
+    security::password::{Manual, PasswordConfig, PasswordService, password_get},
 };
 
 #[tokio::test]

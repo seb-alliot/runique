@@ -7,8 +7,8 @@
 //! MEDIA_ROOT on success.
 use axum::http::Method;
 use runique::{
+    aliases::StrMap,
     forms::{Forms, fields::MediaField},
-    utils::aliases::StrMap,
 };
 
 fn victim(name: &str) -> std::path::PathBuf {

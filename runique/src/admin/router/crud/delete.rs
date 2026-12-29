@@ -11,12 +11,15 @@ use axum::{
 use crate::{
     admin::{
         builder::{registered::FormOutcome, site::AdminSite},
-        router::{failure, routes::AdminState, unknown_resource},
+        router::{
+            page_context::{failure, unknown_resource},
+            routes::AdminState,
+        },
     },
-    auth::current_user::CurrentUser,
+    aliases::AppResult,
+    auth::user::current_user::CurrentUser,
     http::request::Request,
     translation::t,
-    utils::aliases::AppResult,
 };
 
 /// Deletes row `id`, then goes back to the list: with the success, or with

@@ -1,10 +1,8 @@
 //! A row's key as one text: what the admin's addresses, its selections and
 //! the history name a row by.
-use crate::{auth::gate::PkOf, forms::data::column_value::column_value};
-use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, Iterable, PrimaryKeyArity, PrimaryKeyToColumn,
-    PrimaryKeyTrait, sea_query::FromValueTuple,
-};
+use sea_orm::{ColumnTrait, EntityTrait, Iterable, PrimaryKeyArity, PrimaryKeyToColumn};
+
+use super::PkOf;
 
 /// Between the values of a key of several columns.
 const BETWEEN: char = '~';
@@ -49,7 +47,7 @@ fn shown_as_is(byte: u8) -> bool {
 /// The `count` values [`join_key`] wrote in `text`; `None` when it isn't such
 /// a text.
 #[cfg(any(feature = "admin", test))]
-fn split_key(text: &str, count: usize) -> Option<Vec<String>> {
+pub(crate) fn split_key(text: &str, count: usize) -> Option<Vec<String>> {
     if count == 1 {
         return Some(vec![text.to_string()]);
     }
@@ -79,29 +77,6 @@ fn read_value(text: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// The key of `E` whose columns hold `values`, each read as its column does.
-/// `None` when there isn't one value per column, or one doesn't read.
-pub(crate) fn key_of_values<E: EntityTrait>(values: &[String]) -> Option<PkOf<E>> {
-    if values.len() != <PkOf<E> as PrimaryKeyArity>::ARITY {
-        return None;
-    }
-    let mut row = <E::ActiveModel as ActiveModelTrait>::default();
-    for (key, text) in E::PrimaryKey::iter().zip(values) {
-        let column = key.into_column();
-        let value = column_value(column.def().get_column_type(), text).ok()?;
-        row.try_set(column, value).ok()?;
-    }
-    // Set above in the types of the entity's own fields: the tuple reads back.
-    row.get_primary_key_value()
-        .map(<<E::PrimaryKey as PrimaryKeyTrait>::ValueType as FromValueTuple>::from_value_tuple)
-}
-
-/// The key [`join_key`] wrote in `text`.
-#[cfg(feature = "admin")]
-pub(crate) fn read_key<E: EntityTrait>(text: &str) -> Option<PkOf<E>> {
-    key_of_values::<E>(&split_key(text, <PkOf<E> as PrimaryKeyArity>::ARITY)?)
-}
-
 /// The values of the key `text` with the field of each, as its columns are
 /// named: what stands for them among an address's parameters.
 #[cfg(feature = "admin")]
@@ -127,40 +102,5 @@ pub(crate) fn key_in_row<E: EntityTrait>(row: &serde_json::Value) -> Option<Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn texts(values: &[&str]) -> Vec<String> {
-        values.iter().map(|v| v.to_string()).collect()
-    }
-
-    #[test]
-    fn a_key_of_one_column_is_its_value() {
-        for value in ["7", "a~b.c", "été, 1/2", ""] {
-            assert_eq!(join_key(&texts(&[value])), value);
-            assert_eq!(split_key(value, 1), Some(texts(&[value])));
-        }
-    }
-
-    #[test]
-    fn a_key_of_several_columns_reads_back_whatever_they_hold() {
-        for values in [
-            texts(&["111", "2026-12-20"]),
-            texts(&["", ""]),
-            texts(&["a~b", "c.d"]),
-            texts(&["été, 1/2", "..", "?x=1#y%20"]),
-        ] {
-            let text = join_key(&values);
-            assert_eq!(split_key(&text, values.len()), Some(values));
-        }
-        assert_eq!(join_key(&texts(&["111", "2026-12-20"])), "111~2026-12-20");
-        assert_eq!(join_key(&texts(&["a,b", "/"])), "a.2cb~.2f");
-    }
-
-    #[test]
-    fn a_text_that_is_no_key_reads_as_none() {
-        for text in ["111", "1~2~3", "1~.2", "1~.zz", "1~.+f", "1~a b", "1~.ff"] {
-            assert_eq!(split_key(text, 2), None, "{text}");
-        }
-    }
-}
+#[path = "tests/row_key.rs"]
+mod tests;

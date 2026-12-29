@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize, Serializer, ser::SerializeStruct};
 
 use super::{BoolChoice, Limit};
 use crate::{
-    component::form::{Field, FieldKey},
-    utils::aliases::{JsonMap, StrMap},
+    aliases::{JsonMap, StrMap},
+    component::keys::form::{Field, FieldKey},
 };
 
 /// Common configuration for a form field (name, label, value, error, HTML attributes).
@@ -235,37 +235,5 @@ fn declared_bound<S: Serializer>(bound: &f64, serializer: S) -> Result<S::Ok, S:
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn field(type_field: &str) -> FieldConfig {
-        let mut field = FieldConfig::new("f", type_field, Field::Text);
-        field.value = "typed-text".into();
-        field
-    }
-
-    #[test]
-    fn debug_shows_no_value() {
-        for type_field in ["text", "hidden", "password"] {
-            assert!(!format!("{:?}", field(type_field)).contains("typed-text"));
-        }
-    }
-
-    #[test]
-    fn only_a_password_is_serialized_without_its_value() {
-        let shown = |field: &FieldConfig| serde_json::to_value(field).unwrap()["value"].clone();
-        assert_eq!(shown(&field("text")), "typed-text");
-        assert_eq!(shown(&field("password")), "");
-        let mut key = field("text");
-        key.mark_password();
-        assert_eq!(shown(&key), "");
-    }
-
-    /// A field added to the struct must be added to `Serialize` too.
-    #[test]
-    fn what_is_serialized_is_read_back() {
-        let json = serde_json::to_value(field("text")).unwrap();
-        let read: FieldConfig = serde_json::from_value(json.clone()).unwrap();
-        assert_eq!(serde_json::to_value(read).unwrap(), json);
-    }
-}
+#[path = "tests/field_config.rs"]
+mod tests;

@@ -20,7 +20,7 @@ model! {
 
 #[cfg(test)]
 mod model_meta_tests {
-    use runique::auth::meta::ModelMeta;
+    use runique::auth::model_meta::ModelMeta;
 
     #[test]
     fn test_model_meta() {

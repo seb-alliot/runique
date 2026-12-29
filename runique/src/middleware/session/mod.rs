@@ -1,14 +1,9 @@
-//! Session management: stores (memory, DB), automatic cleanup, and the two
-//! middlewares that run right after the session layer.
-pub(crate) mod auth;
-pub mod cleaning_store;
-mod freed_memory;
-pub mod session_db;
-pub(crate) mod ttl_upgrade;
+//! The two middlewares that run right after the session layer. The stores are
+//! in [`auth::session::store`](crate::auth::session::store).
 
-pub(crate) use auth::auth_middleware;
+pub(crate) mod current_account;
+pub(crate) mod lifetime_upgrade;
+pub(crate) use current_account::auth_middleware;
 #[cfg(feature = "admin")]
-pub(crate) use auth::{AccountRead, read_account};
-pub use cleaning_store::CleaningMemoryStore;
-pub use session_db::RuniqueSessionStore;
-pub(crate) use ttl_upgrade::session_ttl_upgrade;
+pub(crate) use current_account::{AccountRead, read_account};
+pub(crate) use lifetime_upgrade::session_ttl_upgrade;

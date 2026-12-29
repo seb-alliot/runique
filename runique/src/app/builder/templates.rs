@@ -3,12 +3,12 @@
 use tera::Tera;
 
 #[cfg(feature = "admin")]
-use crate::app::staging::AdminStaging;
+use crate::admin::AdminStaging;
 use crate::{
+    aliases::ARlockmap,
     config::RuniqueConfig,
-    errors::build::BuildError,
+    errors::types::build_error::BuildError,
     templates::loader::{Integrity, TemplateLoader},
-    utils::aliases::ARlockmap,
 };
 
 /// Tera with every template of the project and of Runique, and the

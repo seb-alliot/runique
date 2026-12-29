@@ -8,13 +8,13 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
         traits::form_field::FormField,
     },
     translation::{t, tf},
-    utils::aliases::ATera,
 };
 
 /// ColorField - HTML5 color selector
@@ -47,7 +47,7 @@ field_base!(ColorField, label, required);
 #[async_trait]
 impl FormField for ColorField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -127,7 +127,7 @@ impl SlugField {
 #[async_trait]
 impl FormField for SlugField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -362,7 +362,7 @@ field_base!(IPAddressField, label, required, placeholder);
 #[async_trait]
 impl FormField for IPAddressField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {

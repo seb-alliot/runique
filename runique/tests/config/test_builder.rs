@@ -1,4 +1,4 @@
-//! Tests : app/builder.rs + errors/build.rs + app/staging/*.rs
+//! Tests : app/builder/app_builder.rs + errors/types/build_error.rs + app/staging/*.rs
 //!
 //! Couvre :
 //! - BuildError / BuildFailure / CheckError / CheckReport
@@ -12,14 +12,16 @@ use axum::{Router, routing::get};
 #[cfg(feature = "admin")]
 use runique::admin::AdminConfig;
 #[cfg(feature = "admin")]
-use runique::app::staging::AdminStaging;
+use runique::admin::AdminStaging;
 use runique::{
     app::{
         BuildError, BuildFailure, CheckError, CheckReport, RuniqueAppBuilder,
         staging::{CoreStaging, MiddlewareStaging, StaticStaging},
     },
-    config::{app::RuniqueConfig, server::ServerConfig},
-    middleware::PermissionsPolicyConfig,
+    config::{
+        app::RuniqueConfig,
+        server::{ServerConfig, headers::PermissionsPolicyConfig},
+    },
     translation::{Lang, with_lang},
 };
 use serial_test::serial;
@@ -758,7 +760,7 @@ fn test_admin_staging_disable_keeps_the_rest_of_the_config() {
 fn test_admin_staging_with_rate_limiter_is_kept() {
     let a = AdminStaging::new()
         .site_title("Back-office")
-        .with_rate_limiter(runique::middleware::security::rate_limit::RateLimiter::new());
+        .with_rate_limiter(runique::security::abuse::rate_limit::RateLimiter::new());
     assert!(a.config.rate_limiter.is_some());
     assert_eq!(a.config.site_title, "Back-office");
 }
@@ -850,7 +852,7 @@ fn test_admin_config_setters_keep_the_rest() {
     let c = AdminConfig::new()
         .site_title("Back-office")
         .prefix("/gestion")
-        .with_rate_limiter(runique::middleware::security::rate_limit::RateLimiter::new());
+        .with_rate_limiter(runique::security::abuse::rate_limit::RateLimiter::new());
     assert_eq!(c.site_title, "Back-office");
     assert_eq!(c.prefix, "/gestion");
     assert!(c.rate_limiter.is_some());

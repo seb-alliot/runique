@@ -1,8 +1,8 @@
 //! Tests : FormRenderer
 //! Couvre : add_js (validation de chemins), validate_js_path (règles de sécurité)
-//! Accès via runique::forms::renderer::FormRenderer (méthode pub)
+//! Accès via runique::forms::form::renderer::FormRenderer (méthode pub)
 
-use runique::forms::renderer::FormRenderer;
+use runique::forms::form::renderer::FormRenderer;
 
 /// Helper : crée un FormRenderer sans Tera (on ne teste que add_js)
 fn renderer() -> FormRenderer {

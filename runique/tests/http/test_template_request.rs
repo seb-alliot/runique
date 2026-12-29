@@ -15,9 +15,9 @@ use axum::{
     routing::get,
 };
 use runique::{
+    aliases::{AEngine, AppResult},
     http::{RequestExtensions, request::Request as TplRequest},
-    middleware::security::csrf::csrf_middleware,
-    utils::aliases::{AEngine, AppResult},
+    security::csrf::csrf_middleware,
 };
 use tera::Tera;
 use tower_sessions::{MemoryStore, SessionManagerLayer};

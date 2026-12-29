@@ -1,7 +1,7 @@
-//! Tests : macros/context/helper.rs
+//! Tests : macros/context/context_builder.rs
 //! Couvre : ContextBuilder::new, add, update, Deref, DerefMut
 
-use runique::macros::context::helper::ContextBuilder;
+use runique::macros::context::context_builder::ContextBuilder;
 use serde_json::json;
 
 // ═══════════════════════════════════════════════════════════════

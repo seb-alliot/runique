@@ -1,0 +1,254 @@
+use sea_orm::ActiveModelTrait;
+
+use super::*;
+
+fn row(key: &str, colonne: &str, read: bool, create: bool, update: bool) -> group_rights::Model {
+    group_rights::Model {
+        id: 0,
+        groupe_id: None,
+        user_id: None,
+        resource_key: key.into(),
+        colonne: colonne.into(),
+        can_create: create,
+        can_read: read,
+        can_read_own: false,
+        can_update: update,
+        can_update_own: false,
+        can_delete: colonne.is_empty() && update,
+        can_delete_own: false,
+    }
+}
+
+#[test]
+fn a_stored_grid_reads_back_as_it_was_written() {
+    let rows = [
+        row("notes", "title", true, false, true),
+        row("notes", "", true, true, true),
+        row("blog", "", true, false, false),
+    ];
+    assert_eq!(
+        describe(&from_rows(&rows)),
+        "blog (read) | notes (create, read, update, delete; title: read, update)"
+    );
+}
+
+#[test]
+fn a_change_inside_a_table_shows() {
+    let before = [row("notes", "", true, false, false)];
+    let after = [row("notes", "", true, false, true)];
+    assert_ne!(describe(&from_rows(&before)), describe(&from_rows(&after)));
+}
+
+#[test]
+fn what_opens_nothing_is_left_out() {
+    let grants = [
+        TableGrant {
+            resource_key: "ghost".into(),
+            table: TableRights::default(),
+            columns: vec![ColumnGrant {
+                column: "title".into(),
+                read: true,
+                ..Default::default()
+            }],
+        },
+        TableGrant {
+            resource_key: "notes".into(),
+            table: TableRights {
+                read: true,
+                ..Default::default()
+            },
+            columns: vec![ColumnGrant {
+                column: "body".into(),
+                ..Default::default()
+            }],
+        },
+    ];
+    assert_eq!(describe(&grants), "notes (read)");
+    assert_eq!(describe(&[]), "");
+}
+
+/// The grid read back from the base is the one sent: each table right on
+/// its own, a column with a single right kept, one without any left out.
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn every_right_of_the_grid_is_written() {
+    use crate::auth::gate::test_support::fixtures::pk;
+    let (db, actor) = grid_db().await;
+    let column = |name: &str, read, create, update| ColumnGrant {
+        column: name.into(),
+        read,
+        create,
+        update,
+    };
+    let grant = TableGrant {
+        resource_key: "notes".into(),
+        table: TableRights {
+            create: true,
+            read: true,
+            read_own: true,
+            update: true,
+            update_own: true,
+            delete: true,
+            delete_own: true,
+        },
+        columns: vec![
+            column("a", false, true, false),
+            column("b", false, false, true),
+            column("c", true, false, false),
+            column("d", false, false, false),
+        ],
+    };
+    set_admin_rights(&actor, pk(33), &[grant], &db)
+        .await
+        .unwrap();
+
+    let rows = group_rights::Entity::find()
+        .filter(group_rights::Column::UserId.eq(pk(33)))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        describe(&from_rows(&rows)),
+        "notes (create, read, read_own, update, update_own, delete, delete_own; \
+             a: create; b: update; c: read)"
+    );
+    assert_eq!(rows.len(), 4, "the table's row and three columns, not `d`");
+}
+
+/// The gate's fixture base with the groups' tables, and the dirigeant
+/// `boss` (32) who sets the grid of the admin `delegate` (33).
+#[cfg(feature = "sqlite")]
+async fn grid_db() -> (ADb, CurrentUser) {
+    use sea_orm::{ConnectionTrait, Schema};
+
+    use crate::auth::gate::test_support::fixtures::{db, pk};
+    let db = db().await;
+    let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
+    for table in [
+        schema.create_table_from_entity(group::Entity),
+        schema.create_table_from_entity(group_rights::Entity),
+    ] {
+        db.execute(&table).await.unwrap();
+    }
+    let actor = CurrentUser {
+        id: pk(32),
+        username: "boss".into(),
+        rang: Rang::Dirigeant,
+        groupes: Vec::new(),
+        droits: Vec::new(),
+    };
+    (db, actor)
+}
+
+/// The rows of group `id`, as the grid reads them.
+#[cfg(feature = "sqlite")]
+async fn group_grid(db: &ADb, id: i32) -> String {
+    let rows = group_rights::Entity::find()
+        .filter(group_rights::Column::GroupeId.eq(id))
+        .all(db)
+        .await
+        .unwrap();
+    describe(&from_rows(&rows))
+}
+
+/// Taking a right from an admin takes it from the groups he answers for,
+/// stored; a table he no longer has leaves them. A group answering to
+/// someone else keeps all of its rights.
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn a_right_taken_from_an_admin_is_taken_from_his_groups() {
+    use crate::auth::gate::test_support::fixtures::pk;
+    let (db, actor) = grid_db().await;
+    for (id, responsable) in [(1, pk(33)), (2, pk(32))] {
+        group::ActiveModel {
+            id: Set(id),
+            nom: Set(format!("g{id}")),
+            is_staff: Set(false),
+            responsable_id: Set(responsable),
+            repris_par: Set(None),
+            is_active: Set(true),
+        }
+        .insert(&db)
+        .await
+        .unwrap();
+        for (key, colonne) in [("notes", ""), ("notes", "a"), ("blog", "")] {
+            group_rights::ActiveModel {
+                groupe_id: Set(Some(id)),
+                user_id: Set(None),
+                resource_key: Set(key.into()),
+                colonne: Set(colonne.into()),
+                can_create: Set(true),
+                can_read: Set(true),
+                can_read_own: Set(false),
+                can_update: Set(true),
+                can_update_own: Set(false),
+                can_delete: Set(false),
+                can_delete_own: Set(false),
+                ..Default::default()
+            }
+            .insert(&db)
+            .await
+            .unwrap();
+        }
+    }
+    let before = group_grid(&db, 1).await;
+
+    // The admin keeps reading the notes and their column `a`, nothing else.
+    let grant = TableGrant {
+        resource_key: "notes".into(),
+        table: TableRights {
+            read: true,
+            ..Default::default()
+        },
+        columns: vec![ColumnGrant {
+            column: "a".into(),
+            read: true,
+            ..Default::default()
+        }],
+    };
+    set_admin_rights(&actor, pk(33), &[grant], &db)
+        .await
+        .unwrap();
+
+    assert_eq!(group_grid(&db, 1).await, "notes (read; a: read)");
+    assert_eq!(
+        group_grid(&db, 2).await,
+        before,
+        "another's group untouched"
+    );
+}
+
+/// The gate keeps the groups' floor even when the page is bypassed: a
+/// full right on the groups, for an admin, is refused whole.
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn an_admin_never_gets_a_full_right_on_the_groups() {
+    use crate::auth::gate::test_support::fixtures::pk;
+    let (db, actor) = grid_db().await;
+    let grant = |table: TableRights| TableGrant {
+        resource_key: resource_key::GROUPES.into(),
+        table,
+        columns: Vec::new(),
+    };
+    let full = grant(TableRights {
+        read: true,
+        ..Default::default()
+    });
+    assert!(
+        set_admin_rights(&actor, pk(33), &[full], &db)
+            .await
+            .is_err()
+    );
+    let floor = grant(TableRights {
+        create: true,
+        read_own: true,
+        update_own: true,
+        delete_own: true,
+        ..Default::default()
+    });
+    assert!(
+        set_admin_rights(&actor, pk(33), &[floor], &db)
+            .await
+            .is_ok()
+    );
+}

@@ -14,10 +14,10 @@ use axum::{
     routing::get,
 };
 use runique::{
+    aliases::AEngine,
     forms::{BodyRefusal, prisme_pipeline},
     http::RequestExtensions,
     security::csrf::CsrfToken,
-    utils::aliases::AEngine,
 };
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 
@@ -52,7 +52,7 @@ async fn full_app() -> Router {
         .route("/form", get(prisme_handler))
         .layer(middleware::from_fn_with_state(
             engine.clone(),
-            runique::middleware::security::csrf::csrf_middleware,
+            runique::security::csrf::csrf_middleware,
         ))
         .layer(middleware::from_fn_with_state(engine.clone(), full_inject))
         .layer(session_layer)

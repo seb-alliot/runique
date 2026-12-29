@@ -431,7 +431,7 @@ fn generate_model_meta(table: &str, secrets: &[Ident]) -> TokenStream2 {
         },
     };
     quote! {
-        impl ::runique::auth::meta::ModelMeta for Entity {
+        impl ::runique::auth::model_meta::ModelMeta for Entity {
             #rules
             const SECRET: &'static [Column] = &[#(Column::#secrets),*];
             type Form = Form;

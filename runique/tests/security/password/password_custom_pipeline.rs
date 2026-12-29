@@ -16,13 +16,10 @@ use std::{
 };
 
 use runique::{
-    auth::authenticate_user,
+    auth::{authenticate_user, reset_token},
     db::ADb,
     prelude::*,
-    security::{
-        password::{BaseHash, Manual, PasswordConfig, PasswordHasher, password_init},
-        reset_token,
-    },
+    security::password::{BaseHash, Manual, PasswordConfig, PasswordHasher, password_init},
 };
 
 use helpers::{db, framework_tables::USERS_DDL, pk::pk};

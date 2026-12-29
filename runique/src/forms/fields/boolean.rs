@@ -4,10 +4,10 @@ use sea_orm::Value;
 use serde::Serialize;
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{config::field_config::*, traits::form_field::*},
     translation::t,
-    utils::aliases::ATera,
 };
 
 /// Checkbox or radio input for boolean values.

@@ -194,7 +194,7 @@ The server's settings were spread over `config.server`, `config.security`, `conf
 
 **After**
 
-Everything is in `config.server`, one field per theme: `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `limits`, `delivery`. The builder's methods and the `.env` variables keep their names and effects. `MiddlewareConfig`, `config.middleware`, `config.security` and `engine.features` are gone. `SecurityConfig` now names the `security` theme (secret key, anti-bot field).
+Everything is in `config.server`, one field per theme: `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `request_size`, `delivery`. The builder's methods and the `.env` variables keep their names and effects. `MiddlewareConfig`, `config.middleware`, `config.security` and `engine.features` are gone. `SecurityConfig` now names the `security` theme (secret key, anti-bot field).
 
 | Before | After |
 | --- | --- |
@@ -204,7 +204,7 @@ Everything is in `config.server`, one field per theme: `listen`, `domains`, `ses
 | `config.security.enforce_https` | `config.server.tls.redirect_to_https` |
 | `config.security.acme_enabled`, `acme_domain`, `acme_email`, `acme_certs_dir` | `config.server.tls.certificate.automatic`, `.domain`, `.contact_email`, `.folder` |
 | `config.security.hsts_max_age`, `hsts_include_subdomains`, `hsts_preload` | `config.server.tls.strict_transport.max_age_seconds`, `.include_subdomains`, `.preload` |
-| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.limits.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
+| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.request_size.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
 | `engine.features.exclusive_login` | `engine.config.server.session.one_device_at_a_time` |
 | `engine.features.enable_cache`, `enable_debug_errors` | `engine.config.server.delivery.lets_browser_cache(dev)`, `.error_pages` |
 | `engine.features.enable_host_validation` | `engine.security.hosts.enabled` |

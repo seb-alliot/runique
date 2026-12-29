@@ -4,6 +4,7 @@ mod tests {
 
     use axum::http::Method;
     use runique::{
+        aliases::StrMap,
         forms::{
             fields::{boolean::BooleanField, number::NumericField, text::TextField},
             form::Forms,
@@ -12,7 +13,6 @@ mod tests {
                 runique_form::{FormAccess, RuniqueForm},
             },
         },
-        utils::aliases::StrMap,
     };
 
     // ── TextField ────────────────────────────────────────────────────────────────

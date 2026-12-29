@@ -428,11 +428,8 @@ fn test_auto_config_default_pas_de_hook() {
 // ── Written from cargo-mutants survivors (2026-10-02) ───────────────────────
 
 mod guarantees {
-    use runique::{
-        forms::{FormField, fields::TextField},
-        security::password::{
-            AutoConfig, BaseHash, PasswordConfig, PasswordHandler, PasswordService, dummy_hash,
-        },
+    use runique::security::password::{
+        AutoConfig, BaseHash, PasswordConfig, PasswordHandler, PasswordService, dummy_hash,
     };
     use serial_test::serial;
 
@@ -497,9 +494,6 @@ mod guarantees {
     impl PasswordHandler for Plain {
         fn name(&self) -> &str {
             "plain-handler"
-        }
-        fn create_field(&self, name: &str) -> Box<dyn FormField> {
-            Box::new(TextField::password(name))
         }
         fn validate_input(&self, _input: &str) -> Result<(), String> {
             Ok(())

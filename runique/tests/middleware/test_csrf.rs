@@ -1,6 +1,6 @@
 // Tests pour csrf middleware
 
-use runique::middleware::security::csrf::CsrfTokenFunction;
+use runique::security::csrf::CsrfTokenFunction;
 use tera::{Context, Function, State, Value};
 
 use crate::helpers::tera::{kwargs, no_kwargs};

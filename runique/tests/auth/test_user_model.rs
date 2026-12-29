@@ -2,7 +2,9 @@
 //! Couvre : RuniqueUser trait, BuiltinUserEntity (DB), schema()
 
 use runique::auth::{
-    BuiltinUserEntity, permissions::rank::Rang, user::Model, user_trait::RuniqueUser,
+    BuiltinUserEntity,
+    permissions::rank::Rang,
+    user::{Model, runique_user::RuniqueUser},
 };
 
 use crate::helpers::{db, pk::pk};

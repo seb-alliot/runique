@@ -1,4 +1,4 @@
-//! Tests : templates/static_tera.rs
+//! Tests : templates/filters/
 //! Couvre : register_asset_filters, mask_filter, csrf_filter, register_filter
 
 use std::{
@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use runique::{config::env::css_token, templates::register_asset_filters};
+use runique::{config::asset_token::css_token, templates::register_asset_filters};
 use tera::{Context, Tera};
 
 // ── Helper ────────────────────────────────────────────────────────────────────

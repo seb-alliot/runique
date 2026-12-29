@@ -2,7 +2,9 @@
 //! account, on a whole table (`colonne = ""`) or on one of its columns.
 use sea_orm::entity::prelude::*;
 
-use crate::schema::pk::Pk;
+#[cfg(feature = "admin")]
+use crate::auth::permissions::rights::Crud;
+use crate::schema::pk_type::Pk;
 
 /// SeaORM model for `eihwaz_groupes_droits`. Exactly one of `groupe_id` /
 /// `user_id` is set (CHECK). A column row only carries read/create/update
@@ -24,6 +26,36 @@ pub struct Model {
     pub can_update_own: bool,
     pub can_delete: bool,
     pub can_delete_own: bool,
+}
+
+#[cfg(feature = "admin")]
+impl Model {
+    /// Whether this row ticks `right`.
+    pub(crate) fn has(&self, right: Crud) -> bool {
+        match right {
+            Crud::Create => self.can_create,
+            Crud::Read => self.can_read,
+            Crud::ReadOwn => self.can_read_own,
+            Crud::Update => self.can_update,
+            Crud::UpdateOwn => self.can_update_own,
+            Crud::Delete => self.can_delete,
+            Crud::DeleteOwn => self.can_delete_own,
+        }
+    }
+
+    /// Ticks `right` on this row.
+    pub(crate) fn tick(&mut self, right: Crud) {
+        let flag = match right {
+            Crud::Create => &mut self.can_create,
+            Crud::Read => &mut self.can_read,
+            Crud::ReadOwn => &mut self.can_read_own,
+            Crud::Update => &mut self.can_update,
+            Crud::UpdateOwn => &mut self.can_update_own,
+            Crud::Delete => &mut self.can_delete,
+            Crud::DeleteOwn => &mut self.can_delete_own,
+        };
+        *flag = true;
+    }
 }
 
 /// SeaORM relations for `eihwaz_groupes_droits`.

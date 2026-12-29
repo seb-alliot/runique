@@ -3,7 +3,7 @@
 //! dropping the rest of the configuration, without a test failing.
 use axum::{Router, routing::get};
 #[cfg(feature = "admin")]
-use runique::app::staging::AdminStaging;
+use runique::admin::AdminStaging;
 #[cfg(feature = "admin")]
 use runique::auth::LoginGuard;
 use runique::{

@@ -43,6 +43,7 @@ compile_error!(
 // Main Modules
 // ---------------------------------------------------------------------------*
 pub mod acme;
+pub mod aliases;
 pub mod app;
 pub mod atomic;
 pub mod auth;
@@ -60,7 +61,10 @@ pub mod mailer;
 pub mod router;
 pub mod schema;
 pub mod security;
+pub mod table_runique;
 pub mod templates;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 /// Internationalization: the language in use, the `t()` / `tf()` helpers
 /// and the project's own translations.
@@ -81,11 +85,9 @@ pub mod middleware;
 #[cfg(feature = "subprocess")]
 pub mod subprocess;
 
-pub mod utils;
-
 /// Every framework migration, under the path the projects' generated
 /// `migration/src/lib.rs` imports (`runique::prelude::migrations_table`).
-pub use auth::migrations_table;
+pub use table_runique as migrations_table;
 
 #[cfg(feature = "test-utils")]
 pub mod runique_test;
@@ -120,6 +122,7 @@ pub use tower_http;
 pub use tower_sessions;
 pub use urlencoding;
 pub use uuid;
+pub mod utils;
 pub mod versions;
 
 // ---------------------------------------------------------------------------
@@ -191,21 +194,21 @@ pub mod prelude {
     // Admin
     // ========================================================================
     #[cfg(feature = "admin")]
+    pub use crate::admin::AdminStaging;
+    #[cfg(feature = "admin")]
     pub use crate::admin::{
         AdminConfig, AdminState, CrudOperation, inject_admin_prefix, insert_admin_messages,
     };
     #[cfg(feature = "admin")]
     pub use crate::admin::{AdminSite, AdminView, ModelAdmin, ModelMeta, admin_page_context};
-    #[cfg(feature = "admin")]
-    pub use crate::app::staging::AdminStaging;
     // A page declared `admin` in `urlpatterns!`: the route only checks access to
     // the admin, what the handler reads and writes goes through the gate.
     #[cfg(feature = "admin")]
-    pub use crate::auth::gate::check::{authorize_list, authorize_view, readable_ids};
+    pub use crate::auth::gate::decision::check::{authorize_list, authorize_view, readable_ids};
     #[cfg(feature = "admin")]
     pub use crate::auth::gate::{
         Authorized, Create, Crud, CrudAction, Delete, GateCtx, List, Refusal, Update, View,
-        authorize_create, authorize_row, write,
+        authorize_create, authorize_row, write::guarded_write,
     };
     // ========================================================================
     // CONFIGURATION
@@ -229,13 +232,22 @@ pub mod prelude {
     // MAIN MODULES
     // ========================================================================
     pub use crate::{
+        aliases::*,
         app::{RuniqueApp, RuniqueAppBuilder},
-        auth::permissions::group,
+        auth::{permissions::group, reset_token},
         component,
         config::{
             app::RuniqueConfig,
             env::{is_debug, is_dev},
-            server::{SecurityConfig, ServerConfig},
+            server::{
+                SecurityConfig, ServerConfig,
+                delivery::CompressionConfig,
+                domains::{HostConfig, HostPolicy, TrustedProxies, TrustedProxiesConfig},
+                headers::{
+                    CorsConfig, CspConfig, HTMX_STYLE_HASHES, PermissionValue, PermissionsPolicy,
+                    PermissionsPolicyConfig, SecurityPolicy,
+                },
+            },
         },
         db::sql_dialect::{ilike, text_cast_type, text_eq, text_eq_ci},
         engine::RuniqueEngine,
@@ -248,14 +260,15 @@ pub mod prelude {
                 boolean::BooleanField,
                 choice::{ChoiceField, ChoiceOption},
                 datetime::DateTimeField,
-                file::{FileField, FileSize},
+                file::FileField,
+                generic::{GeneratedField, GenericField},
                 hidden::HiddenField,
                 media::MediaField,
                 number::NumericField,
                 special::{ColorField, IPAddressField, JSONField, SlugField, UUIDField},
                 text::TextField,
+                upload::FileSize,
             },
-            generic::{GeneratedField, GenericField},
             traits::{
                 model_form::ModelForm,
                 runique_form::{FormAccess, FormField, RuniqueForm},
@@ -273,7 +286,6 @@ pub mod prelude {
         migrations_table,
         schema::{ModelSchema, Pk},
         translation::{Lang, current_lang},
-        utils::aliases::*,
     };
     // ========================================================================
     // MIDDLEWARE
@@ -283,9 +295,12 @@ pub mod prelude {
             ForgotPasswordForm, PasswordResetConfig, PasswordResetForm, handle_forgot_password,
             handle_password_reset, user as runique_users, user::BuiltinUserEntity, *,
         },
-        middleware::{
-            allowed_hosts::*, cache::*, config::*, csp::*, csrf::*, errors::*,
-            permissions_policy::*, rate_limit::RateLimiter, trusted_proxies::*,
+        middleware::{cache::*, errors::*},
+        security::{
+            abuse::rate_limit::RateLimiter,
+            csrf::{CsrfTokenFunction, csrf_middleware},
+            headers::security_headers::*,
+            hosts::{https_redirect::*, trusted_proxies::*},
         },
     };
     // ========================================================================
@@ -298,7 +313,7 @@ pub mod prelude {
             reverse_with_parameters,
         },
         search, search_cond,
-        security::csp_nonce::*,
+        security::headers::csp_nonce::*,
         success, urlpatterns, view, warning,
     };
     // ========================================================================
@@ -307,8 +322,8 @@ pub mod prelude {
     pub use crate::{
         mailer::{Email, dispatch_email, mailer_configured},
         security::{
+            csrf::rotate_csrf_token,
             password::{AutoConfig, Manual, PasswordConfig, hash, password_init, verify},
-            reset_token,
         },
     };
 }

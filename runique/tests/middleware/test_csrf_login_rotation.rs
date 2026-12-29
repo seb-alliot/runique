@@ -19,11 +19,10 @@ use axum::{
     routing::{get, post},
 };
 #[cfg(feature = "orm")]
-use runique::middleware::session::RuniqueSessionStore;
+use runique::auth::session::store::RuniqueSessionStore;
 use runique::{
-    auth::session::{login, logout},
-    middleware::{security::csrf::csrf_middleware, session::CleaningMemoryStore},
-    security::csrf::CsrfToken,
+    auth::session::{login, logout, store::CleaningMemoryStore},
+    security::csrf::{CsrfToken, csrf_middleware},
 };
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, Session, SessionManagerLayer};

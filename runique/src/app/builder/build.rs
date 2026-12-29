@@ -12,16 +12,15 @@ use super::{
     templates,
 };
 #[cfg(feature = "orm")]
-use crate::middleware::session::session_db::RuniqueSessionStore;
+use crate::auth::session::store::session_db::RuniqueSessionStore;
 use crate::{
-    config::RuniqueConfig,
+    aliases::{ADb, AEngine, new},
+    config::{RuniqueConfig, server::headers::SecurityPolicy},
     engine::{RuniqueEngine, SecurityPolicies},
-    errors::build::BuildError,
-    middleware::SecurityPolicy,
+    errors::types::build_error::BuildError,
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
     translation::{t, tf},
-    utils::aliases::{ADb, AEngine, new},
 };
 
 impl<P> RuniqueAppBuilder<P> {
@@ -237,138 +236,12 @@ fn log_csp(csp: &SecurityPolicy) {
 /// `parse_multipart`, the whole request to `whole_request_mb`. Bodies read into
 /// memory (urlencoded, JSON) are held to `form_without_file_kb` by Aegis.
 fn limit_body(router: Router, engine: &AEngine) -> Router {
-    let bytes = engine.config.server.limits.whole_request_bytes();
+    let bytes = engine.config.server.request_size.whole_request_bytes();
     router.layer(DefaultBodyLimit::max(
         usize::try_from(bytes).unwrap_or(usize::MAX),
     ))
 }
 
 #[cfg(test)]
-mod tests {
-    use runique_i18n::keys::framework::build::log::{
-        DEBUG_IN_PROD, HSTS_PRELOAD_SET_BUT_COMBO_INVALID,
-    };
-    use tracing_test::traced_test;
-
-    use super::{warn_debug_in_prod, warn_hsts_preload};
-    use crate::{
-        config::{RuniqueConfig, server::StrictTransportConfig},
-        translation::t,
-    };
-
-    fn hsts(preload: bool, include_subdomains: bool, max_age: u64) -> RuniqueConfig {
-        let mut config = RuniqueConfig::default();
-        config.server.tls.strict_transport = StrictTransportConfig {
-            max_age_seconds: max_age,
-            include_subdomains,
-            preload,
-        };
-        config
-    }
-
-    #[traced_test]
-    #[test]
-    fn a_preload_without_include_subdomains_is_warned() {
-        warn_hsts_preload(&hsts(true, false, 31_536_000));
-        assert!(logs_contain(&t(HSTS_PRELOAD_SET_BUT_COMBO_INVALID)));
-        assert!(logs_contain("include_subdomains=false"));
-    }
-
-    #[traced_test]
-    #[test]
-    fn a_preload_under_a_year_is_warned() {
-        warn_hsts_preload(&hsts(true, true, 31_535_999));
-        assert!(logs_contain(&t(HSTS_PRELOAD_SET_BUT_COMBO_INVALID)));
-        assert!(logs_contain("max_age=31535999"));
-    }
-
-    #[traced_test]
-    #[test]
-    fn a_valid_preload_is_not_warned() {
-        warn_hsts_preload(&hsts(true, true, 31_536_000));
-        assert!(!logs_contain(&t(HSTS_PRELOAD_SET_BUT_COMBO_INVALID)));
-    }
-
-    #[traced_test]
-    #[test]
-    fn a_bad_combo_without_preload_is_not_warned() {
-        warn_hsts_preload(&hsts(false, false, 0));
-        assert!(!logs_contain(&t(HSTS_PRELOAD_SET_BUT_COMBO_INVALID)));
-    }
-
-    fn mode(debug: bool, dev: bool) -> RuniqueConfig {
-        RuniqueConfig {
-            debug,
-            dev,
-            ..RuniqueConfig::default()
-        }
-    }
-
-    #[traced_test]
-    #[test]
-    fn debug_in_production_is_warned() {
-        warn_debug_in_prod(&mode(true, false));
-        assert!(logs_contain(&t(DEBUG_IN_PROD)));
-    }
-
-    #[traced_test]
-    #[test]
-    fn debug_in_development_is_not_warned() {
-        warn_debug_in_prod(&mode(true, true));
-        assert!(!logs_contain(&t(DEBUG_IN_PROD)));
-    }
-
-    #[traced_test]
-    #[test]
-    fn production_without_debug_is_not_warned() {
-        warn_debug_in_prod(&mode(false, false));
-        assert!(!logs_contain(&t(DEBUG_IN_PROD)));
-    }
-
-    #[traced_test]
-    #[test]
-    fn development_without_debug_is_not_warned() {
-        warn_debug_in_prod(&mode(false, true));
-        assert!(!logs_contain(&t(DEBUG_IN_PROD)));
-    }
-
-    #[traced_test]
-    #[test]
-    #[serial_test::serial]
-    fn the_policy_in_force_is_said_when_its_channel_is_on() {
-        use tracing::Level;
-
-        use crate::log::{RuniqueLog, log_init, reset_log_for_test};
-        let key = runique_i18n::keys::framework::middleware::log::CSP_ACTIVE;
-
-        reset_log_for_test();
-        super::log_csp(&crate::middleware::SecurityPolicy::strict());
-        assert!(!logs_contain(&t(key)), "the channel is off");
-
-        log_init(RuniqueLog::new().middleware(|m| m.csp(Level::INFO)));
-        super::log_csp(&crate::middleware::SecurityPolicy::strict());
-        reset_log_for_test();
-        assert!(logs_contain(&t(key)));
-        assert!(logs_contain("script-src 'self' 'nonce-…'"));
-    }
-
-    #[traced_test]
-    #[test]
-    #[serial_test::serial]
-    fn a_source_browsers_misread_is_said_with_every_channel_off() {
-        use crate::{log::reset_log_for_test, middleware::SecurityPolicy, translation::tf};
-        let said = |directive, source| {
-            tf(
-                runique_i18n::keys::framework::middleware::log::CSP_SOURCE_UNUSABLE,
-                &[directive, source],
-            )
-        };
-        reset_log_for_test();
-        super::log_csp(&SecurityPolicy {
-            img_src: vec!["self".into(), "data:".into()],
-            ..SecurityPolicy::default()
-        });
-        assert!(logs_contain(&said("img-src", "self")));
-        assert!(!logs_contain(&said("img-src", "data:")));
-    }
-}
+#[path = "tests/build.rs"]
+mod tests;

@@ -6,9 +6,9 @@ use tokio::{net::TcpListener, signal};
 
 use super::builder::RuniqueAppBuilder;
 use crate::{
+    aliases::AEngine,
     config::RuniqueConfig,
     translation::{t, tf},
-    utils::aliases::AEngine,
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -33,7 +33,7 @@ pub struct RuniqueApp {
 /// tells it, its name. A connection built another way shows the engine alone
 /// rather than a name that may not be its own.
 #[cfg(feature = "orm")]
-pub(crate) fn connected_db_message(backend: sea_orm::DbBackend) -> String {
+fn connected_db_message(backend: sea_orm::DbBackend) -> String {
     let engine = format!("{backend:?}");
     match crate::db::DatabaseConfig::displayed_name() {
         Some(name) => tf(
@@ -109,16 +109,14 @@ impl RuniqueApp {
 
         #[cfg(feature = "acme")]
         if self.engine.config.server.tls.certificate.automatic {
-            return self.run_with_acme().await;
+            return crate::acme::run_with_acme(self).await;
         }
 
         self.run_http().await
     }
 
-    /// Standard HTTP server (no TLS).
-    async fn run_http(self) -> Result<(), Box<dyn Error>> {
-        let addr = self.engine.config.server.listen.address();
-
+    /// What the terminal shows once the server is about to listen on `url`.
+    pub(crate) fn print_startup_banner(&self, url: &str) {
         println!(
             "   {}",
             t(runique_i18n::keys::framework::server::info::OPERATIONAL)
@@ -127,7 +125,7 @@ impl RuniqueApp {
             "      └──>  {}",
             tf(
                 runique_i18n::keys::framework::server::info::LAUNCHED,
-                &[format!("http://{addr}")]
+                &[url]
             )
         );
 
@@ -142,11 +140,18 @@ impl RuniqueApp {
                 "          └──>  {}",
                 t(runique_i18n::keys::framework::server::info::TEST_UTILS_FEATURE_ENABLED)
             );
-            println!(
-                "              └──> {}",
-                t(runique_i18n::keys::framework::server::hint::STOP)
-            );
         }
+        println!(
+            "              └──> {}",
+            t(runique_i18n::keys::framework::server::hint::STOP)
+        );
+    }
+
+    /// Standard HTTP server (no TLS).
+    async fn run_http(self) -> Result<(), Box<dyn Error>> {
+        let addr = self.engine.config.server.listen.address();
+
+        self.print_startup_banner(&format!("http://{addr}"));
 
         let listener = TcpListener::bind(&addr).await?;
         self.serve_until(listener, shutdown_signal()).await
@@ -174,75 +179,9 @@ impl RuniqueApp {
 }
 
 #[cfg(all(test, feature = "orm"))]
-mod connected_db_tests {
-    use sea_orm::DbBackend;
-
-    use super::connected_db_message;
-    use crate::{
-        db::DatabaseConfig,
-        translation::{keys::framework::server::info, tf},
-    };
-
-    /// The engine's name always leads, and the line follows what the
-    /// environment tells of the database: the two lines are not the same text.
-    #[test]
-    fn the_line_names_the_engine_and_the_database_the_environment_gives() {
-        for (backend, name) in [
-            (DbBackend::Sqlite, "Sqlite"),
-            (DbBackend::Postgres, "Postgres"),
-            (DbBackend::MySql, "MySql"),
-        ] {
-            let message = connected_db_message(backend);
-            let expected = match DatabaseConfig::displayed_name() {
-                Some(database) => tf(info::CONNECTED_DB, &[name.to_string(), database]),
-                None => tf(info::CONNECTED_ENGINE, &[name.to_string()]),
-            };
-            assert_eq!(message, expected);
-            assert!(message.contains(name), "{message}");
-        }
-        assert_ne!(
-            connected_db_message(DbBackend::Sqlite),
-            connected_db_message(DbBackend::Postgres)
-        );
-    }
-}
+#[path = "tests/connected_db_tests.rs"]
+mod connected_db_tests;
 
 #[cfg(all(test, unix))]
-mod shutdown_tests {
-    use std::time::Duration;
-
-    use serial_test::serial;
-    use tokio::time::timeout;
-
-    use super::shutdown_signal;
-
-    /// Whether `shutdown_signal` resolves after `signal` is sent to this
-    /// process. Without a signal it must still be waiting: the first poll also
-    /// installs the handlers, so that the signal below never reaches the
-    /// default action, which would end the test process.
-    async fn resolves_after(signal: libc::c_int) -> (bool, bool) {
-        let mut stop = Box::pin(shutdown_signal());
-        let waits_without_signal = timeout(Duration::from_millis(200), &mut stop)
-            .await
-            .is_err();
-        // SAFETY: `kill` on our own pid with a plain signal number.
-        let sent = unsafe { libc::kill(libc::getpid(), signal) };
-        assert_eq!(sent, 0, "kill failed");
-        let resolved = timeout(Duration::from_secs(5), &mut stop).await.is_ok();
-        (waits_without_signal, resolved)
-    }
-
-    // Serial: a signal goes to the whole process, so any other waiting
-    // `shutdown_signal` would resolve with it.
-    #[tokio::test]
-    #[serial]
-    async fn it_waits_for_a_signal_then_stops_on_sigterm() {
-        assert_eq!(resolves_after(libc::SIGTERM).await, (true, true));
-    }
-
-    #[tokio::test]
-    #[serial]
-    async fn it_waits_for_a_signal_then_stops_on_ctrl_c() {
-        assert_eq!(resolves_after(libc::SIGINT).await, (true, true));
-    }
-}
+#[path = "tests/shutdown_tests.rs"]
+mod shutdown_tests;

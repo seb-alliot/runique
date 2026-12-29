@@ -80,7 +80,7 @@ fn test_model_form_schema_table_name_snake_case() {
 fn test_model_register_fields_fills_the_form_without_excluded_columns() {
     use runique::{
         forms::Forms,
-        schema::{column::ColumnDef, primary_key::PrimaryKeyDef},
+        schema::{column::ColumnDef, primary_key_def::PrimaryKeyDef},
     };
     struct Account;
     impl ModelForm for Account {

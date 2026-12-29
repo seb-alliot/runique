@@ -15,9 +15,9 @@ use axum::{
     routing::get,
 };
 use runique::{
+    aliases::AEngine,
     http::{RequestExtensions, RuniqueContext},
-    middleware::security::csrf::csrf_middleware,
-    utils::aliases::AEngine,
+    security::csrf::csrf_middleware,
 };
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 

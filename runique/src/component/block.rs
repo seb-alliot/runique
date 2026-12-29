@@ -8,8 +8,9 @@ use runique_i18n::keys::framework::build::error;
 use tera::{ComponentArg, ComponentArgType, ComponentInfo, Tera, Value};
 
 use super::{
-    Component, ComponentKey, Replacements, defines, key_of, names, not_defined,
-    source::{definitions, tags},
+    Component, ComponentKey, Replacements, key_of,
+    parse::source::{definitions, tags},
+    signature::{defines, names, not_defined},
     takes,
 };
 use crate::translation::tf;

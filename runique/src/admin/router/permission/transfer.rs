@@ -11,36 +11,34 @@ use axum::{
 };
 use sea_orm::DbErr;
 
-use super::rights::{column_right_label, right_text, table_right_label};
+use crate::admin::router::permission::grid::{column_right_label, right_text, table_right_label};
 use crate::{
     admin::{
         builder::{confirm_form::ConfirmForm, registered::AdminError, site::AdminSite},
         constants::form_names,
         router::{
-            chrome,
             context::{Crumb, ResourceRef, TransferContext, TransferLine, put, put_crumbs},
-            failure,
+            page_context::{chrome, failure, unknown_resource},
             routes::AdminState,
-            unknown_resource,
         },
         template::Page,
         translation::insert_admin_messages,
     },
+    aliases::{AppResult, StrMap},
     auth::{
         constants::resource_key,
-        current_user::CurrentUser,
         gate::{
             Refusal,
-            refusal::RefusalReason,
-            transfer::{Line, Transfer, plan, transfer_group},
+            account::group_transfer::{Line, Transfer, plan, transfer_group},
+            decision::refusal::RefusalReason,
         },
         permissions::group,
+        user::current_user::CurrentUser,
     },
     forms::validation_form::ValidationForm,
     http::request::Request,
-    schema::pk::{Pk, copy_pk},
+    schema::pk_type::{Pk, copy_pk},
     translation::t,
-    utils::aliases::{AppResult, StrMap},
 };
 
 /// The hidden field carrying the losses the confirmation page showed.
@@ -59,12 +57,12 @@ fn right_label(line: &Line, site: &AdminSite) -> (String, String) {
         .model(&line.resource_key)
         .map_or_else(|| line.resource_key.clone(), |m| m.title());
     let right = if line.colonne.is_empty() {
-        right_text(table_right_label(line.right), line.right)
+        right_text(table_right_label(line.right.name()), line.right.name())
     } else {
         format!(
             "{} : {}",
             line.colonne,
-            right_text(column_right_label(line.right), line.right)
+            right_text(column_right_label(line.right.name()), line.right.name())
         )
     };
     (table, right)
@@ -112,7 +110,7 @@ pub(crate) async fn transfer_view(
             }
             Ok(_) => match (
                 to.parse::<Pk>(),
-                crate::utils::ticked_boxes::<usize, HashSet<usize>>(&req, "keep__"),
+                crate::admin::ticked_boxes::<usize, HashSet<usize>>(&req, "keep__"),
             ) {
                 (Err(_), _) => {
                     Err(t(runique_i18n::keys::admin::transfer::error::UNSUITABLE).into_owned())

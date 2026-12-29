@@ -7,9 +7,10 @@ use sea_orm::{
 use serde::Serialize;
 use validator::ValidateEmail;
 
-pub use crate::forms::generic::GenericField;
+pub use crate::forms::fields::generic::GenericField;
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{
         config::{
             FieldConfig, Limit, TextConfig,
@@ -19,11 +20,10 @@ use crate::{
         traits::form_field::{FormField, is_staged_path},
     },
     security::{
+        html::sanitizer::{sanitize_rich, sanitize_strict},
         password::{PasswordConfig, PasswordService, on_blocking_thread, password_get},
-        sanitizer::{sanitize_rich, sanitize_strict},
     },
     translation::{t, tf},
-    utils::aliases::ATera,
 };
 
 /// Whether `value` is an absolute `http` / `https` URL. Read by the parser

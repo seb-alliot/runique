@@ -25,10 +25,9 @@ use axum::{
     routing::{delete, get, post},
 };
 use runique::{
-    config::app::RuniqueConfig,
+    config::{app::RuniqueConfig, server::domains::HostPolicy},
     engine::{RuniqueEngine, SecurityPolicies, SessionStores},
-    middleware::security::{allowed_hosts::HostPolicy, csrf::csrf_middleware},
-    security::csrf::CsrfToken,
+    security::csrf::{CsrfToken, csrf_middleware},
 };
 use sea_orm::Database;
 use tera::Tera;

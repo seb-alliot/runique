@@ -1,5 +1,5 @@
 //! `RuniqueDb`: a database handle that's either a real connection or a
-//! transaction that's already open. It's what [`ADb`](crate::utils::aliases::ADb)
+//! transaction that's already open. It's what [`ADb`](crate::aliases::ADb)
 //! wraps when the `test-utils` feature is on.
 //!
 //! The point: every function written against `&ADb` (the framework's whole

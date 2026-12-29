@@ -11,12 +11,15 @@ use axum::{
 use crate::{
     admin::{
         builder::{registered::BulkOutcome, site::AdminSite},
-        router::{failure, routes::AdminState, unknown_resource},
+        router::{
+            page_context::{failure, unknown_resource},
+            routes::AdminState,
+        },
     },
-    auth::current_user::CurrentUser,
+    aliases::AppResult,
+    auth::user::current_user::CurrentUser,
     http::request::Request,
     translation::t,
-    utils::aliases::AppResult,
 };
 
 /// The list's query sent back by the bar, kept only when it is a plain query

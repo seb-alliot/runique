@@ -1,4 +1,4 @@
-//! Tests : forms/renderer.rs
+//! Tests : forms/form/renderer.rs
 //! Couvre : FormRenderer::new, add_js (validation des chemins JS),
 //!          render_field (sans tera pour les tests unitaires)
 
@@ -10,9 +10,9 @@ use crate::helpers::tera::component;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-fn make_renderer() -> runique::forms::renderer::FormRenderer {
+fn make_renderer() -> runique::forms::form::renderer::FormRenderer {
     let tera = Arc::new(Tera::default());
-    runique::forms::renderer::FormRenderer::new(tera)
+    runique::forms::form::renderer::FormRenderer::new(tera)
 }
 
 fn add_text_component(tera: &mut Tera) {
@@ -24,7 +24,7 @@ fn add_text_component(tera: &mut Tera) {
     tera.add_raw_template("form.component.text", &text).unwrap();
 }
 
-fn make_renderer_with_templates() -> runique::forms::renderer::FormRenderer {
+fn make_renderer_with_templates() -> runique::forms::form::renderer::FormRenderer {
     let mut tera = Tera::default();
     // Ajouter un template js_files minimal pour tester render_js
     tera.add_raw_template(
@@ -39,10 +39,10 @@ fn make_renderer_with_templates() -> runique::forms::renderer::FormRenderer {
         "<input type=\"hidden\" name=\"csrf_token\" value=\"{{ field.value }}\">",
     )
     .unwrap();
-    runique::forms::renderer::FormRenderer::new(Arc::new(tera))
+    runique::forms::form::renderer::FormRenderer::new(Arc::new(tera))
 }
 
-fn make_renderer_with_error_template() -> runique::forms::renderer::FormRenderer {
+fn make_renderer_with_error_template() -> runique::forms::form::renderer::FormRenderer {
     let mut tera = Tera::default();
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
@@ -51,17 +51,17 @@ fn make_renderer_with_error_template() -> runique::forms::renderer::FormRenderer
         "/media".to_string(),
         "/runique/static".to_string(),
         "/runique/media".to_string(),
-        runique::utils::aliases::new_registry(),
+        runique::aliases::new_registry(),
     );
     tera.add_raw_template(
         "form.component.errors",
-        &runique::templates::loader::preprocess(include_str!(
+        &runique::templates::preprocess::preprocess(include_str!(
             "../../templates/form/component/errors.html"
         )),
     )
     .unwrap();
     add_text_component(&mut tera);
-    runique::forms::renderer::FormRenderer::new(Arc::new(tera))
+    runique::forms::form::renderer::FormRenderer::new(Arc::new(tera))
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -251,7 +251,7 @@ fn test_render_feuille_erreurs_chargee_si_erreur_de_champ() {
     let renderer = make_renderer_with_error_template();
     let mut field = TextField::text("title");
     field.set_error("invalide".to_string());
-    let mut fields: runique::utils::aliases::FieldsMap = IndexMap::new();
+    let mut fields: runique::aliases::FieldsMap = IndexMap::new();
     fields.insert("title".to_string(), Box::new(field));
     let html = renderer.render(&fields, &[]).unwrap();
     assert!(html.contains("/runique/static/css/forms.css"));
@@ -262,7 +262,7 @@ fn test_render_sans_erreur_pas_de_feuille() {
     use indexmap::IndexMap;
     use runique::forms::fields::TextField;
     let renderer = make_renderer_with_error_template();
-    let mut fields: runique::utils::aliases::FieldsMap = IndexMap::new();
+    let mut fields: runique::aliases::FieldsMap = IndexMap::new();
     fields.insert("title".to_string(), Box::new(TextField::text("title")));
     let html = renderer.render(&fields, &[]).unwrap();
     assert!(!html.contains("forms.css"));
@@ -398,7 +398,7 @@ fn test_render_js_inclut_le_nonce_csp() {
     )
     .unwrap();
 
-    let mut renderer = runique::forms::renderer::FormRenderer::new(Arc::new(tera));
+    let mut renderer = runique::forms::form::renderer::FormRenderer::new(Arc::new(tera));
     renderer.set_nonce("n0nc3-xyz");
     renderer.add_js(&["form.js"]);
 
@@ -435,7 +435,7 @@ fn test_render_js_vrai_template_interne_ordre_et_nonce() {
     // lot pour `{% include %}`/`{% extends %}` — cf. commentaire de
     // `load_internal_templates`), donc `static`/`runique_static` doivent déjà
     // être enregistrés avant `add_raw_templates`.
-    runique::templates::static_tera::register_asset_filters(
+    runique::templates::filters::assets::register_asset_filters(
         &mut tera,
         "/static".to_string(),
         "/media".to_string(),
@@ -449,12 +449,12 @@ fn test_render_js_vrai_template_interne_ordre_et_nonce() {
     let templates: Vec<(&str, String)> = SIMPLE_TEMPLATES
         .iter()
         .chain(ERROR_CORPS.iter())
-        .map(|(name, content)| (*name, runique::templates::loader::preprocess(content)))
+        .map(|(name, content)| (*name, runique::templates::preprocess::preprocess(content)))
         .collect();
     tera.add_raw_templates(templates)
         .expect("le vrai js_files.html (+ dépendances internes) doit charger");
 
-    let mut renderer = runique::forms::renderer::FormRenderer::new(Arc::new(tera));
+    let mut renderer = runique::forms::form::renderer::FormRenderer::new(Arc::new(tera));
     renderer.set_nonce("n0nc3-xyz");
     // Ordre volontairement non-alphabétique : si le rendu triait ou
     // mélangeait, ce test le détecterait — l'ordre attendu est l'ordre de
@@ -479,7 +479,7 @@ fn test_render_js_vrai_template_interne_ordre_et_nonce() {
     );
 }
 
-fn real_js_template(hashes: &[(&str, &str)]) -> runique::forms::renderer::FormRenderer {
+fn real_js_template(hashes: &[(&str, &str)]) -> runique::forms::form::renderer::FormRenderer {
     let mut tera = Tera::default();
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
@@ -488,19 +488,19 @@ fn real_js_template(hashes: &[(&str, &str)]) -> runique::forms::renderer::FormRe
         "/media".to_string(),
         "/runique/static".to_string(),
         "/runique/media".to_string(),
-        runique::utils::aliases::new_registry(),
+        runique::aliases::new_registry(),
     );
     let hashes = hashes
         .iter()
         .map(|(file, hash)| (file.to_string(), hash.to_string()))
         .collect();
-    runique::templates::static_tera::register_integrity_filter(&mut tera, hashes);
+    runique::templates::filters::assets::register_integrity_filter(&mut tera, hashes);
     tera.add_raw_template(
         "js_files.html",
         include_str!("../../templates/asset/js.html"),
     )
     .unwrap();
-    runique::forms::renderer::FormRenderer::new(Arc::new(tera))
+    runique::forms::form::renderer::FormRenderer::new(Arc::new(tera))
 }
 
 #[test]
@@ -542,7 +542,7 @@ fn test_render_js_sans_nonce_pas_d_attribut() {
     .unwrap();
 
     // Pas de set_nonce → l'attribut nonce ne doit pas apparaître.
-    let mut renderer = runique::forms::renderer::FormRenderer::new(Arc::new(tera));
+    let mut renderer = runique::forms::form::renderer::FormRenderer::new(Arc::new(tera));
     renderer.add_js(&["form.js"]);
 
     let html = renderer.render(&IndexMap::new(), &[]).unwrap();
@@ -564,11 +564,11 @@ fn text_component_tera() -> Arc<Tera> {
         "/media".to_string(),
         "/runique/static".to_string(),
         "/runique/media".to_string(),
-        runique::utils::aliases::new_registry(),
+        runique::aliases::new_registry(),
     );
     tera.add_raw_template(
         "form.component.text",
-        &runique::templates::loader::preprocess(include_str!(
+        &runique::templates::preprocess::preprocess(include_str!(
             "../../templates/form/component/text.html"
         )),
     )
@@ -617,10 +617,13 @@ fn a_plaintext_value_is_escaped_in_its_textarea() {
 // d'erreurs est cherchée par son nom exact, ni plus ni moins.
 // ═══════════════════════════════════════════════════════════════
 
-fn renderer_with_only(template: &str, source: &str) -> runique::forms::renderer::FormRenderer {
+fn renderer_with_only(
+    template: &str,
+    source: &str,
+) -> runique::forms::form::renderer::FormRenderer {
     let mut tera = Tera::default();
     tera.add_raw_template(template, source).unwrap();
-    runique::forms::renderer::FormRenderer::new(Arc::new(tera))
+    runique::forms::form::renderer::FormRenderer::new(Arc::new(tera))
 }
 
 #[test]

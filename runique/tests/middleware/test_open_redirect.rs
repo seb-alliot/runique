@@ -8,8 +8,8 @@ use axum::{
     routing::get,
 };
 use runique::{
-    engine::RuniqueEngine,
-    middleware::security::{allowed_hosts::HostPolicy, open_redirect::open_redirect_middleware},
+    config::server::domains::HostPolicy, engine::RuniqueEngine,
+    security::hosts::open_redirect::open_redirect_middleware,
 };
 
 use crate::helpers::{
@@ -56,7 +56,7 @@ async fn engine_with_hosts(allowed: Vec<&str>) -> Arc<RuniqueEngine> {
 
 #[cfg(test)]
 mod unit {
-    use runique::middleware::security::open_redirect::{extract_host, is_local_host};
+    use runique::security::hosts::open_redirect::{extract_host, is_local_host};
 
     #[test]
     fn extract_host_https() {
@@ -374,7 +374,7 @@ async fn lookalike_host_blocked() {
 
 #[test]
 fn credentials_in_the_authority_give_no_host() {
-    use runique::middleware::security::open_redirect::extract_host;
+    use runique::security::hosts::open_redirect::extract_host;
     assert_eq!(extract_host("https://myapp.com:x@evil.com/"), None);
     assert_eq!(extract_host("//user@evil.com"), None);
     assert_eq!(

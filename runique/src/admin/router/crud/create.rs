@@ -12,20 +12,18 @@ use crate::{
         builder::{registered::FormOutcome, site::AdminSite},
         router::{
             account::reset_password::{AccountLink, send_account_link},
-            chrome,
             context::{CreateContext, Crumb, FormTexts, ResourceRef, put, put_crumbs},
-            failure,
+            page_context::{chrome, failure, unknown_resource},
             routes::AdminState,
-            unknown_resource,
         },
         template::Page,
         translation::insert_admin_messages,
     },
-    auth::{current_user::CurrentUser, user::BuiltinUserEntity},
+    aliases::AppResult,
+    auth::user::{BuiltinUserEntity, current_user::CurrentUser},
     http::request::Request,
     mailer::mailer_configured,
     translation::t,
-    utils::aliases::AppResult,
 };
 
 pub(crate) async fn create_view(

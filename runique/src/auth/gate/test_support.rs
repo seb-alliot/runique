@@ -8,12 +8,12 @@
 pub(crate) mod fixtures {
     use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
 
-    use crate::{auth::current_user::CurrentUser, schema::pk::Pk, utils::aliases::ADb};
+    use crate::{aliases::ADb, auth::user::current_user::CurrentUser, schema::pk_type::Pk};
 
     pub(crate) mod note {
         use sea_orm::entity::prelude::*;
 
-        use crate::schema::pk::Pk;
+        use crate::schema::pk_type::Pk;
 
         #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
         #[sea_orm(table_name = "notes")]
@@ -51,7 +51,7 @@ pub(crate) mod fixtures {
         type Entity = note::Entity;
     }
 
-    impl crate::auth::meta::ModelMeta for note::Entity {
+    impl crate::auth::model_meta::ModelMeta for note::Entity {
         const KEY: &'static str = "notes";
         type Form = NoteForm;
         const OWNER: Option<note::Column> = Some(note::Column::OwnerId);
@@ -92,7 +92,7 @@ pub(crate) mod fixtures {
             .await
             .unwrap();
         // Every gated write leaves its history row in the same transaction.
-        conn.execute(&crate::auth::migrations_table::create_eihwaz_history_table())
+        conn.execute(&crate::table_runique::create_eihwaz_history_table())
             .await
             .unwrap();
         for (id, owner) in [(1, Some(pk(10))), (2, Some(pk(20))), (3, None)] {

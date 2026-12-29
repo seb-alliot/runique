@@ -9,12 +9,12 @@ use std::time::Duration;
 use axum::{Router, extract::Path, routing::get};
 use runique::{
     app::RuniqueApp,
-    auth::{BuiltinUserEntity, authenticate_user, login, logout},
+    auth::{BuiltinUserEntity, authenticate_user, login, logout, reset_token},
     config::RuniqueConfig,
     db::ADb,
     http::request::Request,
     sea_orm::{ConnectionTrait, DatabaseConnection},
-    security::{password::PasswordConfig, reset_token},
+    security::password::PasswordConfig,
 };
 use serial_test::serial;
 

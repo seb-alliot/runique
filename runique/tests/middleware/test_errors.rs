@@ -7,7 +7,7 @@ use http_body_util::BodyExt;
 use runique::{
     config::app::RuniqueConfig,
     errors::{AppError, ErrorContext, RequestSnapshot, RuniqueError},
-    middleware::errors::error::error_handler_middleware,
+    middleware::errors::error_pages::error_handler_middleware,
 };
 
 use crate::helpers::{
@@ -214,7 +214,7 @@ fn internal_tera() -> tera::Tera {
     use runique::templates::constants::{ERROR_CORPS, SIMPLE_TEMPLATES};
     let mut tera = tera::Tera::default();
     tera.autoescape_on(vec!["html", "xml"]);
-    runique::templates::static_tera::register_asset_filters(
+    runique::templates::filters::assets::register_asset_filters(
         &mut tera,
         "/static".to_string(),
         "/media".to_string(),
@@ -225,7 +225,7 @@ fn internal_tera() -> tera::Tera {
     let templates: Vec<(&str, String)> = SIMPLE_TEMPLATES
         .iter()
         .chain(ERROR_CORPS.iter())
-        .map(|(name, content)| (*name, runique::templates::loader::preprocess(content)))
+        .map(|(name, content)| (*name, runique::templates::preprocess::preprocess(content)))
         .collect();
     tera.add_raw_templates(templates)
         .expect("internal templates");

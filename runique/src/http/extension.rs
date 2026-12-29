@@ -2,9 +2,9 @@
 use axum::{body::Body, http::Request};
 
 use crate::{
-    auth::current_user::CurrentUser,
-    security::{csp_nonce::CspNonce, csrf::CsrfToken},
-    utils::aliases::{AEngine, OAEngine, OCspNonce, OCsrfToken, OCurrentUser},
+    aliases::{AEngine, OAEngine, OCspNonce, OCsrfToken, OCurrentUser},
+    auth::user::current_user::CurrentUser,
+    security::{csrf::CsrfToken, headers::csp_nonce::CspNonce},
 };
 
 /// Structure containing all data to be injected into extensions.

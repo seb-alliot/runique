@@ -258,7 +258,7 @@ fn test_builder_disabled_via_builder_method() {
 
 #[test]
 fn test_field_config_new_valeurs_par_defaut() {
-    use runique::{component::form::Field, forms::config::field_config::FieldConfig};
+    use runique::{component::keys::form::Field, forms::config::field_config::FieldConfig};
     let config = FieldConfig::new("mon_champ", "text", Field::Text);
     assert_eq!(config.name, "mon_champ");
     assert_eq!(config.type_field, "text");

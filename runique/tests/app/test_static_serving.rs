@@ -9,7 +9,7 @@ use axum::{
 };
 use runique::{
     app::RuniqueApp,
-    config::{RuniqueConfig, server::LimitsConfig},
+    config::{RuniqueConfig, server::RequestSizeConfig},
 };
 use sea_orm::Database;
 use serial_test::serial;
@@ -175,11 +175,11 @@ async fn build_with_body_limit(max_upload_mb: u64, max_body_mb: u64) -> Router {
     .await
 }
 
-async fn build_with_limits(set: impl FnOnce(&mut LimitsConfig)) -> Router {
+async fn build_with_limits(set: impl FnOnce(&mut RequestSizeConfig)) -> Router {
     // GET too: `app_with_session` reads the token a first page hands out.
     let mut config = RuniqueConfig::from_env();
     config.dev = true;
-    set(&mut config.server.limits);
+    set(&mut config.server.request_size);
     // Uploads accepted by these tests are staged under the test run's
     // MEDIA_ROOT (`target/test-media`), not in the repository; the staging
     // folder goes at the end of each request.

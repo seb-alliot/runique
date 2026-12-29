@@ -10,19 +10,16 @@ use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{
         config::field_config::FieldConfig,
         data::column_value::read_field,
-        fields::{
-            file::is_staged_upload,
-            media::{file_too_large, insert_max_size},
-        },
+        fields::upload::{file_too_large, insert_max_size, is_staged_upload},
         traits::form_field::FormField,
     },
     log::TraceResult,
     translation::t,
-    utils::aliases::ATera,
 };
 
 /// File input stored as bytes. Accepts one upload, up to `max_size` bytes.
@@ -139,7 +136,7 @@ impl FormField for BinaryField {
             return Ok(());
         }
         let bytes = tokio::fs::read(&val).await.map_err(|e| {
-            crate::utils::upload_failed(crate::translation::tf(
+            crate::forms::fields::upload::upload_failed(crate::translation::tf(
                 runique_i18n::keys::framework::forms::error::READ_UPLOAD_FAILED,
                 &[val.to_string(), e.to_string()],
             ))
@@ -167,97 +164,8 @@ impl FormField for BinaryField {
 
 /// Written from cargo-mutants survivors (2026-10-02).
 #[cfg(test)]
-mod guarantees {
-    use std::fs;
-
-    use super::*;
-
-    #[test]
-    fn cap_max_size_only_ever_lowers_the_limit() {
-        let mut field = BinaryField::new("blob").max_size(100);
-        field.cap_max_size(200);
-        assert_eq!(field.max_size, Some(100));
-        field.cap_max_size(100);
-        assert_eq!(field.max_size, Some(100));
-        field.cap_max_size(40);
-        assert_eq!(field.max_size, Some(40));
-        let mut unbounded = BinaryField::new("blob");
-        unbounded.cap_max_size(70);
-        assert_eq!(unbounded.max_size, Some(70));
-    }
-
-    #[tokio::test]
-    async fn an_upload_of_exactly_the_limit_is_accepted() {
-        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let root = std::env::temp_dir().join(format!("rq_bin_{}", uuid::Uuid::new_v4()));
-        let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(&staging).unwrap();
-        unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
-
-        let exact = staging.join("exact.bin");
-        fs::write(&exact, [7u8; 8]).unwrap();
-        let mut field = BinaryField::new("thumb").max_size(8);
-        field.set_value(&exact.to_string_lossy());
-        assert!(field.validate().await, "8 bytes in an 8-byte column");
-
-        crate::config::static_files::restore_media_root();
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[tokio::test]
-    async fn an_upload_that_is_no_longer_recognised_is_refused_not_skipped() {
-        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let root = std::env::temp_dir().join(format!("rq_bin_{}", uuid::Uuid::new_v4()));
-        let staging = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(&staging).unwrap();
-        unsafe { std::env::set_var("MEDIA_ROOT", root.to_str().unwrap()) };
-
-        // Outside the staging folders: the limit can't be checked.
-        let outside = root.join("outside.bin");
-        fs::write(&outside, [7u8; 20]).unwrap();
-        let mut field = BinaryField::new("thumb").max_size(8);
-        field.set_value(&outside.to_string_lossy());
-        assert!(!field.validate().await, "not a staged upload");
-        assert!(field.base.value.is_empty(), "finalize must not read it");
-
-        // Staged, then gone before validation.
-        let gone = staging.join("gone.bin");
-        fs::write(&gone, [7u8; 4]).unwrap();
-        let mut field = BinaryField::new("thumb").max_size(8);
-        field.set_value(&gone.to_string_lossy());
-        fs::remove_file(&gone).unwrap();
-        assert!(!field.validate().await, "vanished upload");
-
-        crate::config::static_files::restore_media_root();
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[tokio::test]
-    async fn no_upload_on_an_optional_field_is_valid() {
-        let mut field = BinaryField::new("thumb").max_size(8);
-        assert!(field.validate().await);
-        let mut required = BinaryField::new("thumb").required();
-        assert!(!required.validate().await);
-    }
-
-    #[test]
-    fn render_gives_the_limit_and_never_the_bytes() {
-        let mut tera = tera::Tera::default();
-        tera.add_raw_template(
-            "form.component.file",
-            "{% component form.component.file(max_size_mb, field, is_file, ...rest) %}\
-             {{ max_size_mb }}|{{ field.value }}|{{ is_file }}\
-             {% endcomponent %}",
-        )
-        .unwrap();
-        let mut field = BinaryField::new("blob").max_size(1_572_864);
-        field.set_value("c2VjcmV0");
-        assert_eq!(
-            field.render(&std::sync::Arc::new(tera)).unwrap(),
-            "1.5||true"
-        );
-    }
-}
+#[path = "tests/binary_guarantees.rs"]
+mod guarantees;
 
 /// `binary`, `var_binary` and `blob` fields: an upload stored as bytes.
 /// The whole chain is exercised: `parse_multipart` stages the upload, the
@@ -266,176 +174,5 @@ mod guarantees {
 /// Moved from `tests/forms/test_binary_field.rs` when `parse_multipart`
 /// became `pub(crate)`.
 #[cfg(test)]
-mod upload_tests {
-    use axum::{
-        Router,
-        body::Body,
-        extract::Multipart,
-        http::{Method, Request},
-        routing::post,
-    };
-    use tower::ServiceExt;
-
-    use crate::{
-        forms::{Forms, prisme::multipart::parse_multipart, traits::runique_form::FormAccess},
-        utils::{multipart_request, response_text},
-    };
-
-    // `model!` also writes `Doc::objects`, which these tests don't use.
-    #[allow(dead_code)]
-    mod docs {
-        use runique::prelude::*;
-
-        model! {
-            Doc,
-            table: "docs",
-            pk: id => i32,
-            {
-                thumb: var_binary [nullable, max_length: 8],
-                body: blob [nullable],
-            }
-        }
-    }
-
-    mod users_ext {
-        use runique::prelude::*;
-
-        extend! {
-            table: "eihwaz_users",
-            fields: {
-                signature: blob [nullable],
-            }
-        }
-    }
-
-    /// Stages the request's uploads like Prisme, runs the `Doc` admin form, and
-    /// returns the entity's bytes (`thumb`, `body`), or `invalid`.
-    async fn handler(multipart: Multipart) -> String {
-        let media = std::env::var("MEDIA_ROOT").expect("MEDIA_ROOT");
-        let parsed = parse_multipart(multipart, std::path::Path::new(&media), 10, 64)
-            .await
-            .expect("multipart");
-        let data = parsed.into_iter().map(|(k, v)| (k, v.join(","))).collect();
-        let mut form = Forms::new("csrf");
-        docs::DocModelForm::register_fields(&mut form);
-        form.fill(&data, Method::POST);
-        if !form.is_valid().await.unwrap_or(false) {
-            return "invalid".into();
-        }
-        form.finalize().await.expect("finalize");
-        let values = form
-            .fields()
-            .iter()
-            .map(|(k, f)| (k.clone(), f.value().to_string()))
-            .collect();
-        let model = match docs::admin_from_form(&values, None) {
-            Ok(model) => model,
-            Err(e) => return format!("error: {e}"),
-        };
-        let text = |value: runique::sea_orm::ActiveValue<Option<Vec<u8>>>| match value {
-            runique::sea_orm::ActiveValue::Set(bytes) => {
-                String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned()
-            }
-            _ => "unset".to_string(),
-        };
-        format!("{}|{}", text(model.thumb.clone()), text(model.body.clone()))
-    }
-
-    async fn send(req: Request<Body>) -> String {
-        let app = Router::new().route("/upload", post(handler));
-        response_text(app.oneshot(req).await.expect("response")).await
-    }
-
-    fn with_media<T>(run: impl FnOnce(&std::path::Path) -> T) -> T {
-        let media = crate::utils::test_dir("rq_bin");
-        set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let out = run(&media);
-        crate::config::static_files::restore_media_root();
-        out
-    }
-
-    #[tokio::test]
-    async fn uploaded_bytes_reach_the_entity() {
-        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = with_media(|m| m.to_path_buf());
-        set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let out = send(multipart_request(&[
-            ("thumb", Some("t.bin"), "ABC"),
-            ("body", Some("b.bin"), "hello blob"),
-        ]))
-        .await;
-        crate::config::static_files::restore_media_root();
-        assert_eq!(out, "ABC|hello blob");
-        // Windows locks a `.lock` file inside the staging folder, where Unix
-        // locks the folder itself: it is no upload.
-        let leftovers: Vec<_> = walk(&media)
-            .into_iter()
-            .filter(|path| !(cfg!(windows) && path.ends_with(".lock")))
-            .collect();
-        assert!(
-            leftovers.is_empty(),
-            "staged uploads removed: {leftovers:?}"
-        );
-        let _ = std::fs::remove_dir_all(&media);
-    }
-
-    #[tokio::test]
-    async fn an_upload_longer_than_the_column_is_refused() {
-        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = with_media(|m| m.to_path_buf());
-        set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let out = send(multipart_request(&[("thumb", Some("t.bin"), "123456789")])).await;
-        crate::config::static_files::restore_media_root();
-        assert_eq!(out, "invalid", "var_binary [max_length: 8] holds 8 bytes");
-        let _ = std::fs::remove_dir_all(&media);
-    }
-
-    #[tokio::test]
-    async fn a_path_sent_as_text_is_never_read() {
-        let _g = crate::config::static_files::MEDIA_ENV_LOCK.lock().await;
-        let media = with_media(|m| m.to_path_buf());
-        set_env("MEDIA_ROOT", media.to_str().unwrap());
-        let secret = std::env::temp_dir().join(format!("rq_secret_{}", uuid::Uuid::new_v4()));
-        std::fs::write(&secret, b"TOP SECRET").unwrap();
-        let out = send(multipart_request(&[(
-            "body",
-            None,
-            secret.to_str().unwrap(),
-        )]))
-        .await;
-        crate::config::static_files::restore_media_root();
-        assert_eq!(out, "unset|unset", "nothing read, nothing written");
-        assert!(secret.exists());
-        let _ = std::fs::remove_file(&secret);
-        let _ = std::fs::remove_dir_all(&media);
-    }
-
-    #[test]
-    fn schema_and_extend_forms_get_a_binary_field() {
-        let mut form = Forms::new("csrf");
-        docs::schema().fill_form(&mut form, None, None);
-        assert_eq!(form.fields()["body"].field_type(), "binary");
-
-        let mut form = Forms::new("csrf");
-        users_ext::EihwazUsersModelForm::register_fields(&mut form);
-        assert_eq!(form.fields()["signature"].field_type(), "binary");
-    }
-
-    fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-        let mut files = Vec::new();
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                files.extend(walk(&path));
-            } else {
-                files.push(path);
-            }
-        }
-        files
-    }
-
-    fn set_env(key: &str, val: &str) {
-        // SAFETY: the tests touching MEDIA_ROOT hold `MEDIA_ENV_LOCK`.
-        unsafe { std::env::set_var(key, val) }
-    }
-}
+#[path = "tests/upload_tests.rs"]
+mod upload_tests;

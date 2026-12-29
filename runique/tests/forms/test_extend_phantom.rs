@@ -1,9 +1,9 @@
 //! What `extend!{}` generates for the framework's own columns (the phantom
 //! columns of the extended table) and for an enum it declares.
 use runique::{
+    aliases::StrMap,
     forms::{Forms, traits::runique_form::FormAccess},
     sea_orm::{ActiveValue, PrimaryKeyTrait},
-    utils::aliases::StrMap,
 };
 
 use crate::helpers::pk::pk;
@@ -172,7 +172,7 @@ fn the_schema_of_an_extend_holds_its_own_columns() {
 #[cfg(feature = "admin")]
 #[test]
 fn an_extended_account_table_keeps_the_accounts_rules() {
-    use runique::{auth::meta::ModelMeta, sea_orm::IdenStatic};
+    use runique::{auth::model_meta::ModelMeta, sea_orm::IdenStatic};
     assert_eq!(<users::Entity as ModelMeta>::KEY, "users");
     const { assert!(<users::Entity as ModelMeta>::IS_ACCOUNT_TABLE) };
     const { assert!(<users::Entity as ModelMeta>::IS_FRAMEWORK_TABLE) };
@@ -203,7 +203,7 @@ fn an_extended_account_table_keeps_the_accounts_rules() {
 #[cfg(feature = "admin")]
 #[test]
 fn an_extended_account_table_replaces_the_accounts_admin() {
-    use runique::{admin::builder::model_admin::ModelAdmin, app::staging::AdminStaging};
+    use runique::admin::{AdminStaging, builder::model_admin::ModelAdmin};
     let staging = AdminStaging::new()
         .enable()
         .path("/admin")
@@ -237,7 +237,7 @@ mod users_with_pin {
 /// the JSON and the logs.
 #[test]
 fn an_extended_password_is_a_secret_column_too() {
-    use runique::{auth::meta::ModelMeta, sea_orm::IdenStatic};
+    use runique::{auth::model_meta::ModelMeta, sea_orm::IdenStatic};
     let secret: Vec<&str> = <users_with_pin::Entity as ModelMeta>::SECRET
         .iter()
         .map(|c| c.as_str())

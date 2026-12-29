@@ -128,8 +128,8 @@ case "${1:-etat}" in
     # `acme` n'est pas jugé : il n'est compilé qu'avec sa feature, et les deux
     # tiers de ses mutants demandent un serveur ACME en face.
     pass router -f "$src/router/**"
-    pass autres -f "$src/engine/**" -f "$src/flash/**" -f "$src/mailer/**" -f "$src/utils/**" \
-      -f $src/atomic.rs -f $src/lib.rs -f $src/versions.rs
+    pass autres -f "$src/engine/**" -f "$src/flash/**" -f "$src/mailer/**" -f "$src/row/**" \
+      -f "$src/atomic/**" -f "$src/aliases/**" -f $src/lib.rs -f $src/versions.rs
     for module in http config errors macros runique_test log templates db security schema app \
       middleware auth admin forms; do
       pass $module -f "$src/$module/**"

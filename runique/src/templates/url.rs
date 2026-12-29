@@ -5,9 +5,9 @@ use serde_json::Value;
 use tera::{Error, Function, Kwargs, State, TeraResult};
 
 use crate::{
-    middleware::lang::{SiteLangs, lang_position},
+    aliases::{ARlockmap, JsonMap},
+    config::lang::{SiteLangs, lang_position},
     router::register_url::resolve,
-    utils::aliases::{ARlockmap, JsonMap},
 };
 
 /// Tera `{% link %}` function: resolves a named route to its URL, substituting

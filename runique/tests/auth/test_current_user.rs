@@ -2,8 +2,8 @@
 //! Couvre : rights_on (union des groupes), can_access_resource, can_access_admin
 
 use runique::auth::{
-    current_user::CurrentUser,
     permissions::{Groupe, Permission, rank::Rang},
+    user::current_user::CurrentUser,
 };
 
 use crate::helpers::pk::pk;

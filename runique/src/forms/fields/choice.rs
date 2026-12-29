@@ -4,10 +4,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{config::field_config::FieldConfig, traits::form_field::FormField},
     translation::{t, tf},
-    utils::aliases::ATera,
 };
 
 /// Option for choice fields
@@ -86,7 +86,7 @@ field_base!(ChoiceField, label, required);
 #[async_trait]
 impl FormField for ChoiceField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     /// A `multiple()` select sends one value per selected option, which reach
@@ -176,7 +176,7 @@ field_base!(RadioField, label, required);
 #[async_trait]
 impl FormField for RadioField {
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     fn set_value(&mut self, value: &str) {
@@ -205,7 +205,7 @@ impl FormField for RadioField {
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        crate::utils::render_group(self, &self.choices, tera)
+        render_group(self, &self.choices, tera)
     }
 
     fn to_json_value(&self) -> Value {
@@ -290,6 +290,19 @@ impl FormField for CheckboxField {
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
-        crate::utils::render_group(self, &self.choices, tera)
+        render_group(self, &self.choices, tera)
     }
+}
+
+/// The group of options `choices` of `field` (radio buttons or checkboxes),
+/// rendered with its meta.
+fn render_group(
+    field: &impl FormField,
+    choices: &[ChoiceOption],
+    tera: &ATera,
+) -> Result<String, String> {
+    let mut context = field.base_context();
+    context.insert("choices", choices);
+    context.insert("meta", &field.to_json_meta());
+    field.render_template(tera, &context)
 }

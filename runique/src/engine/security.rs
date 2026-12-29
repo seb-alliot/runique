@@ -1,9 +1,9 @@
 //! `SecurityPolicies`: what the security middlewares read from the engine,
 //! worked out once from the configuration.
 use crate::{
+    aliases::{ASecurityHosts, new},
     config::server::{ServerConfig, domains::LinkedHosts},
-    middleware::security::csp_header::CspHeader,
-    utils::aliases::{ASecurityHosts, new},
+    security::headers::csp_header::CspHeader,
 };
 
 /// The settings that need preparing before a request reads them. The others

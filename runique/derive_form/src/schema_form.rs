@@ -118,7 +118,7 @@ pub(crate) fn model_schema(attr: TokenStream, item: TokenStream) -> TokenStream 
         let message = say(error::FORM_PRIMARY_KEY_FIELD, &[&name]);
         quote_spanned! { field.span()=>
             assert!(
-                <#schema_path::Entity as ::runique::auth::meta::ModelMeta>::KEY_IS_GIVEN
+                <#schema_path::Entity as ::runique::auth::model_meta::ModelMeta>::KEY_IS_GIVEN
                     || !::runique::forms::__same_name(#schema_path::PRIMARY_KEY, #name),
                 #message
             );

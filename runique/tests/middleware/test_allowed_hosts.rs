@@ -1,7 +1,7 @@
 // Tests pour allowed_hosts middleware
 
 use axum::http::{HeaderMap, StatusCode, header};
-use runique::middleware::security::allowed_hosts::HostPolicy;
+use runique::config::server::domains::HostPolicy;
 
 #[test]
 fn test_host_policy_basic() {

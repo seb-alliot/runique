@@ -9,10 +9,12 @@ use super::ValidationForm;
 use crate::{
     auth::{
         gate::{
-            change::{RowWrite, Secrets, changes, keep_fractions, replaced_files},
-            refusal::{Refusal, RefusalReason},
-            save::save_as,
-            write::linked_delete_error,
+            decision::refusal::{Refusal, RefusalReason},
+            write::{
+                change::{RowWrite, Secrets, changes, keep_fractions, replaced_files},
+                guarded_write::linked_delete_error,
+                save::save_as,
+            },
         },
         permissions::rights::ColumnRights,
     },
@@ -20,7 +22,8 @@ use crate::{
     forms::{
         FormEntity, Forms,
         data::save::{SaveAction, not_found, on_fields, url_key},
-        form::{SaveMode, write_replacing_uploads, write_with_uploads},
+        fields::upload::transaction::{write_replacing_uploads, write_with_uploads},
+        form::SaveMode,
         traits::runique_form::RuniqueForm,
     },
 };
@@ -211,5 +214,5 @@ async fn written<F: RuniqueForm + FormEntity>(
 }
 
 #[cfg(all(test, feature = "sqlite"))]
-#[path = "tests.rs"]
+#[path = "tests/write.rs"]
 mod tests;

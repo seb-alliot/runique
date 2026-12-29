@@ -2,11 +2,12 @@
 
 use axum::{Router, middleware, routing::get};
 use runique::{
-    middleware::{
-        CspConfig,
-        security::csp::{SecurityPolicy, https_redirect_middleware, security_headers_middleware},
+    aliases::AEngine,
+    config::server::headers::{CspConfig, SecurityPolicy},
+    security::{
+        headers::security_headers::security_headers_middleware,
+        hosts::https_redirect::https_redirect_middleware,
     },
-    utils::aliases::AEngine,
 };
 
 use crate::helpers::{
@@ -466,7 +467,7 @@ async fn test_https_redirect_lit_la_premiere_valeur() {
 // Written from cargo-mutants survivors (2026-10-07).
 #[test]
 fn test_nonce_strips_unsafe_inline_and_unsafe_hashes() {
-    use runique::middleware::security::csp::SecurityPolicy;
+    use runique::config::server::headers::SecurityPolicy;
     let policy = SecurityPolicy {
         script_src: vec!["'self'".into(), "'unsafe-inline'".into()],
         style_src: vec![
@@ -494,7 +495,7 @@ fn test_nonce_strips_unsafe_inline_and_unsafe_hashes() {
 
 #[test]
 fn test_merge_htmx_hashes_adds_each_hash_once() {
-    use runique::middleware::security::csp::SecurityPolicy;
+    use runique::config::server::headers::SecurityPolicy;
     let mut policy = SecurityPolicy::default();
     let before = policy.style_src.len();
     policy.merge_htmx_hashes();

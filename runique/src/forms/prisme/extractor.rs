@@ -5,16 +5,12 @@ use axum::{
     body::Body,
     http::{Method, Request, StatusCode},
 };
-use subtle::ConstantTimeEq;
 
 use crate::{
-    forms::prisme::{BodyRefusal, aegis, multipart::StagingDir},
-    security::{
-        constants::CSRF_TOKEN_KEY,
-        csrf::{CsrfToken, unmask_csrf_token},
-    },
+    aliases::{AEngine, StrMap, StrVecMap},
+    forms::prisme::{BodyRefusal, aegis, staging::StagingDir},
+    security::csrf::{CSRF_TOKEN_KEY, CsrfToken, csrf_required, is_csrf_exempt, verify_token},
     translation::t,
-    utils::aliases::{AEngine, StrMap, StrVecMap},
 };
 
 /// Parsed and CSRF-validated form data extracted from the request.
@@ -111,7 +107,7 @@ where
     let exempt = is_csrf_exempt(req.uri().path(), &engine.config.server.csrf.exempt_paths);
     let header_valid = header_token
         .as_deref()
-        .is_some_and(|token| token_matches(token, csrf_session.as_str()));
+        .is_some_and(|token| verify_token(token, csrf_session.as_str()));
     let upload_gate =
         (csrf_required(&method) && !exempt && !header_valid).then(|| csrf_session.as_str());
 
@@ -131,67 +127,6 @@ where
         csrf_valid,
         staging: staging.map(|lease| Arc::new(StagingDir::from_lease(lease))),
     })
-}
-
-/// **Single** source of truth for the per-method CSRF policy: only GET/HEAD (safe,
-/// no expected side effect) are exempt. **Every** other method (POST/PUT/PATCH/DELETE,
-/// but also OPTIONS/TRACE/unknown methods) requires a valid token (fail-closed).
-/// Shared by the pipeline (`check_csrf`) and the guard in `Request::form()` so they
-/// can never drift apart.
-pub(crate) fn csrf_required(method: &Method) -> bool {
-    !matches!(*method, Method::GET | Method::HEAD)
-}
-
-/// **Single** source of truth for the per-path CSRF exemption policy: `true` if
-/// `path` is in `exempt_paths` (webhooks with their own signature check), as it
-/// is or through a pattern ([`covers`]). An
-/// exempt path only skips **validation**: the CSRF token is still generated and
-/// injected unconditionally by `csrf_middleware`, so `Request`/`RuniqueContext`
-/// keep working normally on exempt routes for anything unrelated to CSRF
-/// (session, template context, etc.); see the CSRF docs for the full behavior.
-pub(crate) fn is_csrf_exempt(path: &str, exempt_paths: &[String]) -> bool {
-    exempt_paths
-        .iter()
-        .any(|exempt| exempt == path || covers(exempt, path))
-}
-
-/// Whether `pattern` describes `path`, with the syntax of the routes: `{name}`
-/// is one segment, `{*name}`, at the end, all that is left.
-///
-/// A path with a `.` or `..` segment never matches: whoever reads it next
-/// may resolve it to a path outside the pattern.
-fn covers(pattern: &str, path: &str) -> bool {
-    if !pattern.contains('{') || path.contains('\\') || path.split('/').any(is_dots) {
-        return false;
-    }
-    let mut segments = path.split('/');
-    let mut parts = pattern.split('/').peekable();
-    while let Some(part) = parts.next() {
-        let Some(segment) = segments.next() else {
-            return false;
-        };
-        let is_parameter = part.starts_with('{') && part.ends_with('}');
-        if is_parameter && part.starts_with("{*") {
-            return parts.peek().is_none() && !segment.is_empty();
-        }
-        let matches = if is_parameter {
-            !segment.is_empty()
-        } else {
-            part == segment
-        };
-        if !matches {
-            return false;
-        }
-    }
-    segments.next().is_none()
-}
-
-/// `.` or `..`, percent-encoded or not.
-fn is_dots(segment: &str) -> bool {
-    matches!(
-        segment.to_ascii_lowercase().replace("%2e", ".").as_str(),
-        "." | ".."
-    )
 }
 
 /// Returns true if CSRF is valid or not required (safe method).
@@ -218,15 +153,7 @@ fn check_csrf(
         .map(String::as_str);
     body_token
         .or(header_token)
-        .is_some_and(|token| token_matches(token, csrf_session))
-}
-
-/// Whether a masked token from the request is the session's, compared in
-/// constant time (`ct_eq`) so a wrong guess can't be told from a right one by
-/// response time.
-pub(crate) fn token_matches(masked: &str, csrf_session: &str) -> bool {
-    unmask_csrf_token(masked)
-        .is_ok_and(|unmasked| bool::from(unmasked.as_bytes().ct_eq(csrf_session.as_bytes())))
+        .is_some_and(|token| verify_token(token, csrf_session))
 }
 
 fn convert_for_form(parsed: StrVecMap) -> StrMap {
@@ -244,142 +171,12 @@ fn convert_for_form(parsed: StrVecMap) -> StrMap {
 }
 
 #[cfg(test)]
-mod checked_data_tests {
-    use super::*;
-
-    /// C2: `checked_data` is fail-closed: None as long as CSRF isn't validated,
-    /// even if `.data` (raw) contains fields.
-    #[test]
-    fn checked_data_gates_on_csrf_valid() {
-        let mut data = StrMap::new();
-        data.insert("field".to_string(), "value".to_string());
-
-        let invalid = Prisme {
-            data: data.clone(),
-            csrf_valid: false,
-            staging: None,
-        };
-        assert!(invalid.checked_data().is_none(), "CSRF KO → aucune donnée");
-        assert!(
-            !invalid.data.is_empty(),
-            ".data reste peuplé en interne (pub(crate)) — seul l'accès externe est fermé"
-        );
-
-        let valid = Prisme {
-            data,
-            csrf_valid: true,
-            staging: None,
-        };
-        assert!(valid.checked_data().is_some(), "CSRF OK → données dispo");
-    }
-
-    /// C5: only GET/HEAD are exempt; every other method (including
-    /// OPTIONS/TRACE) requires a token (fail-closed). Single source of the policy.
-    #[test]
-    fn csrf_required_only_exempts_safe_methods() {
-        assert!(!csrf_required(&Method::GET), "GET exempté");
-        assert!(!csrf_required(&Method::HEAD), "HEAD exempté");
-        for m in [
-            Method::POST,
-            Method::PUT,
-            Method::PATCH,
-            Method::DELETE,
-            Method::OPTIONS,
-            Method::TRACE,
-        ] {
-            assert!(csrf_required(&m), "{m} doit exiger un token CSRF");
-        }
-    }
-
-    #[test]
-    fn is_csrf_exempt_matches_exact_path_only() {
-        let exempt = vec!["/webhooks/stripe".to_string(), "/health".to_string()];
-        assert!(is_csrf_exempt("/webhooks/stripe", &exempt));
-        assert!(is_csrf_exempt("/health", &exempt));
-        assert!(
-            !is_csrf_exempt("/webhooks/stripe/extra", &exempt),
-            "pas de match par préfixe"
-        );
-        assert!(!is_csrf_exempt("/other", &exempt));
-        assert!(!is_csrf_exempt("/webhooks/stripe", &[]), "liste vide");
-    }
-}
+#[path = "tests/checked_data_tests.rs"]
+mod checked_data_tests;
 
 /// Written from cargo-mutants survivors (2026-10-02): the CSRF check that
 /// protects every HTML form going through Prisme had no POST test at all:
 /// it could have accepted anything without a test failing.
 #[cfg(test)]
-mod csrf_tests {
-    use super::*;
-    use crate::security::csrf::mask_csrf_token;
-
-    const SESSION: &str = "a3f1c2d4e5b60718293a4b5c6d7e8f90a3f1c2d4e5b60718293a4b5c6d7e8f90";
-    const OTHER: &str = "0000000000000000000000000000000000000000000000000000000000000000";
-
-    fn body(token: Option<&str>) -> StrVecMap {
-        let mut parsed = StrVecMap::new();
-        if let Some(t) = token {
-            parsed.insert(CSRF_TOKEN_KEY.to_string(), vec![t.to_string()]);
-        }
-        parsed
-    }
-
-    #[test]
-    fn a_post_needs_the_session_token() {
-        let good = mask_csrf_token(SESSION).unwrap();
-        let other = mask_csrf_token(OTHER).unwrap();
-        assert!(check_csrf(&body(Some(&good)), SESSION, &Method::POST, None));
-        assert!(
-            !check_csrf(&body(Some(&other)), SESSION, &Method::POST, None),
-            "another token"
-        );
-        assert!(
-            !check_csrf(&body(Some("garbage")), SESSION, &Method::POST, None),
-            "not a token"
-        );
-        assert!(
-            !check_csrf(&body(None), SESSION, &Method::POST, None),
-            "no token"
-        );
-    }
-
-    #[test]
-    fn the_header_is_a_fallback_never_an_override() {
-        let good = mask_csrf_token(SESSION).unwrap();
-        let other = mask_csrf_token(OTHER).unwrap();
-        assert!(
-            check_csrf(&body(None), SESSION, &Method::POST, Some(&good)),
-            "header alone"
-        );
-        assert!(
-            !check_csrf(&body(Some(&other)), SESSION, &Method::POST, Some(&good)),
-            "a wrong body token isn't rescued by a right header"
-        );
-    }
-
-    #[test]
-    fn every_unsafe_method_is_checked_safe_ones_are_not() {
-        for method in [Method::PUT, Method::PATCH, Method::DELETE] {
-            assert!(!check_csrf(&body(None), SESSION, &method, None), "{method}");
-        }
-        for method in [Method::GET, Method::HEAD] {
-            assert!(check_csrf(&body(None), SESSION, &method, None), "{method}");
-        }
-    }
-
-    #[test]
-    fn the_csrf_token_is_never_joined_other_fields_are() {
-        let mut parsed = StrVecMap::new();
-        parsed.insert(
-            CSRF_TOKEN_KEY.to_string(),
-            vec!["first".into(), "second".into()],
-        );
-        parsed.insert("tags".to_string(), vec!["a".into(), "b".into()]);
-        let data = convert_for_form(parsed);
-        assert_eq!(
-            data[CSRF_TOKEN_KEY], "second",
-            "the token check_csrf verified"
-        );
-        assert_eq!(data["tags"], "a,b");
-    }
-}
+#[path = "tests/csrf_tests.rs"]
+mod csrf_tests;

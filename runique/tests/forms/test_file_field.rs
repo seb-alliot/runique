@@ -6,7 +6,8 @@ use runique::{
     forms::{
         fields::{
             MediaField,
-            file::{AllowedExtensions, FileField, FileSize, FileUploadConfig},
+            file::FileField,
+            upload::{AllowedExtensions, FileSize, FileUploadConfig},
         },
         traits::form_field::FormField,
     },

@@ -9,6 +9,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use axum::http::Method;
 use runique::{
+    aliases::new_registry,
     forms::{
         constants::FORM_NAME_KEY,
         fields::text::TextField,
@@ -17,9 +18,8 @@ use runique::{
         traits::runique_form::{FormAccess, RuniqueForm, build_form_for_test},
     },
     prelude::ValidationForm,
-    security::constants::CSRF_TOKEN_KEY,
+    security::csrf::CSRF_TOKEN_KEY,
     templates::register_asset_filters,
-    utils::aliases::new_registry,
 };
 use serde_json::Value;
 use tera::Tera;
@@ -284,7 +284,7 @@ fn an_unnamed_form_shows_the_failed_field_instead_of_dropping_it() {
 #[tokio::test]
 async fn field_by_field_rendering_injects_the_name_then_csrf_before_the_first_field() {
     let mut page = Tera::default();
-    page.register_filter("form", runique::templates::form::FormFilter);
+    page.register_filter("form", runique::templates::filters::form::FormFilter);
     page.add_raw_template("t", "{{ f | form(field='q') }}")
         .unwrap();
     let mut ctx = tera::Context::new();

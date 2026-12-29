@@ -13,7 +13,7 @@ use runique::{
     app::{RuniqueApp, RuniqueAppBuilder},
     auth::{BuiltinUserEntity, login},
     component::{
-        admin::{Block, Component},
+        keys::admin::{Block, Component},
         own,
     },
     config::RuniqueConfig,
@@ -169,7 +169,7 @@ async fn custom_page(
     Extension(admin): Extension<Arc<AdminState>>,
     Extension(site): Extension<Arc<AdminSite>>,
     mut req: Request,
-) -> runique::utils::aliases::AppResult<axum::response::Response> {
+) -> runique::aliases::AppResult<axum::response::Response> {
     admin_page_context(&mut req, &admin, &site, Page::Dashboard, "").await;
     req.render("admin_base.html")
 }
@@ -776,7 +776,7 @@ async fn probe_reset_token_owners(req: Request) -> String {
         .unwrap();
     rows.iter()
         .map(|row| {
-            row.try_get::<runique::schema::pk::Pk>("", "user_id")
+            row.try_get::<runique::schema::pk_type::Pk>("", "user_id")
                 .unwrap()
                 .to_string()
         })
@@ -818,7 +818,8 @@ async fn probe_groups(req: Request) -> String {
     rows.iter()
         .map(|row| {
             let nom: String = row.try_get("", "nom").unwrap();
-            let responsable: runique::schema::pk::Pk = row.try_get("", "responsable_id").unwrap();
+            let responsable: runique::schema::pk_type::Pk =
+                row.try_get("", "responsable_id").unwrap();
             format!("{nom}:{responsable}")
         })
         .collect::<Vec<_>>()
@@ -4078,7 +4079,7 @@ async fn a_component_that_cant_render_refuses_the_boot() {
     .await
     .unwrap_err();
     for part in [
-        "component::admin::Component::StatCard",
+        "component::keys::admin::Component::StatCard",
         "admin/dashboard.html",
     ] {
         assert!(refusal.contains(part), "{refusal}");
@@ -4101,7 +4102,7 @@ async fn a_model_changing_what_its_pages_dont_show_refuses_the_boot() {
     )
     .await
     .unwrap_err();
-    for part in ["component::admin::Component::StatCard", "probe_notes"] {
+    for part in ["component::keys::admin::Component::StatCard", "probe_notes"] {
         assert!(refusal.contains(part), "{refusal}");
     }
 }
@@ -4112,11 +4113,15 @@ async fn a_model_changing_what_its_pages_dont_show_refuses_the_boot() {
 #[serial]
 async fn the_former_replacements_refuse_the_boot() {
     for (file, content, said) in [
-        ("admin/list.html", "x", "component::admin::Block::ListTable"),
+        (
+            "admin/list.html",
+            "x",
+            "component::keys::admin::Block::ListTable",
+        ),
         (
             "admin/blocks/common/kebab.html",
             "x",
-            "component::admin::Component::RowMenu",
+            "component::keys::admin::Component::RowMenu",
         ),
         (
             "mine.html",

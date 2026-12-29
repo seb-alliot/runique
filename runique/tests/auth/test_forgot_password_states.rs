@@ -13,11 +13,10 @@ use std::{
 use axum::{Router, routing::get};
 use runique::{
     app::RuniqueApp,
-    auth::{ExtraContextFn, PasswordResetConfig},
+    auth::{ExtraContextFn, PasswordResetConfig, reset_token},
     config::RuniqueConfig,
     db::ADb,
     sea_orm::{ConnectionTrait, DatabaseConnection},
-    security::reset_token,
 };
 use serial_test::serial;
 

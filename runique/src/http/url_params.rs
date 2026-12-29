@@ -1,5 +1,5 @@
 //! Lightweight `UrlParams` container for URL parameters (path + query): unified and whitelisted access.
-use crate::utils::aliases::StrMap;
+use crate::aliases::StrMap;
 
 /// Lightweight container for URL parameters (path + query).
 /// Passed to form methods for whitelisted access.

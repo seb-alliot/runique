@@ -3,8 +3,8 @@
 //! output reads like a log of the run.
 use runique::{
     auth::{
-        current_user::CurrentUser,
         permissions::{ColumnRight, Groupe, Permission, rank::Rang},
+        user::current_user::CurrentUser,
     },
     prelude::{
         runique_users::{ActiveModel as UserActiveModel, Entity as UserEntity},
@@ -168,7 +168,7 @@ async fn gate_scope_and_search_ordering_compose() -> Result<(), TestFailure> {
             }],
             droits: Vec::new(),
         };
-        let proof = runique::auth::gate::check::authorize_list::<ContributionEntity>(
+        let proof = runique::auth::gate::decision::check::authorize_list::<ContributionEntity>(
             &runique::auth::gate::GateCtx { db, user: &user },
         )
         .map_err(|e| DbErr::Custom(format!("gate refused the test user: {}", e.message())))?;

@@ -2,9 +2,9 @@
 
 use axum::{body::Body, http::Request};
 use runique::{
-    auth::current_user::CurrentUser,
+    auth::user::current_user::CurrentUser,
     http::RequestExtensions,
-    security::{csp_nonce::CspNonce, csrf::CsrfToken},
+    security::{csrf::CsrfToken, headers::csp_nonce::CspNonce},
 };
 
 use crate::helpers::pk::pk;

@@ -13,18 +13,20 @@ use crate::{
     admin::{
         builder::{confirm_form::ConfirmForm, registered::AdminError, site::AdminSite},
         constants::form_names,
-        router::{failure, routes::AdminState, unknown_resource},
+        router::{
+            page_context::{failure, unknown_resource},
+            routes::AdminState,
+        },
     },
+    aliases::AppResult,
     auth::{
-        current_user::CurrentUser,
-        gate::{Refusal, membership::set_memberships, refusal::RefusalReason},
-        user,
+        gate::{Refusal, account::membership::set_memberships, decision::refusal::RefusalReason},
+        user::{self, current_user::CurrentUser},
     },
     forms::validation_form::ValidationForm,
     http::request::Request,
-    schema::pk::Pk,
+    schema::pk_type::Pk,
     translation::t,
-    utils::aliases::AppResult,
 };
 
 /// The box of group `id` in the account's page.
@@ -54,7 +56,7 @@ pub(crate) async fn memberships_view(
     let form = req.form::<ConfirmForm<user::Entity>>(form_names::GROUPS);
     let message = match ValidationForm::try_form(form, &req).await {
         Err(_) => Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned()),
-        Ok(_) => match crate::utils::ticked_boxes::<i32, Vec<i32>>(&req, "g__") {
+        Ok(_) => match crate::admin::ticked_boxes::<i32, Vec<i32>>(&req, "g__") {
             None => Err(Refusal::new(RefusalReason::NoRight).message()),
             Some(groups) => set_memberships(&user, target, &groups, &req.engine.db)
                 .await

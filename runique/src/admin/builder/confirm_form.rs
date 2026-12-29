@@ -4,7 +4,7 @@
 use std::marker::PhantomData;
 
 use crate::{
-    auth::meta::ModelMeta,
+    auth::model_meta::ModelMeta,
     forms::{
         FormEntity,
         form::Forms,

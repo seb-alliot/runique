@@ -1,10 +1,10 @@
-//! Tests : forms/constants.rs et security/constants.rs
+//! Tests : forms/constants.rs et security/html/allowed_html.rs
 //! Couvre : CONSTRAINT_REGEX, KEY_REGEX, FAILED_REGEX, FOR_KEY_REGEX,
 //!          RICH_CONTENT_FIELDS, ALLOWED_TAGS, ALLOWED_ATTRS
 
 use runique::{
     forms::constants::{CONSTRAINT_REGEX, FAILED_REGEX, FOR_KEY_REGEX, KEY_REGEX},
-    security::constants::{ALLOWED_ATTRS, ALLOWED_TAGS, RICH_CONTENT_FIELDS},
+    security::html::allowed_html::{ALLOWED_ATTRS, ALLOWED_TAGS, RICH_CONTENT_FIELDS},
 };
 
 // ═══════════════════════════════════════════════════════════════

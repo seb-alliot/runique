@@ -3,9 +3,9 @@
 //! (2026-10-08): anti_bot.rs:25.
 use axum::{Extension, Router, body::Body, http::Request, middleware, routing::get};
 use http_body_util::BodyExt;
-use runique::{
-    middleware::security::{HoneypotFieldName, anti_bot_middleware, csrf::csrf_middleware},
-    security::csrf::CsrfToken,
+use runique::security::{
+    HoneypotFieldName, anti_bot_middleware,
+    csrf::{CsrfToken, csrf_middleware},
 };
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};

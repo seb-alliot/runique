@@ -12,7 +12,7 @@ use runique::{
     forms::constants::FORM_NAME_KEY,
     prelude::*,
     runique_test::{TestFailure, runique_test},
-    security::constants::CSRF_TOKEN_KEY,
+    security::csrf::CSRF_TOKEN_KEY,
 };
 use sea_orm::{
     ConnectionTrait, DbErr,

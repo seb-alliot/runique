@@ -2,9 +2,9 @@
 //! Runique, seen on the application it builds.
 use runique::{
     app::RuniqueApp,
-    component::{self, form::Field},
+    component::{self, keys::form::Field},
     config::RuniqueConfig,
-    errors::build::BuildFailure,
+    errors::types::build_error::BuildFailure,
     forms::{fields::TextField, traits::form_field::FormField},
 };
 use serial_test::serial;
@@ -49,7 +49,7 @@ async fn refusal(config: RuniqueConfig, contents: &[(Field, &str)]) -> String {
 #[tokio::test]
 #[serial]
 async fn the_component_given_to_the_builder_renders_the_fields() {
-    let app = build(dev_config(), &[(component::form::Field::Text, MINE)])
+    let app = build(dev_config(), &[(component::keys::form::Field::Text, MINE)])
         .await
         .expect("app builds");
     let html = TextField::text("title").render(&app.engine.tera).unwrap();
@@ -61,7 +61,7 @@ async fn the_component_given_to_the_builder_renders_the_fields() {
 async fn a_component_given_twice_refuses_the_start() {
     let message = refusal(dev_config(), &[(Field::Text, MINE), (Field::Text, MINE)]).await;
     assert!(
-        message.contains("component::form::Field::Text"),
+        message.contains("component::keys::form::Field::Text"),
         "{message}"
     );
 }
@@ -84,7 +84,7 @@ async fn a_file_with_the_old_name_of_a_component_refuses_the_start() {
     let message = refusal(config, &[]).await;
     assert!(
         message.contains("base_string.html")
-            && message.contains(".with_component(component::form::Field::Text"),
+            && message.contains(".with_component(component::keys::form::Field::Text"),
         "{message}"
     );
 }
@@ -95,7 +95,7 @@ async fn a_component_that_reads_what_it_does_not_declare_refuses_the_start() {
     let source = "{% component form.component.errors(errors) %}{{ zebra }}{% endcomponent %}";
     let message = refusal(dev_config(), &[(Field::Errors, source)]).await;
     assert!(
-        message.contains("component::form::Field::Errors") && message.contains("`zebra`"),
+        message.contains("component::keys::form::Field::Errors") && message.contains("`zebra`"),
         "{message}"
     );
 }
@@ -119,7 +119,7 @@ async fn a_component_of_the_admin_that_writes_the_token_undeclared_refuses_the_s
     let result = RuniqueApp::builder(dev_config())
         .with_database(fresh_db().await)
         .static_files(|s| s.enabled(false))
-        .with_component(component::admin::Component::Badge, source)
+        .with_component(component::keys::admin::Component::Badge, source)
         .build()
         .await;
     let message = result.err().expect("refused").to_string();
@@ -136,7 +136,7 @@ async fn a_component_of_the_admin_is_replaced_by_its_key() {
     let app = RuniqueApp::builder(dev_config())
         .with_database(fresh_db().await)
         .static_files(|s| s.enabled(false))
-        .with_component(component::admin::Component::Badge, mine)
+        .with_component(component::keys::admin::Component::Badge, mine)
         .build()
         .await
         .expect("app builds");

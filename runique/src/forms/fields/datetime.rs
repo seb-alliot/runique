@@ -1,19 +1,64 @@
 //! Date/time fields: `DateField`, `TimeField`, `DateTimeField` with min/max validation.
+use std::fmt::Display;
+
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
 use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{
         config::{Limit, field_config::FieldConfig},
         data::column_value::read_field,
         traits::form_field::{FormField, refuses_staged_path},
     },
     translation::{t, tf},
-    utils::aliases::ATera,
 };
+
+/// The methods of a field that tells a value sent by the browser from one set by
+/// the code, kept in its `submitted`.
+macro_rules! remembers_who_set_the_value {
+    () => {
+        fn set_value(&mut self, value: &str) {
+            self.base.value = value.to_string();
+            self.submitted = false;
+        }
+
+        fn set_submitted_value(&mut self, value: &str) {
+            if !refuses_staged_path(&self.base, value) {
+                self.set_value(value);
+                self.submitted = true;
+            }
+        }
+
+        fn sent_to_the_second(&self) -> bool {
+            self.submitted && !self.base.value.trim().is_empty()
+        }
+    };
+}
+
+/// The message of the bound `value` crosses, among the lowest and the highest
+/// accepted: the bound's own, else the one of its key in `defaults`.
+fn crossed_bound<T: PartialOrd + Display>(
+    value: &T,
+    [min, max]: [&Option<Limit<T>>; 2],
+    defaults: [&str; 2],
+) -> Option<String> {
+    let message = |bound: &Limit<T>, key: &str| bound.message_or(|| tf(key, &[&bound.value]));
+    if let Some(min) = min
+        && *value < min.value
+    {
+        return Some(message(min, defaults[0]));
+    }
+    if let Some(max) = max
+        && *value > max.value
+    {
+        return Some(message(max, defaults[1]));
+    }
+    None
+}
 
 /// Date input (`<input type="date">`). Validates `YYYY-MM-DD` format with optional min/max bounds.
 #[derive(Clone, Serialize, Debug)]
@@ -75,31 +120,15 @@ impl FormField for DateField {
             }
         };
 
-        // Check min
-        if let Some(min) = &self.min_date
-            && date < min.value
-        {
-            let msg = min.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DATE_TOO_OLD,
-                    &[&min.value],
-                )
-            });
-            self.set_error(msg);
-            return false;
-        }
-
-        // Check max
-        if let Some(max) = &self.max_date
-            && date > max.value
-        {
-            let msg = max.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DATE_TOO_FAR,
-                    &[&max.value],
-                )
-            });
-            self.set_error(msg);
+        if let Some(message) = crossed_bound(
+            &date,
+            [&self.min_date, &self.max_date],
+            [
+                runique_i18n::keys::framework::forms::error::DATE_TOO_OLD,
+                runique_i18n::keys::framework::forms::error::DATE_TOO_FAR,
+            ],
+        ) {
+            self.set_error(message);
             return false;
         }
 
@@ -163,21 +192,7 @@ impl FormField for TimeField {
         read_field(&self.base, self.base.value.trim(), ColumnType::Time)
     }
 
-    fn set_value(&mut self, value: &str) {
-        self.base.value = value.to_string();
-        self.submitted = false;
-    }
-
-    fn set_submitted_value(&mut self, value: &str) {
-        if !refuses_staged_path(&self.base, value) {
-            self.set_value(value);
-            self.submitted = true;
-        }
-    }
-
-    fn sent_to_the_second(&self) -> bool {
-        self.submitted && !self.base.value.trim().is_empty()
-    }
+    remembers_who_set_the_value!();
 
     async fn validate(&mut self) -> bool {
         if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
@@ -199,31 +214,15 @@ impl FormField for TimeField {
             }
         };
 
-        // Check min
-        if let Some(min) = &self.min_time
-            && time < min.value
-        {
-            let msg = min.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::TIME_TOO_OLD,
-                    &[&min.value],
-                )
-            });
-            self.set_error(msg);
-            return false;
-        }
-
-        // Check max
-        if let Some(max) = &self.max_time
-            && time > max.value
-        {
-            let msg = max.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::TIME_TOO_FAR,
-                    &[&max.value],
-                )
-            });
-            self.set_error(msg);
+        if let Some(message) = crossed_bound(
+            &time,
+            [&self.min_time, &self.max_time],
+            [
+                runique_i18n::keys::framework::forms::error::TIME_TOO_OLD,
+                runique_i18n::keys::framework::forms::error::TIME_TOO_FAR,
+            ],
+        ) {
+            self.set_error(message);
             return false;
         }
 
@@ -292,21 +291,7 @@ impl FormField for DateTimeField {
         read_field(&self.base, self.base.value.trim(), ColumnType::DateTime)
     }
 
-    fn set_value(&mut self, value: &str) {
-        self.base.value = value.to_string();
-        self.submitted = false;
-    }
-
-    fn set_submitted_value(&mut self, value: &str) {
-        if !refuses_staged_path(&self.base, value) {
-            self.set_value(value);
-            self.submitted = true;
-        }
-    }
-
-    fn sent_to_the_second(&self) -> bool {
-        self.submitted && !self.base.value.trim().is_empty()
-    }
+    remembers_who_set_the_value!();
 
     async fn validate(&mut self) -> bool {
         if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
@@ -328,31 +313,15 @@ impl FormField for DateTimeField {
             }
         };
 
-        // Check min
-        if let Some(min) = &self.min_datetime
-            && datetime < min.value
-        {
-            let msg = min.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DATETIME_TOO_OLD,
-                    &[&min.value],
-                )
-            });
-            self.set_error(msg);
-            return false;
-        }
-
-        // Check max
-        if let Some(max) = &self.max_datetime
-            && datetime > max.value
-        {
-            let msg = max.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DATETIME_TOO_FAR,
-                    &[&max.value],
-                )
-            });
-            self.set_error(msg);
+        if let Some(message) = crossed_bound(
+            &datetime,
+            [&self.min_datetime, &self.max_datetime],
+            [
+                runique_i18n::keys::framework::forms::error::DATETIME_TOO_OLD,
+                runique_i18n::keys::framework::forms::error::DATETIME_TOO_FAR,
+            ],
+        ) {
+            self.set_error(message);
             return false;
         }
 
@@ -423,7 +392,7 @@ field_base!(DurationField, label, required);
 #[async_trait]
 impl FormField for DurationField {
     fn to_value(&self) -> Result<Option<Value>, String> {
-        crate::utils::read_text_field(&self.base)
+        crate::forms::fields::read_text_field(&self.base)
     }
 
     async fn validate(&mut self) -> bool {
@@ -447,31 +416,15 @@ impl FormField for DurationField {
             }
         };
 
-        // Check min
-        if let Some(min) = &self.min_seconds
-            && seconds < min.value
-        {
-            let msg = min.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DURATION_TOO_SHORT,
-                    &[&min.value],
-                )
-            });
-            self.set_error(msg);
-            return false;
-        }
-
-        // Check max
-        if let Some(max) = &self.max_seconds
-            && seconds > max.value
-        {
-            let msg = max.message_or(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::DURATION_TOO_LONG,
-                    &[&max.value],
-                )
-            });
-            self.set_error(msg);
+        if let Some(message) = crossed_bound(
+            &seconds,
+            [&self.min_seconds, &self.max_seconds],
+            [
+                runique_i18n::keys::framework::forms::error::DURATION_TOO_SHORT,
+                runique_i18n::keys::framework::forms::error::DURATION_TOO_LONG,
+            ],
+        ) {
+            self.set_error(message);
             return false;
         }
 

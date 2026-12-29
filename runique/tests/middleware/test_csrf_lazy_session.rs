@@ -14,7 +14,8 @@ use axum::{
     routing::{get, post},
 };
 use runique::{
-    auth::session::login, middleware::security::csrf::csrf_middleware, security::csrf::CsrfToken,
+    auth::session::login,
+    security::csrf::{CsrfToken, csrf_middleware},
 };
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, Session, SessionManagerLayer};

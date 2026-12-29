@@ -12,17 +12,17 @@ use axum::{
     routing::{get, post},
 };
 use runique::{
+    aliases::AppResult,
     app::RuniqueApp,
     auth::{BuiltinUserEntity, LoginGuard, login, permissions::group_rights, user},
     config::RuniqueConfig,
     errors::{AppError, ErrorContext},
     http::Request,
-    middleware::RateLimiter,
     prelude::{FormAccess, RuniqueForm, ValidationForm, form},
     sea_orm::{
         ActiveModelTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryOrder, Schema, Set,
     },
-    utils::aliases::AppResult,
+    security::RateLimiter,
 };
 use serial_test::serial;
 use tower::ServiceExt;

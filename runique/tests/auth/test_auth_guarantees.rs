@@ -420,7 +420,8 @@ mod login_required {
     use axum::{Router, body::Body, http::Request, middleware::Next, routing::get};
     use runique::{
         auth::{
-            constants::SESSION_USER_ID_KEY, current_user::CurrentUser, permissions::rank::Rang,
+            constants::SESSION_USER_ID_KEY, permissions::rank::Rang,
+            user::current_user::CurrentUser,
         },
         router::router_ext::RouterExt,
     };
@@ -515,7 +516,7 @@ mod login_required {
 
 #[tokio::test]
 async fn the_periodic_cleanup_keeps_a_lockout_that_is_still_running() {
-    let guard = runique::auth::guard::LoginGuard::new()
+    let guard = runique::auth::login_guard::LoginGuard::new()
         .max_attempts(1)
         .lockout_secs(300);
     guard.record_failure("mallory");

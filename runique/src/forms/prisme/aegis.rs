@@ -12,9 +12,9 @@ use tracing::warn;
 
 use super::{BodyRefusal, multipart::parse_multipart_guarded};
 use crate::{
-    forms::prisme::multipart::Lease,
+    aliases::{ARuniqueConfig, StrMap, StrVecMap},
+    forms::prisme::staging::Lease,
     translation::{t, tf},
-    utils::aliases::{ARuniqueConfig, StrMap, StrVecMap},
 };
 
 /// Aegis: unique extraction of the body (multipart/urlencoded/json) and normalization.
@@ -69,7 +69,7 @@ where
     // A body announced over the limit is refused before a byte is read: no
     // upload staged to disk to be deleted. The size a client announces can
     // lie, so the limit still holds while reading (DefaultBodyLimit).
-    let limits = &config.server.limits;
+    let limits = &config.server.request_size;
     let body_limit = limits.whole_request_bytes();
     if let Some(len) = req
         .headers()

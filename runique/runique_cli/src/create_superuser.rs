@@ -902,7 +902,7 @@ mod password_rule_tests {
 /// it runs without a terminal.
 #[cfg(all(test, feature = "sqlite"))]
 mod superuser_tests {
-    use runique::auth::{migrations_table::EihwazUsersMigration, user::BuiltinUserEntity};
+    use runique::{auth::user::BuiltinUserEntity, table_runique::EihwazUsersMigration};
     use sea_orm::{ConnectionTrait, EntityTrait, PaginatorTrait};
     use sea_orm_migration::{MigrationTrait, SchemaManager};
 
@@ -918,8 +918,8 @@ mod superuser_tests {
     }
 
     /// The same connection as the framework's own handle, for its queries.
-    fn framework(db: &ADb) -> runique::utils::aliases::ADb {
-        runique::utils::aliases::ADb::from_connection(db.clone())
+    fn framework(db: &ADb) -> runique::aliases::ADb {
+        runique::aliases::ADb::from_connection(db.clone())
     }
 
     async fn count(db: &ADb) -> u64 {

@@ -194,7 +194,7 @@ Les réglages du serveur étaient répartis entre `config.server`, `config.secur
 
 **Après**
 
-Tout est dans `config.server`, un thème par champ : `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `limits`, `delivery`. Les méthodes du builder et les variables du `.env` gardent leurs noms et leurs effets. `MiddlewareConfig`, `config.middleware`, `config.security` et `engine.features` n'existent plus. `SecurityConfig` désigne maintenant le thème `security` (clé secrète, champ anti-robot).
+Tout est dans `config.server`, un thème par champ : `listen`, `domains`, `session`, `csrf`, `headers`, `tls`, `security`, `request_size`, `delivery`. Les méthodes du builder et les variables du `.env` gardent leurs noms et leurs effets. `MiddlewareConfig`, `config.middleware`, `config.security` et `engine.features` n'existent plus. `SecurityConfig` désigne maintenant le thème `security` (clé secrète, champ anti-robot).
 
 | Avant | Après |
 | --- | --- |
@@ -204,7 +204,7 @@ Tout est dans `config.server`, un thème par champ : `listen`, `domains`, `sessi
 | `config.security.enforce_https` | `config.server.tls.redirect_to_https` |
 | `config.security.acme_enabled`, `acme_domain`, `acme_email`, `acme_certs_dir` | `config.server.tls.certificate.automatic`, `.domain`, `.contact_email`, `.folder` |
 | `config.security.hsts_max_age`, `hsts_include_subdomains`, `hsts_preload` | `config.server.tls.strict_transport.max_age_seconds`, `.include_subdomains`, `.preload` |
-| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.limits.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
+| `config.static_files.max_upload_mb`, `max_text_field_kb`, `max_body_mb` | `config.server.request_size.uploaded_file_mb`, `.text_field_kb`, `.whole_request_mb` |
 | `engine.features.exclusive_login` | `engine.config.server.session.one_device_at_a_time` |
 | `engine.features.enable_cache`, `enable_debug_errors` | `engine.config.server.delivery.lets_browser_cache(dev)`, `.error_pages` |
 | `engine.features.enable_host_validation` | `engine.security.hosts.enabled` |

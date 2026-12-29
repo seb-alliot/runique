@@ -122,8 +122,11 @@ fn an_extend_form_carries_the_entity_of_its_module() {
 
 #[test]
 fn the_accounts_form_carries_the_users_entity() {
-    entity_of::<runique::auth::form::UserModelForm, runique::auth::user::Entity>();
-    assert!(!is_entity::<runique::auth::form::UserModelForm, blog::Entity>());
+    entity_of::<runique::auth::user::forms::UserModelForm, runique::auth::user::Entity>();
+    assert!(!is_entity::<
+        runique::auth::user::forms::UserModelForm,
+        blog::Entity,
+    >());
 }
 
 const DDL: &str = "CREATE TABLE fe_posts (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";

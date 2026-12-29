@@ -4,16 +4,16 @@
 use std::sync::Arc;
 
 use runique::{
+    aliases::StrMap,
     config::app::RuniqueConfig,
+    config::server::domains::HostPolicy,
     engine::{RuniqueEngine, SecurityPolicies, SessionStores},
     forms::{Prisme, constants::FORM_NAME_KEY},
     http::request::Request,
-    middleware::security::allowed_hosts::HostPolicy,
     prelude::*,
     runique_test::{TestFailure, runique_test},
     security::csrf::CsrfToken,
     tower_sessions::{MemoryStore, Session},
-    utils::aliases::StrMap,
 };
 use sea_orm::{ColumnTrait, DbErr, PaginatorTrait, QueryFilter};
 

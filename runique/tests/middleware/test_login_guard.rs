@@ -1,4 +1,4 @@
-use runique::auth::guard::LoginGuard;
+use runique::auth::login_guard::LoginGuard;
 
 #[test]
 fn test_not_locked_initially() {

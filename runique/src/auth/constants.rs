@@ -18,6 +18,10 @@ pub mod resource_key {
     pub const FRAMEWORK_KEYS: &[&str] = &[USERS, GROUPES, DROITS, USERS_GROUPES];
 }
 
+/// The columns of `eihwaz_users` that give a rank. They change with `set_rank`
+/// alone, never through a form or a generic write.
+pub(crate) const RANK_FLAGS: [&str; 3] = ["is_superuser", "is_dirigeant", "is_admin"];
+
 /// Session key storing the authenticated user's id.
 pub const SESSION_USER_ID_KEY: &str = "user_id";
 /// Session key storing the account's `session_version` at sign-in: the

@@ -13,7 +13,7 @@ use axum::{
 };
 use runique::{
     engine::RuniqueEngine,
-    middleware::security::csrf::csrf_middleware,
+    security::csrf::csrf_middleware,
     subprocess::{SECRET_HEADER, Upstream},
     tokio::process::Command,
 };

@@ -399,7 +399,7 @@ async fn build_with_failing_component(dev: bool, debug: bool) -> Result<(), Stri
         .routes(Router::new().route("/", get(|| async { "ok" })))
         .static_files(|s| s.enabled(false))
         .with_component(
-            runique::component::admin::Component::StatCard,
+            runique::component::keys::admin::Component::StatCard,
             "{% component admin.component.stat_card(...rest) %}{{ rest.nothing.at_all }}{% endcomponent %}",
         )
         .with_admin(|a| a)
@@ -417,7 +417,7 @@ async fn a_component_that_cant_render_refuses_the_boot_in_every_mode() {
     for (dev, debug) in [(true, false), (false, true), (true, true), (false, false)] {
         let err = build_with_failing_component(dev, debug).await.unwrap_err();
         assert!(
-            err.contains("component::admin::Component::StatCard"),
+            err.contains("component::keys::admin::Component::StatCard"),
             "dev={dev} debug={debug}: {err}"
         );
     }

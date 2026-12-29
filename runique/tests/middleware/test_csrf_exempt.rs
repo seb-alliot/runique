@@ -8,7 +8,8 @@ use axum::{
     routing::{get, post},
 };
 use runique::{
-    engine::RuniqueEngine, middleware::security::csrf::csrf_middleware, security::csrf::CsrfToken,
+    engine::RuniqueEngine,
+    security::csrf::{CsrfToken, csrf_middleware},
 };
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer};

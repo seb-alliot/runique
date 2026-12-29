@@ -1,7 +1,7 @@
 //! SeaORM entity `eihwaz_groupes`: admin permission groups.
 use sea_orm::entity::prelude::*;
 
-use crate::schema::{ModelSchema, PrimaryKeyDef, pk::Pk};
+use crate::schema::{ModelSchema, PrimaryKeyDef, pk_type::Pk};
 
 /// SeaORM model for `eihwaz_groupes`: a named permission group, linked to
 /// users via `users_groupes` and to resource permissions via `groupes_droits`.
@@ -9,7 +9,7 @@ use crate::schema::{ModelSchema, PrimaryKeyDef, pk::Pk};
 #[sea_orm(table_name = "eihwaz_groupes")]
 pub struct Model {
     // `eihwaz_groupes.id` is always INTEGER, whatever `Pk` is (big-pk/pk-uuid) —
-    // see auth/migrations_table.rs::create_eihwaz_groupes_table, no #[cfg] on it.
+    // see table_runique/eihwaz_groupes.rs::create_eihwaz_groupes_table, no #[cfg] on it.
     #[sea_orm(primary_key)]
     pub id: i32,
     pub nom: String,

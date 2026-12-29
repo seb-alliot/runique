@@ -31,31 +31,31 @@ fn the_tables_of_the_command_are_those_of_runique() {
     let tables = [
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_users_table(),
-            runique::auth::migrations_table::create_eihwaz_users_table(),
+            runique::table_runique::create_eihwaz_users_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_groupes_table(),
-            runique::auth::migrations_table::create_eihwaz_groupes_table(),
+            runique::table_runique::create_eihwaz_groupes_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_groupes_droits_table(),
-            runique::auth::migrations_table::create_eihwaz_groupes_droits_table(),
+            runique::table_runique::create_eihwaz_groupes_droits_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_users_groupes_table(),
-            runique::auth::migrations_table::create_eihwaz_users_groupes_table(),
+            runique::table_runique::create_eihwaz_users_groupes_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_sessions_table(),
-            runique::auth::migrations_table::create_eihwaz_sessions_table(),
+            runique::table_runique::create_eihwaz_sessions_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_history_table(),
-            runique::auth::migrations_table::create_eihwaz_history_table(),
+            runique::table_runique::create_eihwaz_history_table(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_eihwaz_reset_tokens_table(),
-            runique::auth::migrations_table::create_eihwaz_reset_tokens_table(),
+            runique::table_runique::create_eihwaz_reset_tokens_table(),
         ),
     ];
     for (copied, original) in &tables {
@@ -68,23 +68,23 @@ fn the_indexes_of_the_command_are_those_of_runique() {
     let indexes = [
         (
             runique_cli::table_runique::migrations_table::create_droits_unique_par_groupe(),
-            runique::auth::migrations_table::create_droits_unique_par_groupe(),
+            runique::table_runique::create_droits_unique_par_groupe(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_droits_unique_par_compte(),
-            runique::auth::migrations_table::create_droits_unique_par_compte(),
+            runique::table_runique::create_droits_unique_par_compte(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_history_index_object(),
-            runique::auth::migrations_table::create_history_index_object(),
+            runique::table_runique::create_history_index_object(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_history_index_user(),
-            runique::auth::migrations_table::create_history_index_user(),
+            runique::table_runique::create_history_index_user(),
         ),
         (
             runique_cli::table_runique::migrations_table::create_reset_tokens_index_expires(),
-            runique::auth::migrations_table::create_reset_tokens_index_expires(),
+            runique::table_runique::create_reset_tokens_index_expires(),
         ),
     ];
     for (copied, original) in &indexes {
@@ -93,7 +93,7 @@ fn the_indexes_of_the_command_are_those_of_runique() {
 
     // The indexes of the uncovered foreign keys: the same, in the same order.
     let copied = runique_cli::table_runique::migrations_table::create_framework_fk_indexes();
-    let original = runique::auth::migrations_table::create_framework_fk_indexes();
+    let original = runique::table_runique::create_framework_fk_indexes();
     assert_eq!(
         copied.iter().map(index_sql).collect::<Vec<_>>(),
         original.iter().map(index_sql).collect::<Vec<_>>()
@@ -122,7 +122,7 @@ fn the_table_names_of_the_command_are_those_of_the_entities() {
         ),
         (
             runique_cli::table_runique::table_name::SESSIONS,
-            runique::middleware::session::session_db::Entity.table_name(),
+            runique::auth::session::store::session_db::Entity.table_name(),
         ),
         (
             runique_cli::table_runique::table_name::HISTORY,
@@ -159,10 +159,7 @@ fn the_migration_names_and_the_keys_of_the_command_are_those_of_runique() {
         .into_iter()
         .filter(|name| *name != runique_cli::table_runique::eihwaz_migration::EIHWAZ_MIGRATION_NAME)
         .collect();
-    assert_eq!(
-        copied,
-        runique::auth::migrations_table::FRAMEWORK_MIGRATION_NAMES
-    );
+    assert_eq!(copied, runique::table_runique::FRAMEWORK_MIGRATION_NAMES);
     assert_eq!(
         runique_cli::table_runique::resource_key::FRAMEWORK_KEYS,
         runique::auth::constants::resource_key::FRAMEWORK_KEYS

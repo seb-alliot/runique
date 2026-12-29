@@ -19,7 +19,7 @@ const FRAMEWORK_TABLES: &[(&str, &str)] = &[
     ),
     (
         "eihwaz_sessions",
-        "::runique::middleware::session::session_db",
+        "::runique::auth::session::store::session_db",
     ),
 ];
 

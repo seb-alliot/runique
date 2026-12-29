@@ -1,5 +1,5 @@
 //! `FormEntity`: the entity of the model a form was generated from.
-use crate::auth::meta::ModelMeta;
+use crate::auth::model_meta::ModelMeta;
 
 /// Associates a form with its model's entity: the gate decides on it.
 ///
@@ -15,7 +15,7 @@ use crate::auth::meta::ModelMeta;
 /// required:
 ///
 /// ```compile_fail
-/// use runique::auth::form::LoginAdmin;
+/// use runique::auth::user::forms::LoginAdmin;
 /// use runique::forms::FormEntity;
 /// fn needs_an_entity<F: FormEntity>() {}
 /// needs_an_entity::<LoginAdmin>();
@@ -24,7 +24,7 @@ use crate::auth::meta::ModelMeta;
 /// The same call with a form that has one compiles:
 ///
 /// ```
-/// use runique::auth::form::UserModelForm;
+/// use runique::auth::user::forms::UserModelForm;
 /// use runique::forms::FormEntity;
 /// fn needs_an_entity<F: FormEntity>() {}
 /// needs_an_entity::<UserModelForm>();

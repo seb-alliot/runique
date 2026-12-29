@@ -1,4 +1,4 @@
-//! The command's copy of `runique::auth::migrations_table`: the framework's
+//! The command's copy of `runique::table_runique`: the framework's
 //! own tables (accounts, groups, rights, sessions, reset tokens, history)
 //! and the indexes added after them, each in its file of `table_runique/`,
 //! gathered here under the same path as the original.

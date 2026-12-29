@@ -1,6 +1,6 @@
 // Tests pour CleaningMemoryStore — SessionStore + ExpiredDeletion + watermarks
 
-use runique::middleware::session::CleaningMemoryStore;
+use runique::auth::session::store::CleaningMemoryStore;
 use tower_sessions::{
     SessionStore,
     cookie::time::{Duration, OffsetDateTime},
@@ -723,7 +723,7 @@ async fn test_exclusive_login_frees_the_old_sessions_size() {
 async fn test_db_fallback_restores_a_signed_in_session_after_restart() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn),
@@ -762,7 +762,7 @@ async fn test_db_fallback_restores_a_signed_in_session_after_restart() {
 async fn test_db_fallback_restores_nothing_from_an_unreadable_row() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn.clone()),
@@ -812,7 +812,7 @@ async fn test_db_fallback_restores_nothing_from_an_unreadable_row() {
 async fn test_a_session_in_memory_is_not_decrypted_on_each_load() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
         runique::db::ADb::from_connection(conn.clone()),
@@ -836,7 +836,7 @@ async fn test_a_session_in_memory_is_not_decrypted_on_each_load() {
 async fn test_db_fallback_propagates_database_errors() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
@@ -858,7 +858,7 @@ async fn test_db_fallback_propagates_database_errors() {
 async fn test_delete_reports_database_revocation_failure() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
@@ -885,7 +885,7 @@ async fn test_delete_reports_database_revocation_failure() {
 async fn test_stale_authenticated_save_after_logout_does_not_restore_old_cookie() {
     use std::sync::Arc;
 
-    use runique::middleware::session::RuniqueSessionStore;
+    use runique::auth::session::store::RuniqueSessionStore;
 
     let conn = crate::helpers::db::fresh_db_with_schema(super::test_session_db::SESSIONS_DDL).await;
     let db = Arc::new(RuniqueSessionStore::new(
@@ -929,7 +929,7 @@ async fn test_stale_authenticated_save_after_logout_does_not_restore_old_cookie(
 mod db_backup {
     use std::sync::Arc;
 
-    use runique::middleware::session::{CleaningMemoryStore, RuniqueSessionStore};
+    use runique::auth::session::store::{CleaningMemoryStore, RuniqueSessionStore};
     use tower_sessions::SessionStore;
 
     use super::heavy_record;

@@ -5,8 +5,9 @@ use std::net::SocketAddr;
 
 use axum::{Extension, Router, routing::get};
 use runique::{
-    app::RuniqueApp, config::RuniqueConfig, middleware::security::ClientIp,
-    security::csrf::CsrfToken,
+    app::RuniqueApp,
+    config::RuniqueConfig,
+    security::{ClientIp, csrf::CsrfToken},
 };
 use sea_orm::Database;
 use serial_test::serial;

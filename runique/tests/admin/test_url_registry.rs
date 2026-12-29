@@ -5,7 +5,7 @@
 //! On teste LinkFunction directement (le lieu du bug fix) sans avoir besoin
 //! d'instancier RuniqueEngine complet.
 
-use runique::{templates::url::LinkFunction, utils::aliases::new_registry};
+use runique::{aliases::new_registry, templates::url::LinkFunction};
 use tera::{Context, Function, State, TeraResult, Value};
 
 use crate::helpers::tera::kwargs;

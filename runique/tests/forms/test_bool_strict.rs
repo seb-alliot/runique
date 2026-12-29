@@ -5,6 +5,7 @@
 //! Below the field (a column, the generated write) a boolean reads six
 //! spellings and nothing else.
 use runique::{
+    aliases::StrMap,
     forms::{
         FormDataError,
         data::column_value::column_value,
@@ -16,7 +17,6 @@ use runique::{
         },
     },
     sea_orm::{ActiveValue, Value, sea_query::ColumnType},
-    utils::aliases::StrMap,
 };
 
 mod flags {

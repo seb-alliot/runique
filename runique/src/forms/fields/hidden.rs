@@ -10,7 +10,8 @@ use subtle::ConstantTimeEq;
 use tera::Context;
 
 use crate::{
-    component::form::FieldKey,
+    aliases::ATera,
+    component::keys::form::FieldKey,
     forms::{
         config::field_config::{FieldConfig, hidden},
         constants::FORM_NAME_KEY,
@@ -18,7 +19,6 @@ use crate::{
         traits::form_field::FormField,
     },
     translation::t,
-    utils::aliases::ATera,
 };
 
 /// Hidden input field. Used internally for CSRF tokens; also available for opaque data

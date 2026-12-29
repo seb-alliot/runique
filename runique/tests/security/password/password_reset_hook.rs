@@ -11,13 +11,11 @@ mod support;
 use std::{sync::Arc, time::Duration};
 
 use runique::{
+    aliases::StrMap,
+    auth::reset_token,
     db::ADb,
     forms::FormDataError,
-    security::{
-        password::{AutoConfig, Manual, PasswordConfig, PasswordService, password_init},
-        reset_token,
-    },
-    utils::aliases::StrMap,
+    security::password::{AutoConfig, Manual, PasswordConfig, PasswordService, password_init},
 };
 
 mod members {

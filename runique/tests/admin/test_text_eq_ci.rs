@@ -1,12 +1,12 @@
 //! `text_eq_ci`: the lookup behind `bulk_create`'s duplicate check. `Gluten`
 //! and `gluten` are the same value, `Lait` is not.
 use runique::{
+    aliases::ADb,
     db::sql_dialect::text_eq_ci,
     sea_orm::{
         ConnectionTrait,
         sea_query::{Alias, Asterisk, Expr, ExprTrait, Query},
     },
-    utils::aliases::ADb,
 };
 
 use crate::helpers::db::{exec, fresh_db_with_schema};

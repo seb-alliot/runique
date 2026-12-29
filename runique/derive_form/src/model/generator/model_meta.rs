@@ -102,7 +102,7 @@ pub fn generate_model_meta(model: &ModelInput) -> TokenStream2 {
         }
     });
     quote! {
-        impl ::runique::auth::meta::ModelMeta for Entity {
+        impl ::runique::auth::model_meta::ModelMeta for Entity {
             const KEY: &'static str = #key;
             type Form = Form;
             fn schema() -> ::runique::schema::ModelSchema {

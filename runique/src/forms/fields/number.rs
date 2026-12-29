@@ -1,13 +1,15 @@
 //! Numeric fields: `NumericField` (integer, decimal) with min/max validation and precision.
+use std::fmt::Display;
+
 use async_trait::async_trait;
 use sea_orm::Value;
 use serde::Serialize;
 
 use crate::{
-    component::form::Field,
+    aliases::ATera,
+    component::keys::form::Field,
     forms::{config::field_config::*, data::column_value::read_field, traits::form_field::*},
     translation::{t, tf},
-    utils::aliases::ATera,
 };
 
 /// Numeric input (integer, decimal, float, percent, or range slider).
@@ -211,6 +213,33 @@ impl NumericField {
     fn bound_message(custom: &Option<String>, default: impl FnOnce() -> String) -> String {
         custom.clone().unwrap_or_else(default)
     }
+
+    /// The message of the bound `value` crosses. Each bound comes with the way
+    /// it is shown; `None` is no bound on that side.
+    fn crossed_bound<T: PartialOrd, Shown: Display>(
+        &self,
+        value: T,
+        (min, shown_min): (Option<T>, Shown),
+        (max, shown_max): (Option<T>, Shown),
+    ) -> Option<String> {
+        if min.is_some_and(|min| value < min) {
+            return Some(Self::bound_message(&self.min_message, || {
+                tf(
+                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
+                    &[shown_min],
+                )
+            }));
+        }
+        if max.is_some_and(|max| value > max) {
+            return Some(Self::bound_message(&self.max_message, || {
+                tf(
+                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
+                    &[shown_max],
+                )
+            }));
+        }
+        None
+    }
 }
 
 // --- Trait Implementation ---
@@ -359,24 +388,8 @@ impl FormField for NumericField {
                 let (lo, hi) = self.int_range.unwrap_or((i64::MIN.into(), i64::MAX.into()));
                 let lo = min.map_or(lo, |m| lo.max(m.into()));
                 let hi = max.map_or(hi, |m| hi.min(m.into()));
-                if v < lo {
-                    let msg = Self::bound_message(&self.min_message, || {
-                        tf(
-                            runique_i18n::keys::framework::forms::error::MIN_VALUE,
-                            &[&lo],
-                        )
-                    });
-                    self.set_error(msg);
-                    return false;
-                }
-                if v > hi {
-                    let msg = Self::bound_message(&self.max_message, || {
-                        tf(
-                            runique_i18n::keys::framework::forms::error::MAX_VALUE,
-                            &[&hi],
-                        )
-                    });
-                    self.set_error(msg);
+                if let Some(message) = self.crossed_bound(v, (Some(lo), lo), (Some(hi), hi)) {
+                    self.set_error(message);
                     return false;
                 }
                 v.to_string()
@@ -422,51 +435,16 @@ impl FormField for NumericField {
                             );
                             return false;
                         };
-                        if let Some(min) = min
-                            && v < min
-                        {
-                            let msg = Self::bound_message(&self.min_message, || {
-                                tf(
-                                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
-                                    &[&f.min],
-                                )
-                            });
-                            self.set_error(msg);
+                        if let Some(message) = self.crossed_bound(v, (min, f.min), (max, f.max)) {
+                            self.set_error(message);
                             return false;
                         }
-                        if let Some(max) = max
-                            && v > max
-                        {
-                            let msg = Self::bound_message(&self.max_message, || {
-                                tf(
-                                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
-                                    &[&f.max],
-                                )
-                            });
-                            self.set_error(msg);
-                            return false;
-                        }
-                    } else if let Some(v) = float_value {
-                        if v < f.min {
-                            let msg = Self::bound_message(&self.min_message, || {
-                                tf(
-                                    runique_i18n::keys::framework::forms::error::MIN_VALUE,
-                                    &[&f.min],
-                                )
-                            });
-                            self.set_error(msg);
-                            return false;
-                        }
-                        if v > f.max {
-                            let msg = Self::bound_message(&self.max_message, || {
-                                tf(
-                                    runique_i18n::keys::framework::forms::error::MAX_VALUE,
-                                    &[&f.max],
-                                )
-                            });
-                            self.set_error(msg);
-                            return false;
-                        }
+                    } else if let Some(v) = float_value
+                        && let Some(message) =
+                            self.crossed_bound(v, (Some(f.min), f.min), (Some(f.max), f.max))
+                    {
+                        self.set_error(message);
+                        return false;
                     }
                 }
                 normalized

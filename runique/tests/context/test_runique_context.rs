@@ -18,10 +18,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use runique::{
-    http::RequestExtensions, http::RuniqueContext,
-    middleware::security::csrf::csrf_middleware, utils::aliases::AEngine,
-};
+use runique::{aliases::AEngine, http::{RequestExtensions, RuniqueContext}, security::csrf::csrf_middleware};
 use tower_sessions::{MemoryStore, SessionManagerLayer};
 
 // ── Middleware injectant AEngine dans les extensions ────────────────────────

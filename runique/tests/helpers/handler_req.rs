@@ -24,8 +24,8 @@ use axum::{
     routing::get as axum_get,
 };
 use runique::{
-    auth::current_user::CurrentUser, forms::Prisme, http::request::Request as HandlerReq,
-    security::csrf::CsrfToken, utils::aliases::StrMap,
+    aliases::StrMap, auth::user::current_user::CurrentUser, forms::Prisme,
+    http::request::Request as HandlerReq, security::csrf::CsrfToken,
 };
 use tera::Context;
 use tower::ServiceExt;

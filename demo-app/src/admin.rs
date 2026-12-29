@@ -6,10 +6,9 @@
 //! then names them alone, and two models' columns of the same name
 //! (`Email`, `Title`…) never meet.
 use runique::{
-    admin::{AdminSite, ModelAdmin},
-    app::staging::AdminStaging,
+    admin::{AdminSite, AdminStaging, ModelAdmin},
     auth::LoginGuard,
-    middleware::rate_limit::RateLimiter,
+    security::abuse::rate_limit::RateLimiter,
 };
 use sea_orm::Order;
 
@@ -258,7 +257,7 @@ pub fn site(site: AdminSite) -> AdminSite {
 
 #[cfg(test)]
 mod tests {
-    use runique::app::staging::AdminStaging;
+    use runique::admin::AdminStaging;
 
     /// The admin's configuration and every registered model pass the checks
     /// the app runs at boot.

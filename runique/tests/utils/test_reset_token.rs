@@ -1,11 +1,11 @@
-//! Tests : security/reset_token
+//! Tests : auth/reset_token
 //! Couvre : generate, consume et peek (DB-backed).
 
 use std::time::Duration;
 
 use runique::{
+    auth::reset_token::{consume, consume_in_transaction, generate, peek, resolve},
     sea_orm::TransactionTrait,
-    security::reset_token::{consume, consume_in_transaction, generate, peek, resolve},
 };
 
 use crate::helpers::{db, pk::pk};

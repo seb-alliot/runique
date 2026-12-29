@@ -2,7 +2,7 @@
 //! startup before the engine and shared with the middleware stack.
 use std::sync::Arc;
 
-use crate::middleware::session::{CleaningMemoryStore, session_db::RuniqueSessionStore};
+use crate::auth::session::store::{CleaningMemoryStore, session_db::RuniqueSessionStore};
 
 /// The session stores built at startup. `None` when Runique doesn't own one:
 /// no memory store when the developer plugged in their own

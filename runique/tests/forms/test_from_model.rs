@@ -14,7 +14,7 @@ use runique::{
     },
     http::Request,
     prelude::ValidationForm,
-    security::constants::CSRF_TOKEN_KEY,
+    security::csrf::CSRF_TOKEN_KEY,
 };
 use serde::Serialize;
 

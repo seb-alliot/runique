@@ -1,7 +1,7 @@
 //! SeaORM entity `eihwaz_users_groupes`: user ↔ group junction table.
 use sea_orm::entity::prelude::*;
 
-use crate::schema::pk::Pk;
+use crate::schema::pk_type::Pk;
 
 /// SeaORM model for `eihwaz_users_groupes`, the user-to-group junction table
 /// (composite primary key `(user_id, groupe_id)`). Read on every admin

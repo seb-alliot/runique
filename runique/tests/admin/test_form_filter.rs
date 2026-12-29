@@ -5,7 +5,7 @@
 //!     (`rendered_js`), nonce CSP réel, jamais de tags Tera littéraux
 //!   - Le rendu d'un champ (même le dernier) n'auto-injecte plus les scripts
 
-use runique::templates::form::FormFilter;
+use runique::templates::filters::form::FormFilter;
 use serde_json::json;
 use tera::{Context, Filter, State, Value};
 

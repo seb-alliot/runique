@@ -1,47 +1,37 @@
 //! `Request`: what a handler receives, and what it renders its template with.
-use std::{str::FromStr, sync::Arc, time::Instant};
+use std::{str::FromStr, sync::Arc};
 
 use axum::{
     body::Body,
     extract::{FromRequest, FromRequestParts, Path},
     http::{HeaderMap, Request as HttpRequest, StatusCode, method::Method},
-    response::{Html, IntoResponse, Response},
+    response::{IntoResponse, Response},
 };
 use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
 use serde::{Serialize, de::DeserializeOwned};
+use tera::Context;
+use tower_sessions::Session;
 
 use crate::{
-    auth::{
-        current_user::CurrentUser, password::public_link_base, permissions::load_rights,
-        session::get_user_id,
-    },
+    aliases::{ADb, AEngine, AppResult, StrMap},
+    auth::{permissions::load_rights, session::get_user_id, user::current_user::CurrentUser},
+    config::server::listen::public_url::public_link_base,
     errors::{AppError, ErrorContext},
     flash::Message,
     forms::{
-        prisme::extractor::{Prisme, csrf_required, prisme_pipeline},
+        prisme::extractor::{Prisme, prisme_pipeline},
         traits::runique_form::RuniqueForm,
     },
     http::url_params::UrlParams,
-    middleware::{
-        lang::LangRoute,
-        security::{anti_bot::HoneypotFieldName, csrf::log_refusal},
-    },
-    schema::pk::Pk,
+    middleware::lang::LangRoute,
+    schema::pk_type::Pk,
     security::{
-        constants::CSRF_TOKEN_KEY,
-        csp_nonce::CspNonce,
-        csrf::{CsrfToken, note_token_handed_out},
+        abuse::anti_bot::HoneypotFieldName,
+        csrf::{CSRF_TOKEN_KEY, CsrfToken, csrf_required, log_refusal},
+        headers::csp_nonce::CspNonce,
     },
-    templates::loader::TemplateLoader,
     translation::{current_lang, t, tf},
-    utils::{
-        aliases::{ADb, AEngine, AppResult, StrMap},
-        debug_templates_dirs,
-    },
 };
-use tera::Context;
-use tower_sessions::Session;
-use tracing::error;
 
 // --- TEMPLATE CONTEXT ---
 
@@ -130,17 +120,7 @@ where
         };
         let messages = notices.get_all().await;
 
-        let mut context = Context::new();
-        engine.page_defaults.give(&engine.config, &mut context);
-        context.insert("lang", current_lang().code());
-        // Not handed out yet: `render` says so when the page carries it.
-        context.insert(
-            "csrf_token",
-            &csrf_token
-                .masked_unnoted()
-                .unwrap_or_else(|_| csrf_token.clone())
-                .as_str(),
-        );
+        let mut context = base_context(&engine, &csrf_token);
         context.insert("csp_nonce", nonce);
         context.insert("messages", &messages);
         if let Some(ref u) = user {
@@ -195,43 +175,20 @@ where
     }
 }
 
-/// A page that carries a CSRF field (whatever wrote it: a form, `{% csrf %}`,
-/// the `csrf_field` filter or the `csrf_token` function) gets `csrf.js` once,
-/// before `</body>`, with the request's nonce: it refreshes the token right
-/// before a form is sent (a tab left open, a restart). Left as it is: a page
-/// without a CSRF field, one already loading the script, or a fragment with
-/// no `</body>`.
-fn with_csrf_script(html: String, tera: &tera::Tera, context: &Context) -> String {
-    if !html.contains(r#"name="csrf_token""#) || html.contains("js/csrf.js") {
-        return html;
-    }
-    let Some(end) = html.rfind("</body>") else {
-        return html;
-    };
-    match tera.render("csrf_js.html", context) {
-        Ok(script) => {
-            let mut html = html;
-            html.insert_str(end, &script);
-            html
-        }
-        Err(e) => {
-            error!(error = %e, "{}", crate::translation::t(runique_i18n::keys::framework::http::log::CSRF_JS_TAG_NOT_RENDERED));
-            html
-        }
-    }
-}
-
-/// Tells the CSRF middleware when the page carries the context's CSRF token,
-/// wherever the template wrote it (`{% csrf %}`, a `<meta>`, a script): a
-/// visitor without a session then gets one, which keeps that token. A page
-/// without it opens no session.
-fn note_csrf_token_in_page(html: &str, context: &Context) {
-    if let Some(token) = context.get(CSRF_TOKEN_KEY).and_then(|v| v.as_str())
-        && !token.is_empty()
-        && html.contains(token)
-    {
-        note_token_handed_out();
-    }
+/// What the template of any page gets, before what the request adds.
+fn base_context(engine: &AEngine, csrf_token: &CsrfToken) -> Context {
+    let mut context = Context::new();
+    engine.page_defaults.give(&engine.config, &mut context);
+    context.insert("lang", current_lang().code());
+    // Not handed out yet: `render` says so when the page carries it.
+    context.insert(
+        "csrf_token",
+        &csrf_token
+            .masked_unnoted()
+            .unwrap_or_else(|_| csrf_token.clone())
+            .as_str(),
+    );
+    context
 }
 
 impl Request {
@@ -240,18 +197,7 @@ impl Request {
     /// params, no user, and `prisme.csrf_valid` fixed to `false` since no body was
     /// ever parsed to validate a CSRF token against.
     pub fn new(engine: AEngine, session: Session, csrf_token: CsrfToken, method: Method) -> Self {
-        let mut context = tera::Context::new();
-        // The backend cannot be reloaded here because it is shared between requests
-        engine.page_defaults.give(&engine.config, &mut context);
-        context.insert("lang", current_lang().code());
-        // Not handed out yet: `render` says so when the page carries it.
-        context.insert(
-            "csrf_token",
-            &csrf_token
-                .masked_unnoted()
-                .unwrap_or_else(|_| csrf_token.clone())
-                .as_str(),
-        );
+        let context = base_context(&engine, &csrf_token);
 
         Self {
             engine,
@@ -275,88 +221,6 @@ impl Request {
             honeypot: None,
             admin_constraint: None,
         }
-    }
-
-    /// Unique generic rendering to avoid duplication
-    pub fn render(&mut self, template: &str) -> AppResult<Response> {
-        let timed = crate::log::log_level!(templates.render).map(|level| (level, Instant::now()));
-        let html_result = if self.engine.config.dev {
-            // In development, Tera is fully reinitialized with the Loader
-            // This applies Regex on {% messages %}, {% form.xxx %}, etc.
-            match TemplateLoader::init(&self.engine.config, self.engine.url_registry.clone()) {
-                Ok(dev_tera) => {
-                    let res = dev_tera
-                        .render(template, &self.context)
-                        .map(|html| with_csrf_script(html, &dev_tera, &self.context));
-                    if let Err(ref e) = res {
-                        // Detailed log of the Tera error with all sources
-                        error!(
-                            template = template,
-                            error_kind = ?e.kind(),
-                            error_message = %e,
-                            "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_RENDERING_FAILED_DEVELOPMENT));
-
-                        // Log the full error chain (source)
-                        // Uses the source() method from the std::error::Error trait
-                        use std::error::Error as StdError;
-                        if let Some(source) = e.source() {
-                            error!(
-                                source_error = %source,
-                                "{}", crate::translation::t(runique_i18n::keys::framework::http::log::TERA_ERROR_SOURCE));
-                        }
-                    }
-                    res
-                }
-                Err(e) => {
-                    error!(
-                        template = template,
-                        error = %e,
-                        "{}", crate::translation::t(runique_i18n::keys::framework::http::log::FAILED_INITIALIZE_TEMPLATELOADER_DEVELOPMENT));
-                    // The loader boxes Tera's error with its io/path ones: a
-                    // syntax error is taken back whole, its report names the
-                    // broken template and its line.
-                    let tera_error = e.downcast::<tera::Error>().map_or_else(
-                        |other| tera::Error::message(other.to_string()),
-                        |tera_error| *tera_error,
-                    );
-                    return Err(AppError::map_tera(
-                        tera_error,
-                        template,
-                        &self.engine.tera,
-                        debug_templates_dirs(&self.engine.config),
-                    ));
-                }
-            }
-        } else {
-            // Production mode: uses the already transformed instance
-            self.engine
-                .tera
-                .render(template, &self.context)
-                .map(|html| with_csrf_script(html, &self.engine.tera, &self.context))
-        };
-
-        html_result
-            .inspect(|html| note_csrf_token_in_page(html, &self.context))
-            .inspect(|_| {
-                if let Some((level, started)) = timed {
-                    crate::runique_log!(
-                        level,
-                        template = template,
-                        duration_ms = crate::log::millis(started.elapsed()),
-                        "{}",
-                        t(runique_i18n::keys::framework::http::log::PAGE_RENDERED)
-                    );
-                }
-            })
-            .map(|html| Html(html).into_response())
-            .map_err(|e| {
-                AppError::map_tera(
-                    e,
-                    template,
-                    &self.engine.tera,
-                    debug_templates_dirs(&self.engine.config),
-                )
-            })
     }
 
     /// Fluent insertion with builder pattern
@@ -470,7 +334,7 @@ impl Request {
         let forms = form.forms_mut();
         forms.set_name(name);
         forms.set_path_params(&self.path_params);
-        forms.cap_uploads_to_server(self.engine.config.server.limits.largest_file_bytes());
+        forms.cap_uploads_to_server(self.engine.config.server.request_size.largest_file_bytes());
         if let Some(nonce) = self.context.get("csp_nonce").and_then(|v| v.as_str())
             && !nonce.is_empty()
         {
@@ -485,7 +349,7 @@ impl Request {
             forms.set_honeypot(hp_name);
         }
 
-        if !forms.sent_by(self) {
+        if !forms.sent_by(&self.prisme) {
             return form;
         }
         let forms = form.forms_mut();
@@ -546,506 +410,16 @@ impl Request {
 }
 
 #[cfg(all(test, feature = "sqlite"))]
-mod admin_constraint_tests {
-    use std::sync::Arc;
-
-    use axum::{
-        body::Body,
-        extract::FromRequest,
-        http::{Method, Request as HttpRequest},
-    };
-    use tower_sessions::{MemoryStore, Session};
-
-    use super::Request;
-    use crate::{
-        auth::{
-            current_user::CurrentUser,
-            gate::{
-                AdminConstraint,
-                test_support::fixtures::{as_rank, pk},
-            },
-            permissions::rank::Rang,
-        },
-        config::RuniqueConfig,
-        engine::RuniqueEngine,
-        forms::{
-            form::{Forms, SaveMode},
-            traits::runique_form::{FormAccess, RuniqueForm},
-        },
-        security::csrf::CsrfToken,
-        utils::aliases::AEngine,
-    };
-
-    struct ProbeForm {
-        form: Forms,
-    }
-
-    impl FormAccess for ProbeForm {
-        fn register_fields(_form: &mut Forms) {}
-        crate::impl_form_access!();
-    }
-
-    impl RuniqueForm for ProbeForm {}
-
-    async fn engine() -> AEngine {
-        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        Arc::new(RuniqueEngine::new(
-            RuniqueConfig::default(),
-            tera::Tera::default(),
-            conn,
-        ))
-    }
-
-    fn session() -> Session {
-        Session::new(None, Arc::new(MemoryStore::default()), None)
-    }
-
-    fn csrf() -> CsrfToken {
-        CsrfToken("ab".repeat(32))
-    }
-
-    /// The account a form is gated as, `None` when it is open.
-    fn gated_as(policy: &SaveMode) -> Option<crate::schema::pk::Pk> {
-        match policy {
-            SaveMode::Gated { user } => Some(crate::schema::pk::copy_pk(&user.id)),
-            SaveMode::Open => None,
-        }
-    }
-
-    /// The extractor's input: every extension Runique's own layers put, and the
-    /// constraint carrying `constrained` when given.
-    async fn extracted(method: Method, constrained: Option<CurrentUser>) -> Request {
-        let engine = engine().await;
-        let mut http = HttpRequest::builder()
-            .method(method)
-            .uri("/page")
-            .body(Body::empty())
-            .unwrap();
-        let ext = http.extensions_mut();
-        ext.insert(engine.clone());
-        ext.insert(csrf());
-        ext.insert(session());
-        if let Some(user) = constrained {
-            ext.insert(AdminConstraint(Arc::new(user)));
-        }
-        Request::from_request(http, &())
-            .await
-            .unwrap_or_else(|_| panic!("extraction failed"))
-    }
-
-    #[tokio::test]
-    async fn a_request_built_by_hand_is_not_constrained() {
-        let req = Request::new(engine().await, session(), csrf(), Method::GET);
-        assert!(req.admin_constraint.is_none());
-    }
-
-    #[tokio::test]
-    async fn the_extension_makes_the_extracted_request_constrained_as_its_account() {
-        let req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
-        assert_eq!(
-            req.admin_constraint.clone().as_ref().map(|u| u.id),
-            Some(pk(7))
-        );
-    }
-
-    #[tokio::test]
-    async fn without_the_extension_the_extracted_request_is_not_constrained() {
-        assert!(
-            extracted(Method::GET, None)
-                .await
-                .admin_constraint
-                .is_none()
-        );
-    }
-
-    #[tokio::test]
-    async fn a_constrained_request_builds_forms_gated_as_its_account() {
-        let mut req = Request::new(engine().await, session(), csrf(), Method::GET);
-        req.admin_constraint = Some(Arc::new(as_rank(7, Rang::Admin)));
-        let form = req.form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
-    }
-
-    #[tokio::test]
-    async fn an_unconstrained_request_builds_open_forms() {
-        let req = Request::new(engine().await, session(), csrf(), Method::GET);
-        let form = req.form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&form.forms().save_mode), None);
-    }
-
-    /// The handler can change `req.user`; the form is still gated as the
-    /// account the middleware checked.
-    #[tokio::test]
-    async fn changing_req_user_does_not_change_the_gated_account() {
-        let mut req = extracted(Method::GET, Some(as_rank(7, Rang::Admin))).await;
-        req.user = Some(as_rank(9, Rang::Admin));
-        let form = req.form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&form.forms().save_mode), Some(pk(7)));
-    }
-
-    /// A signed-in user outside the constraint gives an open form.
-    #[tokio::test]
-    async fn a_user_without_the_constraint_builds_open_forms() {
-        let mut req = extracted(Method::GET, None).await;
-        req.user = Some(as_rank(9, Rang::Admin));
-        let form = req.form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&form.forms().save_mode), None);
-    }
-
-    /// Both policies through the real extraction path, extension to form.
-    #[tokio::test]
-    async fn the_policy_follows_the_extension_end_to_end() {
-        let gated = extracted(Method::GET, Some(as_rank(7, Rang::Admin)))
-            .await
-            .form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&gated.forms().save_mode), Some(pk(7)));
-        let open = extracted(Method::GET, None)
-            .await
-            .form::<ProbeForm>("probe");
-        assert_eq!(gated_as(&open.forms().save_mode), None);
-    }
-}
+#[path = "tests/admin_constraint_tests.rs"]
+mod admin_constraint_tests;
 
 // Written from a cargo-mutants survivor (2026-12-02).
 #[cfg(all(test, feature = "sqlite"))]
-mod load_user_rights_tests {
-    use std::sync::Arc;
-
-    use axum::http::Method;
-    use sea_orm::{ActiveModelTrait, ConnectionTrait, Schema, Set};
-    use tower_sessions::{MemoryStore, Session};
-
-    use super::Request;
-    use crate::{
-        auth::{
-            gate::test_support::fixtures::{as_rank, pk},
-            permissions::{group, group_rights, rank::Rang, user_groups},
-            user,
-        },
-        config::RuniqueConfig,
-        engine::RuniqueEngine,
-        security::csrf::CsrfToken,
-    };
-
-    /// A request on a database where the admin `pk(1)` holds one right of its
-    /// own, reading `plats`, and no one else holds any.
-    async fn request() -> Request {
-        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        let schema = Schema::new(sea_orm::DatabaseBackend::Sqlite);
-        conn.execute(&schema.create_table_from_entity(user::Entity))
-            .await
-            .unwrap();
-        conn.execute(&schema.create_table_from_entity(group::Entity))
-            .await
-            .unwrap();
-        conn.execute(&schema.create_table_from_entity(user_groups::Entity))
-            .await
-            .unwrap();
-        conn.execute(&schema.create_table_from_entity(group_rights::Entity))
-            .await
-            .unwrap();
-        for n in [1, 2] {
-            user::ActiveModel {
-                id: Set(pk(n)),
-                username: Set(format!("account{n}")),
-                email: Set(format!("account{n}@example.com")),
-                password: Set("x".into()),
-                is_active: Set(true),
-                is_dirigeant: Set(false),
-                is_admin: Set(true),
-                is_superuser: Set(false),
-                ..Default::default()
-            }
-            .insert(&conn)
-            .await
-            .unwrap();
-        }
-        group_rights::ActiveModel {
-            user_id: Set(Some(pk(1))),
-            resource_key: Set("plats".into()),
-            colonne: Set(String::new()),
-            can_create: Set(false),
-            can_read: Set(true),
-            can_read_own: Set(false),
-            can_update: Set(false),
-            can_update_own: Set(false),
-            can_delete: Set(false),
-            can_delete_own: Set(false),
-            ..Default::default()
-        }
-        .insert(&conn)
-        .await
-        .unwrap();
-        let engine = Arc::new(RuniqueEngine::new(
-            RuniqueConfig::default(),
-            tera::Tera::default(),
-            conn,
-        ));
-        Request::new(
-            engine,
-            Session::new(None, Arc::new(MemoryStore::default()), None),
-            CsrfToken("ab".repeat(32)),
-            Method::GET,
-        )
-    }
-
-    #[tokio::test]
-    async fn the_rights_reach_the_user_and_the_template() {
-        let mut req = request().await;
-        req.user = Some(as_rank(1, Rang::Admin));
-        req.load_user_rights().await;
-
-        let user = req.user.as_ref().expect("still signed in");
-        assert_eq!(user.droits.len(), 1);
-        assert_eq!(user.droits[0].resource_key, "plats");
-        assert!(user.droits[0].can_read);
-        assert!(!user.droits[0].can_update);
-
-        let shown = req.context.get("current_user").expect("in the template");
-        assert_eq!(
-            shown
-                .get_from_path("droits.0.resource_key")
-                .and_then(|v| v.as_str()),
-            Some("plats")
-        );
-        assert_eq!(
-            shown
-                .get_from_path("droits.0.can_read")
-                .and_then(|v| v.as_bool()),
-            Some(true)
-        );
-    }
-
-    #[tokio::test]
-    async fn an_account_only_gets_its_own_rights() {
-        let mut req = request().await;
-        req.user = Some(as_rank(2, Rang::Admin));
-        req.load_user_rights().await;
-
-        let user = req.user.as_ref().expect("still signed in");
-        assert!(user.droits.is_empty());
-        assert!(user.groupes.is_empty());
-    }
-
-    #[tokio::test]
-    async fn without_a_user_nothing_is_loaded() {
-        let mut req = request().await;
-        req.load_user_rights().await;
-
-        assert!(req.user.is_none());
-        assert!(req.context.get("current_user").is_none());
-    }
-}
-
-#[cfg(test)]
-mod csrf_script_tests {
-    use tera::{Context, Tera};
-
-    use super::with_csrf_script;
-
-    const SCRIPT: &str = r#"<script nonce="n1" src="/js/csrf.js" defer></script>"#;
-
-    fn tera() -> Tera {
-        let mut tera = Tera::default();
-        tera.add_raw_template(
-            "csrf_js.html",
-            r#"<script nonce="{{ csp_nonce }}" src="/js/csrf.js" defer></script>"#,
-        )
-        .unwrap();
-        tera
-    }
-
-    fn context() -> Context {
-        let mut context = Context::new();
-        context.insert("csp_nonce", "n1");
-        context
-    }
-
-    fn page(body: &str) -> String {
-        format!("<html><body>{body}</body></html>")
-    }
-
-    const FIELD: &str = r#"<input type="hidden" name="csrf_token" value="t">"#;
-
-    #[test]
-    fn a_page_with_a_csrf_field_gets_the_script_once_before_body_end() {
-        let out = with_csrf_script(page(FIELD), &tera(), &context());
-        assert_eq!(out, page(&format!("{FIELD}{SCRIPT}")));
-    }
-
-    #[test]
-    fn two_forms_still_get_a_single_script() {
-        let out = with_csrf_script(page(&format!("{FIELD}{FIELD}")), &tera(), &context());
-        assert_eq!(out.matches("js/csrf.js").count(), 1);
-    }
-
-    #[test]
-    fn a_page_without_a_csrf_field_is_left_as_it_is() {
-        let html = page("<p>hello</p>");
-        assert_eq!(with_csrf_script(html.clone(), &tera(), &context()), html);
-    }
-
-    #[test]
-    fn a_page_already_loading_the_script_is_left_as_it_is() {
-        let html = page(&format!("{FIELD}{SCRIPT}"));
-        assert_eq!(with_csrf_script(html.clone(), &tera(), &context()), html);
-    }
-
-    #[test]
-    fn a_fragment_without_body_end_is_left_as_it_is() {
-        let html = FIELD.to_string();
-        assert_eq!(with_csrf_script(html.clone(), &tera(), &context()), html);
-    }
-
-    #[test]
-    fn the_script_goes_before_the_last_body_end() {
-        let html = format!("<html><body>{FIELD}<pre>&lt;/body&gt;</pre></body></html>");
-        let out = with_csrf_script(html, &tera(), &context());
-        assert!(out.ends_with(&format!("{SCRIPT}</body></html>")));
-    }
-}
+#[path = "tests/load_user_rights_tests.rs"]
+mod load_user_rights_tests;
 
 // Written from a cargo-mutants survivor (2026-12-04): the reason of a refused
 // form says whether a token was sent at all.
 #[cfg(all(test, feature = "sqlite"))]
-mod csrf_refusal_reason_tests {
-    use std::sync::Arc;
-
-    use axum::http::{HeaderValue, Method};
-    use tower_sessions::{MemoryStore, Session};
-    use tracing::Level;
-    use tracing_test::traced_test;
-
-    use super::Request;
-    use crate::{
-        config::RuniqueConfig,
-        engine::RuniqueEngine,
-        forms::{
-            constants::FORM_NAME_KEY,
-            form::Forms,
-            traits::runique_form::{FormAccess, RuniqueForm},
-        },
-        log::{RuniqueLog, log_init, reset_log_for_test},
-        security::{constants::CSRF_TOKEN_KEY, csrf::CsrfToken},
-        translation::t,
-    };
-    use runique_i18n::keys::framework::csrf::log::{REASON_FORM_MISMATCH, REASON_FORM_MISSING};
-
-    struct ProbeForm {
-        form: Forms,
-    }
-
-    impl FormAccess for ProbeForm {
-        fn register_fields(_form: &mut Forms) {}
-        crate::impl_form_access!();
-    }
-
-    impl RuniqueForm for ProbeForm {}
-
-    /// A POST of the form `probe` whose token is wrong (`csrf_valid` false),
-    /// with or without a token in the body and in the `X-CSRF-Token` header.
-    async fn refused_form(in_body: bool, in_header: bool) -> ProbeForm {
-        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        let engine = Arc::new(RuniqueEngine::new(
-            RuniqueConfig::default(),
-            tera::Tera::default(),
-            conn,
-        ));
-        let mut req = Request::new(
-            engine,
-            Session::new(None, Arc::new(MemoryStore::default()), None),
-            CsrfToken("ab".repeat(32)),
-            Method::POST,
-        );
-        req.prisme
-            .data
-            .insert(FORM_NAME_KEY.to_string(), "probe".to_string());
-        if in_body {
-            req.prisme
-                .data
-                .insert(CSRF_TOKEN_KEY.to_string(), "forged".to_string());
-        }
-        if in_header {
-            req.headers
-                .insert("x-csrf-token", HeaderValue::from_static("forged"));
-        }
-        req.form::<ProbeForm>("probe")
-    }
-
-    fn log_csrf() {
-        reset_log_for_test();
-        log_init(RuniqueLog::new().middleware(|m| m.csrf(Level::WARN)));
-    }
-
-    #[traced_test]
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn a_token_in_the_body_only_is_a_mismatch() {
-        log_csrf();
-        let form = refused_form(true, false).await;
-        assert!(logs_contain(&t(REASON_FORM_MISMATCH)));
-        assert!(!logs_contain(&t(REASON_FORM_MISSING)));
-        assert!(form.forms().force_invalid);
-        reset_log_for_test();
-    }
-
-    #[traced_test]
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn a_token_in_the_header_only_is_a_mismatch() {
-        log_csrf();
-        let form = refused_form(false, true).await;
-        assert!(logs_contain(&t(REASON_FORM_MISMATCH)));
-        assert!(!logs_contain(&t(REASON_FORM_MISSING)));
-        assert!(form.forms().force_invalid);
-        reset_log_for_test();
-    }
-
-    #[traced_test]
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn a_token_in_both_is_a_mismatch() {
-        log_csrf();
-        refused_form(true, true).await;
-        assert!(logs_contain(&t(REASON_FORM_MISMATCH)));
-        assert!(!logs_contain(&t(REASON_FORM_MISSING)));
-        reset_log_for_test();
-    }
-
-    #[traced_test]
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn no_token_at_all_is_missing() {
-        log_csrf();
-        let form = refused_form(false, false).await;
-        assert!(logs_contain(&t(REASON_FORM_MISSING)));
-        assert!(!logs_contain(&t(REASON_FORM_MISMATCH)));
-        assert!(form.forms().force_invalid);
-        reset_log_for_test();
-    }
-
-    #[traced_test]
-    #[tokio::test]
-    #[serial_test::serial]
-    async fn a_page_rendered_is_said_when_its_channel_is_on() {
-        use runique_i18n::keys::framework::http::log::PAGE_RENDERED;
-        let conn = sea_orm::Database::connect("sqlite::memory:").await.unwrap();
-        let mut tera = tera::Tera::default();
-        tera.add_raw_template("seen.html", "seen").unwrap();
-        let mut req = Request::new(
-            Arc::new(RuniqueEngine::new(RuniqueConfig::default(), tera, conn)),
-            Session::new(None, Arc::new(MemoryStore::default()), None),
-            CsrfToken("ab".repeat(32)),
-            Method::GET,
-        );
-        reset_log_for_test();
-        assert!(req.render("seen.html").is_ok());
-        assert!(!logs_contain(&t(PAGE_RENDERED)), "off until asked");
-
-        log_init(RuniqueLog::new().templates(|l| l.render(Level::INFO)));
-        assert!(req.render("seen.html").is_ok());
-        reset_log_for_test();
-        assert!(logs_contain(&t(PAGE_RENDERED)));
-        assert!(logs_contain("seen.html"));
-    }
-}
+#[path = "tests/csrf_refusal_reason_tests.rs"]
+mod csrf_refusal_reason_tests;

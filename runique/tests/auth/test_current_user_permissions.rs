@@ -29,7 +29,7 @@ fn make_groupe(resource: &str, can_read: bool) -> Groupe {
 
 #[test]
 fn test_multi_groupes_or_permissions() {
-    use runique::auth::{current_user::CurrentUser, permissions::Groupe};
+    use runique::auth::{permissions::Groupe, user::current_user::CurrentUser};
 
     let user = CurrentUser {
         id: pk(10_008),
@@ -82,7 +82,7 @@ fn test_multi_groupes_or_permissions() {
 
 #[test]
 fn test_can_access_resource_necessite_can_read() {
-    use runique::auth::current_user::CurrentUser;
+    use runique::auth::user::current_user::CurrentUser;
 
     let user = CurrentUser {
         id: pk(10_009),
@@ -96,7 +96,7 @@ fn test_can_access_resource_necessite_can_read() {
 
 #[test]
 fn test_can_access_resource_avec_can_read() {
-    use runique::auth::current_user::CurrentUser;
+    use runique::auth::user::current_user::CurrentUser;
 
     let user = CurrentUser {
         id: pk(10_010),

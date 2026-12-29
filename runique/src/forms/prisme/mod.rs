@@ -3,6 +3,7 @@ pub mod aegis;
 pub mod extractor;
 pub mod multipart;
 pub mod refusal;
+pub(crate) mod staging;
 
 pub use aegis::aegis;
 pub use extractor::*;

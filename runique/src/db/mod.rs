@@ -3,9 +3,11 @@ pub mod adb;
 pub mod builder;
 pub mod config;
 pub mod engine;
+pub(crate) mod error;
 pub mod sql_dialect;
 #[cfg(feature = "test-utils")]
 pub mod test_db;
+pub(crate) mod url;
 pub mod write;
 
 pub use adb::ADb;

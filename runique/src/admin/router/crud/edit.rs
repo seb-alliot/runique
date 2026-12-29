@@ -11,19 +11,17 @@ use crate::{
     admin::{
         builder::{registered::FormOutcome, site::AdminSite},
         router::{
-            chrome,
             context::{Crumb, EditContext, FormTexts, ResourceRef, put, put_crumbs},
-            failure,
+            page_context::{chrome, failure, unknown_resource},
             routes::AdminState,
-            unknown_resource,
         },
         template::Page,
         translation::insert_admin_messages,
     },
-    auth::current_user::CurrentUser,
+    aliases::AppResult,
+    auth::user::current_user::CurrentUser,
     http::request::Request,
     translation::t,
-    utils::aliases::AppResult,
 };
 
 pub(crate) async fn edit_view(

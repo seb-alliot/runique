@@ -6,9 +6,9 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::{
+    aliases::Messages,
     flash::{constants::FLASH_KEY, message::FlashMessage},
     log::TraceResult,
-    utils::aliases::Messages,
 };
 
 #[derive(Clone, Debug)]
@@ -34,9 +34,9 @@ where
 }
 
 impl Message {
-    async fn push(&self, msg: FlashMessage) {
-        let mut messages = self
-            .session
+    /// The messages waiting in the session.
+    async fn stored(&self) -> Messages {
+        self.session
             .get::<Messages>(FLASH_KEY)
             .await
             .trace(
@@ -44,7 +44,11 @@ impl Message {
                 runique_i18n::keys::framework::session::log::READ_FLASH,
             )
             .flatten()
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    async fn push(&self, msg: FlashMessage) {
+        let mut messages = self.stored().await;
 
         messages.push(msg);
         self.session.insert(FLASH_KEY, messages).await.trace(
@@ -66,16 +70,7 @@ impl Message {
         self.push(FlashMessage::warning(msg)).await
     }
     pub async fn get_all(&self) -> Messages {
-        let messages = self
-            .session
-            .get::<Messages>(FLASH_KEY)
-            .await
-            .trace(
-                crate::log::log_level!(session.store),
-                runique_i18n::keys::framework::session::log::READ_FLASH,
-            )
-            .flatten()
-            .unwrap_or_default();
+        let messages = self.stored().await;
 
         // Deletes after reading for “flash” effect
         self.session.remove::<Messages>(FLASH_KEY).await.trace(

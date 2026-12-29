@@ -1,10 +1,10 @@
-//! Tests: CIDR matching in middleware/security/trusted_proxies.rs.
+//! Tests: CIDR matching in security/hosts/trusted_proxies.rs.
 //! Written from cargo-mutants survivors (2026-10-07): IPv6 ranges and the
 //! exact-prefix boundaries were never checked.
 
 use std::net::IpAddr;
 
-use runique::middleware::TrustedProxies;
+use runique::config::server::domains::TrustedProxies;
 
 fn ip(s: &str) -> IpAddr {
     s.parse().unwrap()

@@ -8,8 +8,8 @@ use sea_query::{Alias, Expr, ExprTrait, Func, Query};
 
 use super::outcome::{QueryTrace, TraceSink, msg};
 use crate::{
-    db::{ADb, DatabaseConfig, RuniqueDb, config::mask_password, sql_dialect::text_cast_type},
-    utils::aliases::StrMap,
+    aliases::StrMap,
+    db::{ADb, DatabaseConfig, RuniqueDb, sql_dialect::text_cast_type, url::mask_password},
 };
 
 /// How long `rollback_test` waits for a clone of the test connection (kept
@@ -177,36 +177,5 @@ async fn scalar(db: &ADb, expr: Expr) -> Result<String, DbErr> {
 /// Written from cargo-mutants survivors (2026-10-08): the target line the
 /// builder prints names the engine, never the password.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_target_names_the_engine_without_the_password() {
-        let memory = DatabaseConfig::from_url("sqlite://test.db?mode=memory")
-            .unwrap()
-            .build();
-        let shown = <ADb as TestTransaction>::describe(&memory);
-        assert!(shown.contains("SQLite"), "{shown}");
-        assert!(
-            shown.contains(&*msg(
-                runique_i18n::keys::framework::runique_test::label::IN_MEMORY
-            )),
-            "{shown}"
-        );
-
-        let remote = DatabaseConfig::from_url("postgres://u:secret@db.example/app")
-            .unwrap()
-            .build();
-        let shown = <ADb as TestTransaction>::describe(&remote);
-        assert!(
-            shown.contains("db.example") && !shown.contains("secret"),
-            "{shown}"
-        );
-        assert!(
-            !shown.contains(&*msg(
-                runique_i18n::keys::framework::runique_test::label::IN_MEMORY
-            )),
-            "{shown}"
-        );
-    }
-}
+#[path = "tests/transaction.rs"]
+mod tests;

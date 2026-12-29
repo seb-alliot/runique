@@ -4,9 +4,9 @@ use std::sync::Arc;
 use axum::{Router, http::Method, routing::MethodRouter};
 
 use crate::{
-    auth::guard::login_required_middleware,
-    middleware::rate_limit::{RateLimiter, rate_limit_middleware},
+    auth::login_required::login_required_middleware,
     router::{Routes, register_url::register_pending},
+    security::abuse::rate_limit::{RateLimiter, rate_limit_middleware},
 };
 
 /// `RouterExt` extension to add routes with rate limiting in a fluent way.

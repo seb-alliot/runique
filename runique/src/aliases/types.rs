@@ -1,0 +1,100 @@
+//! Definition of all type aliases: `ATera`, `ADb`, `StrMap`, `FieldsMap`, `AppResult`…
+use std::{
+    collections::HashMap,
+    result::Result,
+    sync::{Arc, RwLock},
+};
+
+use indexmap::IndexMap;
+use serde_json::Value;
+use tera::Tera;
+use tower_sessions::SessionManagerLayer;
+
+use crate::{
+    auth::user::current_user::CurrentUser,
+    config::{app::RuniqueConfig, server::domains::HostPolicy},
+    engine::RuniqueEngine,
+    errors::AppError,
+    security::{csrf::CsrfToken, headers::csp_nonce::CspNonce},
+};
+// Import for new aliases
+use crate::{flash::FlashMessage, forms::traits::form_field::FormField};
+
+// ============================================================================
+// ARC<T> ALIASES - THREAD-SAFE SHARED TYPES
+// ============================================================================
+
+/// Tera
+pub type ATera = Arc<Tera>;
+
+/// Database connection; see [`crate::db::ADb`].
+pub use crate::db::ADb;
+
+/// Security Policy Hosts
+pub type ASecurityHosts = Arc<HostPolicy>;
+
+/// Runique Engine
+pub type AEngine = Arc<RuniqueEngine>;
+pub type OAEngine = Option<AEngine>;
+
+/// Runique Config
+pub type ARuniqueConfig = Arc<RuniqueConfig>;
+
+// ============================================================================
+// OPTION<T> ALIASES - OPTIONAL TYPES
+// ============================================================================
+
+/// Current User
+pub type OCurrentUser = Option<CurrentUser>;
+
+/// CSRF Token
+pub type OCsrfToken = Option<CsrfToken>;
+
+/// CSP Nonce
+pub type OCspNonce = Option<CspNonce>;
+
+// ============================================================================
+// COLLECTIONS ALIASES - STANDARD COLLECTIONS
+// ============================================================================
+// Convention: ONE alias per concrete type (avoids repetition)
+// Names describe the structure, not the specific usage
+
+// --- Core Collections ---
+/// String-to-String map (headers, form data, attributes, errors, etc.)
+pub type StrMap = HashMap<String, String>;
+
+/// String-to-`Vec<String>` map (raw multipart/urlencoded form data)
+pub type StrVecMap = HashMap<String, Vec<String>>;
+
+/// String-to-JSON map (serialized form data, field `extra_context`).
+/// Deliberately `serde_json::Value`, not `tera::Value`: these maps are built with
+/// `json!()` and reach templates through `Context::insert` (which takes `Serialize`).
+/// Tera 2 passes filter/function arguments as `Kwargs`, so no alias is needed there.
+pub type JsonMap = HashMap<String, Value>;
+
+/// Ordered form fields collection
+pub type FieldsMap = IndexMap<String, Box<dyn FormField>>;
+
+/// Flash messages list
+pub type Messages = Vec<FlashMessage>;
+
+// --- URL Registry ---
+/// URL Registry (existing - kept for compatibility)
+pub type ARlockmap = Arc<RwLock<HashMap<String, String>>>;
+
+/// Pending URL registrations (name, path)
+pub type PendingUrls = Vec<(String, String)>;
+
+// ============================================================================
+// SESSION ALIASES
+// ============================================================================
+
+/// Alias session
+pub type Session<S> = SessionManagerLayer<S>;
+
+// ============================================================================
+// RESULT ALIASES - RETURN TYPES
+// ============================================================================
+
+/// Application Result Type
+pub type AppResult<T> = Result<T, Box<AppError>>;

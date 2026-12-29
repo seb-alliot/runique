@@ -4,7 +4,7 @@ use runique::{
     forms::Forms,
     schema::{
         ModelSchema, SchemaDiff, column::ColumnDef, foreign_key::ForeignKeyDef, hooks::HooksDef,
-        index::IndexDef, primary_key::PrimaryKeyDef,
+        index::IndexDef, primary_key_def::PrimaryKeyDef,
     },
 };
 

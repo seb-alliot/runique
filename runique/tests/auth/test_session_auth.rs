@@ -152,9 +152,8 @@ async fn test_unprotect_session_removes_key() {
 mod exclusive_login {
     use std::sync::Arc;
 
-    use runique::{
-        auth::session::{ExclusiveLogin, LoginError, is_authenticated, login},
-        middleware::session::session_db::RuniqueSessionStore,
+    use runique::auth::session::{
+        ExclusiveLogin, LoginError, is_authenticated, login, store::session_db::RuniqueSessionStore,
     };
     use tower_sessions::{MemoryStore, Session};
 

@@ -1,6 +1,6 @@
-//! Tests : middleware/session/session_db.rs (RuniqueSessionStore)
+//! Tests : auth/session/store/session_db.rs (RuniqueSessionStore)
 
-use runique::middleware::session::session_db::RuniqueSessionStore;
+use runique::auth::session::store::session_db::RuniqueSessionStore;
 
 use crate::helpers::{db, pk::pk};
 

@@ -1,5 +1,5 @@
 //! La politique CSP du site : posture stricte, ajustée par thème.
-use runique::middleware::{CspConfig, Set};
+use runique::config::server::headers::{CspConfig, Set};
 
 /// Strict, plus les hôtes de Cloudflare et de Google Analytics (chargés via
 /// Google Tag Manager après consentement, voir `templates/utils/consent.html`).

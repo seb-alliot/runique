@@ -17,32 +17,29 @@ use crate::{
                 memberships::group_box,
                 summary::{account_summaries, rank_key},
             },
-            chrome,
             context::{
                 Crumb, DetailActions, DetailContext, DetailField, DetailSheet, GridBox,
                 Memberships, RankForm, ResourceRef, TransferChoice, put, put_crumbs,
             },
-            failure,
+            page_context::{chrome, failure, unknown_resource},
             routes::AdminState,
-            unknown_resource,
         },
         template::Page,
         translation::insert_admin_messages,
     },
+    aliases::AppResult,
     auth::{
         constants::resource_key::GROUPES,
-        current_user::CurrentUser,
-        gate::{
+        gate::account::{
             membership::{managed_groups, may_set_memberships},
             rights_grid::{may_set, may_set_group},
         },
         permissions::{group::Entity, rank::Rang},
-        user::BuiltinUserEntity,
+        user::{BuiltinUserEntity, current_user::CurrentUser},
     },
     http::request::Request,
-    schema::pk::{Pk, copy_pk},
+    schema::pk_type::{Pk, copy_pk},
     translation::t,
-    utils::aliases::AppResult,
 };
 
 /// `order` cut to the columns the row holds: a column the account can't read
@@ -174,15 +171,15 @@ pub(crate) async fn detail_view(
             .one(&req.engine.db)
             .await
     {
-        use crate::auth::gate::transfer;
+        use crate::auth::gate::account::group_transfer;
         if may_set_group(&user, &group).is_ok() {
             rights_url = Some(paths.rights_of(key, &id));
         }
         let db = &req.engine.db;
         let found = async {
-            let taken = transfer::taken_by(&[group_id], db).await?;
+            let taken = group_transfer::taken_by(&[group_id], db).await?;
             let receivers = if user.rang >= Rang::Dirigeant {
-                transfer::receivers(&group, db).await?
+                group_transfer::receivers(&group, db).await?
             } else {
                 Vec::new()
             };
@@ -261,49 +258,5 @@ pub(crate) async fn detail_view(
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::{Value, json};
-
-    use super::{detail_fields, readable_in_order};
-    use crate::{
-        admin::builder::model_admin::ModelAdmin, auth::gate::test_support::fixtures::note::Entity,
-    };
-
-    #[test]
-    fn the_order_is_the_declared_one_not_the_rows() {
-        let entry = json!({ "b": 1, "a": 2, "c": 3 });
-        assert_eq!(
-            readable_in_order(vec!["c", "a", "b"], &entry),
-            ["c", "a", "b"]
-        );
-    }
-
-    #[test]
-    fn a_column_out_of_the_row_is_left_out() {
-        let entry = json!({ "a": 1, "empty": null });
-        assert_eq!(
-            readable_in_order(vec!["hidden", "empty", "a"], &entry),
-            ["empty", "a"]
-        );
-    }
-
-    /// Its value stays out of the sheet, not only out of the HTML; the key
-    /// has its own line.
-    #[test]
-    fn the_sheet_holds_no_password_and_no_key() {
-        let model = ModelAdmin::<Entity>::new();
-        let entry = json!({ "id": 1, "owner_id": 2, "password": "hash" });
-        let fields = detail_fields(&model, &entry, &["id", "owner_id", "password"]);
-        let seen: Vec<(&str, &str, &Value, bool)> = fields
-            .iter()
-            .map(|f| (f.key, f.label.as_str(), &f.value, f.secret))
-            .collect();
-        assert_eq!(
-            seen,
-            [
-                ("owner_id", "Owner id", &json!(2), false),
-                ("password", "Password", &Value::Null, true),
-            ]
-        );
-    }
-}
+#[path = "tests/detail.rs"]
+mod tests;

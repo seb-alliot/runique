@@ -10,12 +10,15 @@
 use std::time::Duration;
 
 use runique::{
-    auth::{migrations_table::create_eihwaz_reset_tokens_table, user},
+    auth::{
+        reset_token::{generate, peek},
+        user,
+    },
     sea_orm::{
         ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, DbBackend, Schema,
         Statement,
     },
-    security::reset_token::{generate, peek},
+    table_runique::create_eihwaz_reset_tokens_table,
 };
 use serial_test::serial;
 
@@ -50,7 +53,7 @@ async fn recreate_tables(db: &DatabaseConnection) {
         .expect("create eihwaz_reset_tokens");
 }
 
-async fn insert_alice(db: &DatabaseConnection) -> runique::schema::pk::Pk {
+async fn insert_alice(db: &DatabaseConnection) -> runique::schema::pk_type::Pk {
     #[allow(unused_mut)]
     let mut am = user::ActiveModel {
         username: Set("alice".to_string()),

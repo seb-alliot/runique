@@ -5,6 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use axum::http::Method;
 use runique::{
+    aliases::StrMap,
     forms::{
         FormRenderer, Forms,
         fields::{
@@ -19,7 +20,6 @@ use runique::{
         },
     },
     prelude::ValidationForm,
-    utils::aliases::StrMap,
 };
 
 use crate::helpers::{
@@ -513,7 +513,7 @@ fn date_fields_render_through_their_component() {
 
 #[tokio::test]
 async fn field_errors_and_global_errors_are_told_apart() {
-    use runique::forms::validator::ValidationError;
+    use runique::forms::form::validator::ValidationError;
     let mut form = form_with(&["name"]);
     form.field_mut("name").unwrap().set_required(true, None);
     assert!(matches!(
@@ -534,7 +534,7 @@ async fn field_errors_and_global_errors_are_told_apart() {
 
 fn render_form(template: &str, form: serde_json::Value) -> String {
     let mut tera = tera::Tera::default();
-    tera.register_filter("form", runique::templates::form::FormFilter);
+    tera.register_filter("form", runique::templates::filters::form::FormFilter);
     tera.add_raw_template("t", template).unwrap();
     let mut ctx = tera::Context::new();
     ctx.insert("f", &form);
@@ -629,7 +629,7 @@ async fn doc_limit(max_upload_mb: u64, max_body_mb: u64, handler_size: Option<Fi
 /// `DocForm` from `request.form`, on a server with these limits.
 async fn doc_form(max_upload_mb: u64, max_body_mb: u64) -> DocForm {
     let engine = build_engine_with(|e| {
-        let limits = &mut Arc::make_mut(&mut e.config).server.limits;
+        let limits = &mut Arc::make_mut(&mut e.config).server.request_size;
         limits.uploaded_file_mb = max_upload_mb;
         limits.whole_request_mb = max_body_mb;
     })
