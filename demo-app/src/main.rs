@@ -62,13 +62,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .host("www.runique.io")
                         .host("localhost:3000")
                         .host("127.0.0.1:3000")
-                        // TEST TEMPORAIRE partage de session entre sous-domaines
-                        .host("site.fr")
-                        .host("app.site.fr")
-                        .host("autre.fr")
                 })
-                // TEST TEMPORAIRE : à retirer après la vérification du partage.
-                .share_session_between(vec!["site.fr", "app.site.fr"])
                 .with_anti_bot()
                 .with_csp(csp::config)
         })
