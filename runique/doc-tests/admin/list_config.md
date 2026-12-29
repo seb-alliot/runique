@@ -7,10 +7,10 @@ use runique::auth::permissions::group::{Column, Entity};
 use runique::sea_orm::Order;
 
 let groups: ModelAdmin<Entity> = ModelAdmin::new().list(|l| {
-    l.display([Column::Nom, Column::IsStaff, Column::IsActive])
-        .sortable([Column::Nom])
-        .ordering([(Column::Nom, Order::Asc)])
-        .search([Column::Nom])
+    l.display([Column::Name, Column::IsStaff, Column::IsActive])
+        .sortable([Column::Name])
+        .ordering([(Column::Name, Order::Asc)])
+        .search([Column::Name])
         .filter([Column::IsStaff, Column::IsActive])
         .filter_size(8)
         .per_page(25)
