@@ -145,7 +145,7 @@ mod tests {
         syn::parse_str::<ModelInput>(&format!(
             r#"Page, table: "pages", pk: id => i32,
             enums: {{ Kind: [Wiki = "WIKI", Blog = "BLOG"], Level: i32 [Low = 1, High = 2] }},
-            {{ title: text, hits: int, price: float, shown: bool, day: date, kind: choice [enum(Kind)], level: choice [enum(Level)] }},
+            {{ title: text, hits: int [required], price: float [required], shown: bool, day: date [required], kind: choice [enum(Kind), required], level: choice [enum(Level), required] }},
             meta: {{ {meta} }}"#
         ))
         .map(|_| ())
