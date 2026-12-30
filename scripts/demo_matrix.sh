@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Le job `demo` de la CI, en local : demo-app compilée, migrée et testée pour
+# Le job `demo` de la CI, qui l'appelle une fois par moteur : demo-app compilée, migrée et testée pour
 # chaque moteur et chaque type de clé, comme un vrai projet.
 #
 # Pour chaque couple :
 #   1. une base neuve `ci_demo_<moteur>_<clé>` (jamais celle du site) ;
 #   2. le `default = [...]` de demo-app/Cargo.toml réécrit avec le moteur et la clé ;
 #   3. le fichier d'environnement du moteur (.env, .env.mysql ou .env.sqlite) ;
-#   4. pour une clé autre que `int`, et pour SQLite : les migrations réécrites
-#      depuis les modèles par `runique makemigrations` ;
+#   4. sauf pour PostgreSQL avec `int`, la configuration de demo-app : les
+#      migrations réécrites depuis les modèles par `runique makemigrations` ;
 #   5. `runique migration up`, puis `cargo test -p demo-app`.
 #
 # Tout ce que le script modifie est remis en place à la fin, même après un
@@ -16,8 +16,8 @@
 # trois fichiers d'environnement et son dossier migration/src. Rien n'est
 # supprimé : ce qui est écarté va dans target/ci-demo/<date>/.
 #
-# Différence avec la CI : la commande n'est pas installée (cela remplacerait
-# celle de la machine), elle est compilée une fois et appelée depuis target/.
+# La commande n'est pas installée (cela remplacerait celle de la machine) :
+# elle est compilée une fois et appelée depuis target/.
 #
 # Les bases Postgres et MySQL de docker-compose.yml doivent tourner
 # (`docker compose up -d --wait`). Les bases `ci_demo_*` restent après le
@@ -181,10 +181,10 @@ run_pair() {
         echo "SECRET_KEY=ci-only-key-with-at-least-32-characters"
     } > "$APP/$env_file"
 
-    # Les migrations du dépôt sont écrites pour des clés `int`, et l'une d'elles
-    # modifie une clé étrangère sur une table existante, ce que SQLite ne fait
-    # pas : dans ces cas elles sont réécrites depuis les modèles.
-    if [ "$key" != "int" ] || [ "$engine" = "sqlite" ]; then
+    # Les migrations du dépôt sont écrites pour PostgreSQL et des clés `int` :
+    # ailleurs elles sont réécrites depuis les modèles, comme les aurait un
+    # projet sur ce moteur.
+    if [ "$key" != "int" ] || [ "$engine" != "postgres" ]; then
         local old="$WORK/migrations-$db"
         mkdir -p "$old"
         find "$MIG_SRC" -maxdepth 1 \

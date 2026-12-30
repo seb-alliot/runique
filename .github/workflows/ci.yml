@@ -17,11 +17,14 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   DB_ENGINE: postgres
+  # Every feature but the key type, which excludes the others: `big-pk` and
+  # `pk-uuid` are added to it one at a time, `int` keys need none.
+  ALL_FEATURES: orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess
 
 jobs:
-  # Formatting, lints and the workspace build: no database needed.
+  # Formatting and lints: no database needed.
   lint:
-    name: Format, clippy, build
+    name: Format, clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,54 +55,42 @@ jobs:
       # sont actives) — --all-features les active toutes les deux à la fois, donc le
       # sweep principal les exclut ici et chacune est testée séparément juste après.
       - name: Run clippy
-        run: cargo clippy --all-targets --features orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess -- -D warnings
+        run: cargo clippy --all-targets --features "$ALL_FEATURES" -- -D warnings
 
       # working-directory: runique — le framework seul, avec ce type de clé. demo-app
       # est compilée et testée avec chaque type de clé dans son propre job (`demo`).
       - name: Run clippy (big-pk)
-        run: cargo clippy --all-targets --features big-pk -- -D warnings
+        run: cargo clippy --all-targets --features "big-pk,$ALL_FEATURES" -- -D warnings
         working-directory: runique
 
       - name: Run clippy (pk-uuid)
-        run: cargo clippy --all-targets --features pk-uuid -- -D warnings
+        run: cargo clippy --all-targets --features "pk-uuid,$ALL_FEATURES" -- -D warnings
         working-directory: runique
 
-      - name: Build
-        run: cargo build --verbose --features orm,sqlite,postgres,mysql,all-databases,acme,admin
-
-  # One job per feature set, in parallel, each on its own runner with a fresh
-  # MySQL and Postgres: no table left by one key type (int, bigint, uuid)
-  # in the way of the next.
+  # One job per key type, with every feature, and one without the admin. Each
+  # runs its tests on the four databases, on its own runner: no table left by
+  # one key type (int, bigint, uuid) in the way of the next.
   test:
     name: Tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        # From `runique/`: cargo only reads `runique/.cargo/config.toml` from
+        # there. demo-app has its own jobs (`demo`).
         include:
-          # Without `test-utils`, six modules are left out with no warning (0 test
-          # run): test_validation_form, test_form_guarantees, test_hooks,
-          # test_login_form, test_builder and the handler_req helper.
-          # Every crate of the workspace but demo-app, which has its own job
-          # (`demo`): one build of it per engine. From `runique/` like the
-          # others: cargo only reads `runique/.cargo/config.toml` from there.
-          - name: all features
-            features: orm,sqlite,postgres,mysql,all-databases,acme,admin,test-utils,subprocess
-            workspace: true
-            dir: runique
-          # From `runique/`, the framework alone: demo-app has its own job per
-          # key type, and always turns the admin on.
+          # Every crate of the workspace but demo-app; the framework alone in
+          # the next ones.
+          - name: int
+            crates: --workspace --exclude demo-app --exclude migration
           - name: big-pk
-            features: big-pk,all-databases,admin
-            dir: runique
+            key_feature: big-pk,
           - name: pk-uuid
-            features: pk-uuid,all-databases,admin
-            dir: runique
+            key_feature: pk-uuid,
           # The admin is an opt-in feature: the framework must build and pass its
           # tests without it too (admin tests are `#[cfg(feature = "admin")]`).
-          - name: without admin
+          - name: without-admin
             features: all-databases
-            dir: runique
     services:
       mysql:
         image: mysql:8.4
@@ -184,58 +175,26 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: ${{ runner.os }}-cargo-test-${{ matrix.features }}-${{ hashFiles('**/Cargo.toml') }}
+          # The name, never the features: a key with a comma is refused, and
+          # the job then runs without a cache.
+          key: ${{ runner.os }}-cargo-test-${{ matrix.name }}-${{ hashFiles('**/Cargo.toml') }}
 
-      # demo-app's tests read `demo-app/.env` and work on its real tables: its
-      # own database, then its migrations applied by the command, installed
-      # the way a user installs it.
       - name: Run tests
-        run: cargo test --verbose ${{ matrix.workspace && '--workspace --exclude demo-app --exclude migration' || '' }} --features ${{ matrix.features }}
-        working-directory: ${{ matrix.dir }}
+        run: cargo test --verbose ${{ matrix.crates }} --features "${{ matrix.key_feature }}${{ matrix.features || env.ALL_FEATURES }}"
+        working-directory: runique
 
   # demo-app the way a project is set up: its `Cargo.toml` names one engine
-  # and one key type, and both change from one job to the next. One job per
-  # pair, each with its own database and nothing else: a container for
-  # Postgres and MySQL, a file for SQLite. The env file is the one
-  # `demo-app/src/runique_test/mod.rs` names for that engine; the tables come
-  # from the command, installed the way a user installs it.
+  # and one key type. One job per engine, which goes through the key types one
+  # after the other, each on a new database: the command and what the key type
+  # doesn't change are compiled once. The steps are those of the script, the
+  # same on a developer's machine.
   demo:
-    name: demo-app (${{ matrix.engine }}, ${{ matrix.key }})
+    name: demo-app (${{ matrix.engine }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         engine: [postgres, mysql, sqlite]
-        # `int` is the key type without any feature.
-        key: [int, big-pk, pk-uuid]
-        include:
-          - engine: postgres
-            container: >-
-              -p 5433:5432
-              -e POSTGRES_USER=runique
-              -e POSTGRES_PASSWORD=runique_test
-              -e POSTGRES_DB=runique_demo
-              -e POSTGRES_INITDB_ARGS="--locale=C --lc-messages=C"
-              --health-cmd="pg_isready -h 127.0.0.1 -U runique -d runique_demo"
-              postgres:16-alpine
-            env_file: .env
-            url: postgres://runique:runique_test@127.0.0.1:5433/runique_demo
-          - engine: mysql
-            container: >-
-              -p 3307:3306
-              -e MYSQL_ROOT_PASSWORD=root
-              -e MYSQL_USER=runique
-              -e MYSQL_PASSWORD=runique_test
-              -e MYSQL_DATABASE=runique_demo
-              --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-              mysql:8.4
-            env_file: .env.mysql
-            url: mysql://runique:runique_test@127.0.0.1:3307/runique_demo
-          # No container: the database is a file, created by the first
-          # connection. Its address needs the checkout's folder, which only a
-          # step knows: see "Name the database".
-          - engine: sqlite
-            env_file: .env.sqlite
     env:
       # Read at compile time by the model macros, and by the command.
       DB_ENGINE: ${{ matrix.engine }}
@@ -259,83 +218,15 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: ${{ runner.os }}-cargo-demo-${{ matrix.engine }}-${{ matrix.key }}-${{ hashFiles('**/Cargo.toml') }}
+          key: ${{ runner.os }}-cargo-demo-${{ matrix.engine }}-${{ hashFiles('**/Cargo.toml') }}
 
-      # For every later step. SQLite's file is named in full, and by `DB_NAME`
-      # as well: when `DATABASE_URL` doesn't answer, the connection falls back
-      # on the `DB_*` keys, which without a name mean `local_base.sqlite`,
-      # another database.
-      - name: Name the database
-        run: |
-          if [ "${{ matrix.engine }}" = "sqlite" ]; then
-            echo "DATABASE_URL=sqlite://$GITHUB_WORKSPACE/demo-app/ci.db?mode=rwc" >> "$GITHUB_ENV"
-            echo "DB_NAME=$GITHUB_WORKSPACE/demo-app/ci.db" >> "$GITHUB_ENV"
-          else
-            echo "DATABASE_URL=${{ matrix.url }}" >> "$GITHUB_ENV"
-          fi
+      # SQLite has no server: its databases are files the script creates.
+      - name: Start the database
+        if: matrix.engine != 'sqlite'
+        run: docker compose up -d --wait ${{ matrix.engine }}
 
-      # Started here, not as a service: SQLite has none, and a job can't
-      # leave a service out for one engine. Waits until the engine answers.
-      - name: Start the database container
-        if: matrix.container
-        run: |
-          docker run -d --name db --health-interval=5s --health-timeout=5s --health-retries=10 ${{ matrix.container }}
-          for _ in $(seq 60); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && exit 0
-            sleep 2
-          done
-          docker logs db
-          exit 1
-
-      # The engine and the key type are written where a project writes them:
-      # the default features of the app, and the `runique` line of its
-      # `migration` crate, which is built on its own by `runique migration up`.
-      - name: Set the engine and the key type in demo-app's Cargo.toml
-        run: |
-          features='"${{ matrix.engine }}"'
-          if [ "${{ matrix.key }}" != "int" ]; then
-            features="$features, \"${{ matrix.key }}\""
-            sed -i 's|^runique = { path = "../../runique" }|runique = { path = "../../runique", features = ["${{ matrix.key }}"] }|' demo-app/migration/Cargo.toml
-            grep -q '"${{ matrix.key }}"' demo-app/migration/Cargo.toml
-          fi
-          sed -i "s|^default = .*|default = [$features]|" demo-app/Cargo.toml
-          grep '^default = ' demo-app/Cargo.toml
-          grep '^runique = ' demo-app/migration/Cargo.toml
-
-      - name: Write demo-app's env file
-        run: |
-          cat > demo-app/${{ matrix.env_file }} <<EOF
-          RUNIQUE_ENV=dev
-          DEBUG=true
-          DB_ENGINE=${{ matrix.engine }}
-          DATABASE_URL=$DATABASE_URL
-          SECRET_KEY=ci-only-key-with-at-least-32-characters
-          EOF
-          if [ -n "${DB_NAME:-}" ]; then
-            echo "DB_NAME=$DB_NAME" >> demo-app/${{ matrix.env_file }}
-          fi
-
-      - name: Install the runique command
-        run: cargo install --path runique/runique_cli --force
-
-      # The migrations kept in the repository are written for PostgreSQL and
-      # `int` keys, demo-app's own setup: any other engine or key type has
-      # them written again from the models, by the command connected to that
-      # job's database, as a project on that engine would get them.
-      - name: Write the migrations again from the models
-        if: matrix.key != 'int' || matrix.engine != 'postgres'
-        working-directory: demo-app
-        run: |
-          find migration/src -maxdepth 1 -name 'm[0-9]*.rs' -delete
-          rm -rf migration/src/snapshots migration/src/lib.rs
-          runique makemigrations
-
-      - name: Apply demo-app's migrations
-        run: runique migration up
-        working-directory: demo-app
-
-      - name: Run demo-app's tests
-        run: cargo test --verbose -p demo-app
+      - name: Migrate and test demo-app with each key type
+        run: bash scripts/demo_matrix.sh ${{ matrix.engine }}
 
   # `runique new`'s project, built against this checkout: the scaffold must
   # follow the API. Ignored locally (it compiles a whole project).
@@ -355,32 +246,6 @@ jobs:
       - name: Generated project compiles
         run: cargo test --lib --features all-databases the_generated_project_compiles -- --ignored
         working-directory: runique/runique_cli
-
-  # The engines are mutually exclusive for a user, who always builds one of
-  # them alone: the `runique` jobs use `all-databases`, so a `cfg` branch of a
-  # single engine is only compiled here. With the admin, which compiles
-  # everything an engine alone does; what is only built without it is covered
-  # by the "without admin" tests.
-  engines:
-    name: Single engine (${{ matrix.features }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        features: ["sqlite,admin", "postgres,admin", "mysql,admin"]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.94"
-
-      - name: Check
-        run: cargo check --features ${{ matrix.features }}
-        working-directory: runique
 
   security:
     name: Security Audit
