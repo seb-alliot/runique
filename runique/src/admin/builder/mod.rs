@@ -1,7 +1,6 @@
-pub(crate) mod bulk_form;
-pub(crate) mod confirm_form;
 pub mod form;
 pub mod list;
 pub mod model_admin;
+pub(crate) mod own_form;
 pub mod registered;
 pub mod site;

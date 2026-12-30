@@ -1,13 +1,12 @@
 //! File Field: `FileField` with type, size, and upload path validation.
 use serde::Serialize;
+use tera::{Context, TeraResult};
 
 use super::{
     media::MediaField,
-    upload::{AllowedExtensions, Upload, upload_builder, upload_form_field},
+    upload::{AllowedExtensions, Upload, UploadContext, upload_builder, upload_form_field},
 };
-use crate::{
-    aliases::ATera, component::keys::form::Field, forms::config::field_config::FieldConfig,
-};
+use crate::{component::keys::form::Field, forms::config::field_config::FieldConfig};
 
 /// Determines which validation rules and allowed extensions apply to a [`FileField`].
 #[derive(Debug, Clone, Serialize)]
@@ -15,6 +14,14 @@ pub enum FileType {
     None,
     Document,
     Any,
+}
+
+/// What the file component reads besides the field.
+#[derive(Serialize)]
+struct FileContext<'a> {
+    #[serde(flatten)]
+    upload: UploadContext<'a>,
+    is_image: bool,
 }
 
 /// File upload field for documents and other files: [`::document`](FileField::document),
@@ -71,11 +78,11 @@ upload_form_field!(FileField, crate::log::forms::file_field_value_not_staged, {
         self.upload.check(&mut self.base).await.map(|_| ())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        self.upload.insert_context(&mut context);
-        context.insert("is_image", &false);
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&FileContext {
+            upload: self.upload.context(),
+            is_image: false,
+        })
     }
 });
 

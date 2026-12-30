@@ -2,13 +2,21 @@
 use async_trait::async_trait;
 use sea_orm::Value;
 use serde::Serialize;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{config::field_config::*, traits::form_field::*},
     translation::t,
 };
+
+/// What the boolean component reads besides the field.
+#[derive(Serialize)]
+struct BooleanContext<'a> {
+    input_type: &'a str,
+    checked: bool,
+    checked_value: &'a str,
+}
 
 /// Checkbox or radio input for boolean values.
 /// Use [`BooleanField::new`] for a checkbox, [`::radio`](BooleanField::radio) for a radio button.
@@ -114,14 +122,11 @@ impl FormField for BooleanField {
         Err(message)
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("input_type", &self.base.type_field);
-
-        // Add the "checked" state
-        context.insert("checked", &self.state().unwrap_or(false));
-        context.insert("checked_value", &self.checked_value);
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&BooleanContext {
+            input_type: &self.base.type_field,
+            checked: self.state().unwrap_or(false),
+            checked_value: &self.checked_value,
+        })
     }
 }

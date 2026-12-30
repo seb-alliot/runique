@@ -5,10 +5,10 @@ use sea_orm::{
     sea_query::{ColumnType, StringLen},
 };
 use serde::Serialize;
+use tera::{Context, TeraResult};
 use validator::ValidateEmail;
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::{
@@ -30,6 +30,19 @@ use crate::{
 /// `java<TAB>script:alert(1)` is `javascript:` to both, and refused.
 fn is_web_url(value: &str) -> bool {
     url::Url::parse(value).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
+}
+
+/// What the text component reads besides the field, whose value a password's
+/// configuration already leaves empty. What is not set is left out.
+#[derive(Serialize)]
+struct TextContext<'a> {
+    input_type: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min_length: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_length: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rows: Option<u64>,
 }
 
 /// Single-line text input. Construct with [`TextField::text`], [`::email`](TextField::email),
@@ -356,34 +369,17 @@ impl FormField for TextField {
         }
         Ok(())
     }
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
 
-        // Prepare a "secured" version of the base.
-        // Clearing is driven by `is_password`, not by `TextFormat`, so that
-        // a field flagged as sensitive some other way than `SpecialField::password`
-        // gets the same rule.
-        let mut base_data = self.base.clone();
-        if base_data.is_password() {
-            base_data.value = String::new();
-        }
-
-        // Overrides the `field` of the base context: a password value must
-        // never make its way back into the rendered HTML.
-        context.insert("field", &base_data);
-        context.insert("input_type", &self.base.type_field);
-
-        if let Some(l) = &self.config.min_length {
-            context.insert("min_length", &l.value);
-        }
-        if let Some(l) = &self.config.max_length {
-            context.insert("max_length", &l.value);
-        }
-
-        if let Some(rows) = self.base.extra_context.get("rows").and_then(|r| r.as_u64()) {
-            context.insert("rows", &rows);
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&TextContext {
+            input_type: &self.base.type_field,
+            min_length: self.config.min_length.as_ref().map(|limit| limit.value),
+            max_length: self.config.max_length.as_ref().map(|limit| limit.value),
+            rows: self
+                .base
+                .extra_context
+                .get("rows")
+                .and_then(|rows| rows.as_u64()),
+        })
     }
 }

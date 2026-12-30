@@ -1,11 +1,13 @@
 //! The reset link, sent by email, and the built-in messages.
 use sea_orm::DbErr;
+use serde::Serialize;
 use tera::Context;
 
 use super::config::ResetLinkConfig;
 use crate::{
     aliases::AEngine,
     auth::{reset_token::generate, user::Model},
+    macros::context::insert_fields,
     mailer::{Email, mailer_configured},
     schema::pk_type::copy_pk,
     translation::tf,
@@ -21,6 +23,13 @@ pub enum ResetMail {
     },
     /// The built-in body, `reset.email_body`.
     Builtin { subject: String },
+}
+
+/// What the email's template reads besides its texts.
+#[derive(Serialize)]
+pub(crate) struct ResetMailContext<'a> {
+    pub(crate) username: &'a str,
+    pub(crate) reset_url: &'a str,
 }
 
 /// Why no link went out.
@@ -104,8 +113,13 @@ pub async fn send_reset_link(
             texts,
         } => {
             let mut ctx = Context::new();
-            ctx.insert("username", &account.username);
-            ctx.insert("reset_url", &reset_url);
+            insert_fields(
+                &mut ctx,
+                &ResetMailContext {
+                    username: &account.username,
+                    reset_url: &reset_url,
+                },
+            );
             for (key, text) in texts {
                 ctx.insert(key, &text);
             }

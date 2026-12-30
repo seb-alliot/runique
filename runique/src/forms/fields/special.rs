@@ -1,14 +1,14 @@
 //! Special fields: `ColorField`, `UUIDField`, `IPAddressField`, `JSONField`, `SlugField`.
-use std::net::IpAddr;
+use std::{borrow::Cow, net::IpAddr};
 
 use async_trait::async_trait;
 use sea_orm::sea_query::ColumnType;
 use serde::Serialize;
 use serde_json::json;
+use tera::{Context, TeraResult};
 use uuid::Uuid;
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::field_config::FieldConfig, data::column_value::read_field,
@@ -16,6 +16,33 @@ use crate::{
     },
     translation::{t, tf},
 };
+
+/// What the color component reads besides the field.
+#[derive(Serialize)]
+struct ColorContext<'a> {
+    /// Left out when unset, like the component's own default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    csp_nonce: Option<&'a str>,
+}
+
+/// What the special component reads besides the field.
+#[derive(Serialize)]
+struct HintContext {
+    field_hint: Cow<'static, str>,
+}
+
+/// What the special component reads for JSON.
+#[derive(Serialize)]
+struct JsonContext {
+    field_hint: Cow<'static, str>,
+    /// Number of lines
+    rows: u64,
+}
+
+/// The context of a field that only shows the hint of `key`.
+fn hint_context(key: &str) -> TeraResult<Context> {
+    Context::from_serialize(&HintContext { field_hint: t(key) })
+}
 
 /// ColorField - HTML5 color selector
 #[derive(Clone, Serialize, Debug)]
@@ -46,52 +73,32 @@ field_base!(ColorField, label, required);
 
 #[async_trait]
 impl FormField for ColorField {
-    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
-        crate::forms::data::column_family::is_text(column)
-    }
-
-    fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::forms::fields::read_text_field(&self.base)
-    }
+    stored_as_text!();
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Validate the hexadecimal format #RRGGBB or #RGB
-            if !val.starts_with('#') {
-                return Err(
-                    t(runique_i18n::keys::framework::forms::error::COLOR_NO_HASH).to_string(),
-                );
-            }
-
-            let hex = &val[1..];
-            if hex.len() != 6 && hex.len() != 3 {
-                return Err(
-                    t(runique_i18n::keys::framework::forms::error::COLOR_INVALID).to_string(),
-                );
-            }
-
-            if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err(
-                    t(runique_i18n::keys::framework::forms::error::COLOR_BAD_HEX).to_string(),
-                );
-            }
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::REQUIRED)?
+        else {
+            return Ok(());
+        };
+        // Validate the hexadecimal format #RRGGBB or #RGB
+        let Some(hex) = val.strip_prefix('#') else {
+            return Err(t(runique_i18n::keys::framework::forms::error::COLOR_NO_HASH).into_owned());
+        };
+        if hex.len() != 6 && hex.len() != 3 {
+            return Err(t(runique_i18n::keys::framework::forms::error::COLOR_INVALID).into_owned());
         }
-
+        if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(t(runique_i18n::keys::framework::forms::error::COLOR_BAD_HEX).into_owned());
+        }
         Ok(())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        // Left out when unset, like the component's own default.
-        if let Some(nonce) = &self.base.csp_nonce {
-            context.insert("csp_nonce", nonce);
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&ColorContext {
+            csp_nonce: self.base.csp_nonce.as_deref(),
+        })
     }
 }
 
@@ -125,63 +132,39 @@ impl SlugField {
 
 #[async_trait]
 impl FormField for SlugField {
-    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
-        crate::forms::data::column_family::is_text(column)
-    }
-
-    fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::forms::fields::read_text_field(&self.base)
-    }
+    stored_as_text!();
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Slug validation
-            if self.allow_unicode {
-                // Unicode slug: letters, numbers, dashes, underscores
-                let valid = val
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
-                if !valid {
-                    return Err(t(
-                        runique_i18n::keys::framework::forms::error::SLUG_UNICODE_INVALID,
-                    )
-                    .to_string());
-                }
-            } else {
-                // ASCII slug only
-                let valid = val
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-                if !valid {
-                    return Err(
-                        t(runique_i18n::keys::framework::forms::error::SLUG_INVALID).to_string()
-                    );
-                }
-            }
-
-            // Must not start or end with a dash
-            if val.starts_with('-') || val.ends_with('-') {
-                return Err(
-                    t(runique_i18n::keys::framework::forms::error::SLUG_NO_DASH).to_string()
-                );
-            }
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::REQUIRED)?
+        else {
+            return Ok(());
+        };
+        // Letters, numbers, dashes, underscores
+        let (accepted, refusal): (fn(char) -> bool, _) = match self.allow_unicode {
+            true => (
+                char::is_alphanumeric,
+                runique_i18n::keys::framework::forms::error::SLUG_UNICODE_INVALID,
+            ),
+            false => (
+                |c| c.is_ascii_alphanumeric(),
+                runique_i18n::keys::framework::forms::error::SLUG_INVALID,
+            ),
+        };
+        if !val.chars().all(|c| accepted(c) || matches!(c, '-' | '_')) {
+            return Err(t(refusal).into_owned());
         }
 
+        // Must not start or end with a dash
+        if val.starts_with('-') || val.ends_with('-') {
+            return Err(t(runique_i18n::keys::framework::forms::error::SLUG_NO_DASH).into_owned());
+        }
         Ok(())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert(
-            "field_hint",
-            &t(runique_i18n::keys::framework::forms::hint::SLUG).to_string(),
-        );
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        hint_context(runique_i18n::keys::framework::forms::hint::SLUG)
     }
 }
 
@@ -213,30 +196,19 @@ impl FormField for UUIDField {
     }
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Validate the UUID format
-            if Uuid::parse_str(val).is_err() {
-                return Err(
-                    t(runique_i18n::keys::framework::forms::error::UUID_INVALID).to_string()
-                );
-            }
-        }
-
-        Ok(())
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::REQUIRED)?
+        else {
+            return Ok(());
+        };
+        Uuid::parse_str(val)
+            .map(|_| ())
+            .map_err(|_| t(runique_i18n::keys::framework::forms::error::UUID_INVALID).into_owned())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert(
-            "field_hint",
-            &t(runique_i18n::keys::framework::forms::hint::UUID).to_string(),
-        );
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        hint_context(runique_i18n::keys::framework::forms::hint::UUID)
     }
 }
 
@@ -295,39 +267,28 @@ impl FormField for JSONField {
     }
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Validate the JSON
-            if let Err(e) = serde_json::from_str::<serde_json::Value>(val) {
-                return Err(tf(
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::REQUIRED)?
+        else {
+            return Ok(());
+        };
+        serde_json::from_str::<serde_json::Value>(val)
+            .map(|_| ())
+            .map_err(|e| {
+                tf(
                     runique_i18n::keys::framework::forms::error::JSON_INVALID,
                     &[&e],
-                ));
-            }
-        }
-
-        Ok(())
+                )
+            })
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert(
-            "field_hint",
-            &t(runique_i18n::keys::framework::forms::hint::JSON).to_string(),
-        );
-        // Number of lines
-        let rows = self
-            .base
-            .extra_context
-            .get("rows")
-            .and_then(|r| r.as_u64().map(|v| v as usize))
-            .unwrap_or(10);
-        context.insert("rows", &rows);
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        let rows = self.base.extra_context.get("rows");
+        Context::from_serialize(&JsonContext {
+            field_hint: t(runique_i18n::keys::framework::forms::hint::JSON),
+            rows: rows.and_then(|rows| rows.as_u64()).unwrap_or(10),
+        })
     }
 }
 
@@ -375,21 +336,15 @@ field_base!(IPAddressField, label, required, placeholder);
 
 #[async_trait]
 impl FormField for IPAddressField {
-    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
-        crate::forms::data::column_family::is_text(column)
-    }
-
-    fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
-        crate::forms::fields::read_text_field(&self.base)
-    }
+    stored_as_text!();
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-        let val = self.base.value.trim();
-        if val.is_empty() {
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::REQUIRED)?
+        else {
             return Ok(());
-        }
+        };
         let ip = val
             .parse::<IpAddr>()
             .map_err(|_| t(runique_i18n::keys::framework::forms::error::IP_INVALID).into_owned())?;
@@ -401,16 +356,11 @@ impl FormField for IPAddressField {
         Err(t(refusal).into_owned())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-
-        let hint = match self.version {
+    fn own_context(&self) -> TeraResult<Context> {
+        hint_context(match self.version {
             IpVersion::Any => runique_i18n::keys::framework::forms::hint::IP,
             IpVersion::V4 => runique_i18n::keys::framework::forms::hint::IP_V4,
             IpVersion::V6 => runique_i18n::keys::framework::forms::hint::IP_V6,
-        };
-        context.insert("field_hint", &t(hint));
-
-        self.render_template(tera, &context)
+        })
     }
 }

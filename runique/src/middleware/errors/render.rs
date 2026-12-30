@@ -6,6 +6,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use chrono::Utc;
+use serde::Serialize;
 use tera::{Context, Tera};
 
 use super::{
@@ -15,8 +16,37 @@ use super::{
 use crate::{
     config::RuniqueConfig,
     errors::{ErrorContext, app_package, constants::DEBUG_MESSAGE_KEYS},
+    macros::context::insert_fields,
     translation::{current_lang, t},
 };
+
+/// What the page of a status reads.
+#[derive(Serialize)]
+struct StatusPage<'a> {
+    error_title: &'a str,
+    error_text: &'a str,
+    error_icon: &'static str,
+    back_home: Cow<'static, str>,
+}
+
+/// The application the debug page names.
+#[derive(Serialize)]
+struct AppPackage {
+    app_name: Option<String>,
+    app_version: Option<String>,
+}
+
+/// What both pages read.
+#[derive(Serialize)]
+struct GlobalVars<'a> {
+    static_runique: &'a str,
+    timestamp: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    csrf_token: Option<String>,
+    debug: bool,
+    dev: bool,
+    lang: &'static str,
+}
 
 fn status_icon(status: StatusCode) -> &'static str {
     match status {
@@ -64,12 +94,14 @@ pub(super) fn render_status_page(
     let text = text.map_or(default_text, |text| text.to_owned().into());
     let mut context = Context::new();
     inject_global_vars(&mut context, config, csrf_token);
-    context.insert("error_title", &title);
-    context.insert("error_text", &text);
-    context.insert("error_icon", status_icon(status));
-    context.insert(
-        "back_home",
-        &t(runique_i18n::keys::framework::http::label::BACK_HOME),
+    insert_fields(
+        &mut context,
+        &StatusPage {
+            error_title: &title,
+            error_text: &text,
+            error_icon: status_icon(status),
+            back_home: t(runique_i18n::keys::framework::http::label::BACK_HOME),
+        },
     );
 
     let template = format!("{code}.html");
@@ -106,8 +138,13 @@ pub(super) fn render_debug_error_from_context(
     inject_global_vars(&mut context, config, csrf_token);
     insert_debug_messages(&mut context);
     let (app_name, app_version) = app_package(&config.base_dir);
-    context.insert("app_name", &app_name);
-    context.insert("app_version", &app_version);
+    insert_fields(
+        &mut context,
+        &AppPackage {
+            app_name,
+            app_version,
+        },
+    );
 
     let mut response = match tera.render("debug.html", &context) {
         Ok(html) => (error_ctx.status_code, Html(html)).into_response(),
@@ -121,17 +158,17 @@ pub(super) fn render_debug_error_from_context(
 }
 
 fn inject_global_vars(context: &mut Context, config: &RuniqueConfig, csrf_token: Option<String>) {
-    context.insert("static_runique", &config.static_files.static_runique_url);
-    context.insert(
-        "timestamp",
-        &Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string(),
+    insert_fields(
+        context,
+        &GlobalVars {
+            static_runique: &config.static_files.static_runique_url,
+            timestamp: Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string(),
+            csrf_token,
+            debug: config.debug,
+            dev: config.dev,
+            lang: current_lang().code(),
+        },
     );
-    if let Some(token) = csrf_token {
-        context.insert("csrf_token", &token);
-    }
-    context.insert("debug", &config.debug);
-    context.insert("dev", &config.dev);
-    context.insert("lang", &current_lang().code());
 }
 
 #[cfg(test)]

@@ -26,41 +26,36 @@ pub enum RuniqueDb {
     Txn(DatabaseTransaction),
 }
 
+/// `$call` on the handle `$self` holds, whichever it is.
+macro_rules! on_either {
+    ($self:ident, $db:ident => $call:expr) => {
+        match $self {
+            Self::Conn($db) => $call,
+            Self::Txn($db) => $call,
+        }
+    };
+}
+
 #[async_trait::async_trait]
 impl ConnectionTrait for RuniqueDb {
     fn get_database_backend(&self) -> DbBackend {
-        match self {
-            Self::Conn(c) => c.get_database_backend(),
-            Self::Txn(t) => t.get_database_backend(),
-        }
+        on_either!(self, db => db.get_database_backend())
     }
 
     async fn execute_raw(&self, stmt: Statement) -> Result<ExecResult, DbErr> {
-        match self {
-            Self::Conn(c) => c.execute_raw(stmt).await,
-            Self::Txn(t) => t.execute_raw(stmt).await,
-        }
+        on_either!(self, db => db.execute_raw(stmt).await)
     }
 
     async fn execute_unprepared(&self, sql: &str) -> Result<ExecResult, DbErr> {
-        match self {
-            Self::Conn(c) => c.execute_unprepared(sql).await,
-            Self::Txn(t) => t.execute_unprepared(sql).await,
-        }
+        on_either!(self, db => db.execute_unprepared(sql).await)
     }
 
     async fn query_one_raw(&self, stmt: Statement) -> Result<Option<QueryResult>, DbErr> {
-        match self {
-            Self::Conn(c) => c.query_one_raw(stmt).await,
-            Self::Txn(t) => t.query_one_raw(stmt).await,
-        }
+        on_either!(self, db => db.query_one_raw(stmt).await)
     }
 
     async fn query_all_raw(&self, stmt: Statement) -> Result<Vec<QueryResult>, DbErr> {
-        match self {
-            Self::Conn(c) => c.query_all_raw(stmt).await,
-            Self::Txn(t) => t.query_all_raw(stmt).await,
-        }
+        on_either!(self, db => db.query_all_raw(stmt).await)
     }
 }
 
@@ -73,10 +68,7 @@ impl TransactionTrait for RuniqueDb {
     type Transaction = DatabaseTransaction;
 
     async fn begin(&self) -> Result<Self::Transaction, DbErr> {
-        match self {
-            Self::Conn(c) => c.begin().await,
-            Self::Txn(t) => t.begin().await,
-        }
+        on_either!(self, db => db.begin().await)
     }
 
     async fn begin_with_config(
@@ -84,20 +76,14 @@ impl TransactionTrait for RuniqueDb {
         isolation_level: Option<IsolationLevel>,
         access_mode: Option<AccessMode>,
     ) -> Result<Self::Transaction, DbErr> {
-        match self {
-            Self::Conn(c) => c.begin_with_config(isolation_level, access_mode).await,
-            Self::Txn(t) => t.begin_with_config(isolation_level, access_mode).await,
-        }
+        on_either!(self, db => db.begin_with_config(isolation_level, access_mode).await)
     }
 
     async fn begin_with_options(
         &self,
         options: TransactionOptions,
     ) -> Result<Self::Transaction, DbErr> {
-        match self {
-            Self::Conn(c) => c.begin_with_options(options).await,
-            Self::Txn(t) => t.begin_with_options(options).await,
-        }
+        on_either!(self, db => db.begin_with_options(options).await)
     }
 
     async fn transaction<F, T, E>(&self, callback: F) -> Result<T, TransactionError<E>>
@@ -109,10 +95,7 @@ impl TransactionTrait for RuniqueDb {
         T: Send,
         E: std::fmt::Display + std::fmt::Debug + Send,
     {
-        match self {
-            Self::Conn(c) => c.transaction(callback).await,
-            Self::Txn(t) => t.transaction(callback).await,
-        }
+        on_either!(self, db => db.transaction(callback).await)
     }
 
     async fn transaction_with_config<F, T, E>(
@@ -129,15 +112,6 @@ impl TransactionTrait for RuniqueDb {
         T: Send,
         E: std::fmt::Display + std::fmt::Debug + Send,
     {
-        match self {
-            Self::Conn(c) => {
-                c.transaction_with_config(callback, isolation_level, access_mode)
-                    .await
-            }
-            Self::Txn(t) => {
-                t.transaction_with_config(callback, isolation_level, access_mode)
-                    .await
-            }
-        }
+        on_either!(self, db => db.transaction_with_config(callback, isolation_level, access_mode).await)
     }
 }

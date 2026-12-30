@@ -5,6 +5,15 @@ use serde::Serialize;
 use serde_json::Value;
 use tera::Context;
 
+/// Adds each field of `values` to `context`, under the field's own name. Panics
+/// when one can't be serialized, as [`Context::insert`] does.
+pub(crate) fn insert_fields(context: &mut Context, values: &impl Serialize) {
+    match Context::from_serialize(values) {
+        Ok(fields) => context.extend(fields),
+        Err(error) => panic!("{error}"),
+    }
+}
+
 /// Chainable wrapper around `tera::Context`, backing the `context!{}` macro.
 /// Lets a template context be built as `ContextBuilder::new().add(...).add(...)`
 /// instead of mutating a `Context` in place; derefs to `Context` for anything

@@ -1,6 +1,6 @@
 //! Enum types declared in `enums:`: the Rust enums, and the label
 //! resolver the admin display layer uses.
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Ident, TokenStream as TokenStream2};
 use quote::quote;
 use runique_dsl::message::say;
 use runique_i18n::keys::crates::derive_form::error;
@@ -9,21 +9,26 @@ use crate::model::{
     ast::*, engine_support::DbEngine, entity::default_and_display::default_and_display,
 };
 
+/// The fields stored as an enum, each with that enum.
+pub(crate) fn enum_columns(fields: &[FieldDef]) -> impl Iterator<Item = (&Ident, Ident)> {
+    fields.iter().filter_map(|field| match field.column_type() {
+        FieldType::Enum(enum_name) => Some((&field.name, enum_name)),
+        _ => None,
+    })
+}
+
 /// Generates `apply_enum_labels(row)`: rewrites this model's enum columns of a
 /// serialized JSON row to their display label (`Display` = the DSL label). Called
 /// by the admin display layer (list/detail/delete), never on the edit-form data
 /// path which needs the raw db value to pre-select the right choice. No-op when
-/// the model declares no enum field.
-pub(crate) fn generate_enum_label_resolver(model: &ModelInput) -> TokenStream2 {
-    let resolvers: Vec<TokenStream2> = model
-        .fields
-        .iter()
-        .filter_map(|f| {
-            let FieldType::Enum(enum_name) = f.column_type() else {
-                return None;
-            };
-            let col = f.name.to_string();
-            Some(quote! {
+/// there is none. `enum_columns` gives each column with its enum.
+pub(crate) fn generate_enum_label_resolver<'a>(
+    enum_columns: impl Iterator<Item = (&'a Ident, Ident)>,
+) -> TokenStream2 {
+    let resolvers: Vec<TokenStream2> = enum_columns
+        .map(|(column, enum_name)| {
+            let col = column.to_string();
+            quote! {
                 {
                     let current = row
                         .get(#col)
@@ -37,7 +42,7 @@ pub(crate) fn generate_enum_label_resolver(model: &ModelInput) -> TokenStream2 {
                         );
                     }
                 }
-            })
+            }
         })
         .collect();
 

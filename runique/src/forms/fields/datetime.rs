@@ -1,13 +1,13 @@
 //! Date/time fields: `DateField`, `TimeField`, `DateTimeField` with min/max validation.
-use std::fmt::Display;
+use std::{borrow::Cow, fmt::Display};
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
 use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::{Limit, check_bounds, field_config::FieldConfig},
@@ -39,6 +39,28 @@ macro_rules! remembers_who_set_the_value {
     };
 }
 
+/// The builder methods of `$field` that set its lowest and highest `$value`.
+macro_rules! bound_builders {
+    (
+        $field:ident, $value:literal, $type:ty,
+        $min:ident => $lowest:ident, $max:ident => $highest:ident
+    ) => {
+        impl $field {
+            #[doc = concat!("Minimum accepted ", $value, ". `msg` overrides the default error (pass `\"\"` for default).")]
+            pub fn $min(mut self, bound: $type, msg: &str) -> Self {
+                self.$lowest = Some(Limit::new(bound, msg));
+                self
+            }
+
+            #[doc = concat!("Maximum accepted ", $value, ". `msg` overrides the default error (pass `\"\"` for default).")]
+            pub fn $max(mut self, bound: $type, msg: &str) -> Self {
+                self.$highest = Some(Limit::new(bound, msg));
+                self
+            }
+        }
+    };
+}
+
 /// The message keys of a field with two bounds: a value that can't be read, one
 /// under the lowest, one over the highest.
 struct Messages<'a> {
@@ -54,13 +76,58 @@ fn check_within<T: PartialOrd + Display>(
     bounds: [&Option<Limit<T>>; 2],
     messages: Messages<'_>,
 ) -> Result<(), String> {
-    base.check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
-    let value = base.value.trim();
-    if value.is_empty() {
+    let Some(value) = base.filled(runique_i18n::keys::framework::forms::error::REQUIRED)? else {
         return Ok(());
-    }
+    };
     let value = read(value).ok_or_else(|| t(messages.invalid).into_owned())?;
     check_bounds(&value, bounds, messages.bounds)
+}
+
+/// What the datetime component reads for a date; a bound not set is left out.
+#[derive(Serialize)]
+struct DateContext {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min_date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_date: Option<String>,
+}
+
+/// What the datetime component reads for a time; a bound not set is left out.
+#[derive(Serialize)]
+struct TimeContext<'a> {
+    field: &'a FieldConfig,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min_time: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_time: Option<String>,
+}
+
+/// What the datetime component reads for a date and time; a bound not set is left out.
+#[derive(Serialize)]
+struct DateTimeContext<'a> {
+    field: &'a FieldConfig,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min_datetime: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_datetime: Option<String>,
+}
+
+/// What the datetime component reads for a duration; a bound not set is left out.
+#[derive(Serialize)]
+struct DurationContext {
+    field_hint: Cow<'static, str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_seconds: Option<u64>,
+}
+
+/// A bound as its input takes it, written by `format`.
+fn shown_bound<T, D: Display>(
+    bound: &Option<Limit<T>>,
+    format: impl Fn(&T) -> D,
+) -> Option<String> {
+    bound.as_ref().map(|limit| format(&limit.value).to_string())
 }
 
 /// Date input (`<input type="date">`). Validates `YYYY-MM-DD` format with optional min/max bounds.
@@ -80,21 +147,10 @@ impl DateField {
             max_date: None,
         }
     }
-
-    /// Minimum accepted date. `msg` overrides the default error (pass `""` for default).
-    pub fn min(mut self, date: NaiveDate, msg: &str) -> Self {
-        self.min_date = Some(Limit::new(date, msg));
-        self
-    }
-
-    /// Maximum accepted date. `msg` overrides the default error (pass `""` for default).
-    pub fn max(mut self, date: NaiveDate, msg: &str) -> Self {
-        self.max_date = Some(Limit::new(date, msg));
-        self
-    }
 }
 
 field_base!(DateField, label, required, placeholder);
+bound_builders!(DateField, "date", NaiveDate, min => min_date, max => max_date);
 
 #[async_trait]
 impl FormField for DateField {
@@ -121,17 +177,11 @@ impl FormField for DateField {
         )
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-
-        if let Some(min) = &self.min_date {
-            context.insert("min_date", &min.value.format("%Y-%m-%d").to_string());
-        }
-        if let Some(max) = &self.max_date {
-            context.insert("max_date", &max.value.format("%Y-%m-%d").to_string());
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&DateContext {
+            min_date: shown_bound(&self.min_date, |date| date.format("%Y-%m-%d")),
+            max_date: shown_bound(&self.max_date, |date| date.format("%Y-%m-%d")),
+        })
     }
 }
 
@@ -156,21 +206,11 @@ impl TimeField {
             submitted: false,
         }
     }
-
-    /// Minimum accepted time. `msg` overrides the default error (pass `""` for default).
-    pub fn min(mut self, time: NaiveTime, msg: &str) -> Self {
-        self.min_time = Some(Limit::new(time, msg));
-        self
-    }
-
-    /// Maximum accepted time. `msg` overrides the default error (pass `""` for default).
-    pub fn max(mut self, time: NaiveTime, msg: &str) -> Self {
-        self.max_time = Some(Limit::new(time, msg));
-        self
-    }
 }
 
 field_base!(TimeField, label, required);
+bound_builders!(TimeField, "time", NaiveTime, min => min_time, max => max_time);
+
 #[async_trait]
 impl FormField for TimeField {
     fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
@@ -198,22 +238,15 @@ impl FormField for TimeField {
         )
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-
-        if let Some(time) = parse_time(&self.base.value) {
-            let field = shown_in_input(&self.base, &time, |format| time.format(format).to_string());
-            context.insert("field", &field);
-        }
-
-        if let Some(min) = &self.min_time {
-            context.insert("min_time", &min.value.format("%H:%M").to_string());
-        }
-        if let Some(max) = &self.max_time {
-            context.insert("max_time", &max.value.format("%H:%M").to_string());
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        let shown = parse_time(&self.base.value).map(|time| {
+            shown_in_input(&self.base, &time, |format| time.format(format).to_string())
+        });
+        Context::from_serialize(&TimeContext {
+            field: shown.as_ref().unwrap_or(&self.base),
+            min_time: shown_bound(&self.min_time, |time| time.format("%H:%M")),
+            max_time: shown_bound(&self.max_time, |time| time.format("%H:%M")),
+        })
     }
 }
 
@@ -238,20 +271,10 @@ impl DateTimeField {
             submitted: false,
         }
     }
-
-    /// Minimum accepted datetime. `msg` overrides the default error (pass `""` for default).
-    pub fn min(mut self, datetime: NaiveDateTime, msg: &str) -> Self {
-        self.min_datetime = Some(Limit::new(datetime, msg));
-        self
-    }
-
-    /// Maximum accepted datetime. `msg` overrides the default error (pass `""` for default).
-    pub fn max(mut self, datetime: NaiveDateTime, msg: &str) -> Self {
-        self.max_datetime = Some(Limit::new(datetime, msg));
-        self
-    }
 }
+
 field_base!(DateTimeField, label, required);
+bound_builders!(DateTimeField, "datetime", NaiveDateTime, min => min_datetime, max => max_datetime);
 
 #[async_trait]
 impl FormField for DateTimeField {
@@ -284,30 +307,17 @@ impl FormField for DateTimeField {
         )
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-
-        if let Some(dt) = parse_datetime_local(&self.base.value) {
-            let field = shown_in_input(&self.base, &dt, |format| {
+    fn own_context(&self) -> TeraResult<Context> {
+        let shown = parse_datetime_local(&self.base.value).map(|dt| {
+            shown_in_input(&self.base, &dt, |format| {
                 dt.format(&format!("%Y-%m-%dT{format}")).to_string()
-            });
-            context.insert("field", &field);
-        }
-
-        if let Some(min) = &self.min_datetime {
-            context.insert(
-                "min_datetime",
-                &min.value.format("%Y-%m-%dT%H:%M").to_string(),
-            );
-        }
-        if let Some(max) = &self.max_datetime {
-            context.insert(
-                "max_datetime",
-                &max.value.format("%Y-%m-%dT%H:%M").to_string(),
-            );
-        }
-
-        self.render_template(tera, &context)
+            })
+        });
+        Context::from_serialize(&DateTimeContext {
+            field: shown.as_ref().unwrap_or(&self.base),
+            min_datetime: shown_bound(&self.min_datetime, |dt| dt.format("%Y-%m-%dT%H:%M")),
+            max_datetime: shown_bound(&self.max_datetime, |dt| dt.format("%Y-%m-%dT%H:%M")),
+        })
     }
 }
 
@@ -328,31 +338,14 @@ impl DurationField {
             max_seconds: None,
         }
     }
-
-    /// Minimum duration in seconds. `msg` overrides the default error (pass `""` for default).
-    pub fn min_seconds(mut self, seconds: u64, msg: &str) -> Self {
-        self.min_seconds = Some(Limit::new(seconds, msg));
-        self
-    }
-
-    /// Maximum duration in seconds. `msg` overrides the default error (pass `""` for default).
-    pub fn max_seconds(mut self, seconds: u64, msg: &str) -> Self {
-        self.max_seconds = Some(Limit::new(seconds, msg));
-        self
-    }
 }
 
 field_base!(DurationField, label, required);
+bound_builders!(DurationField, "duration, in seconds", u64, min_seconds => min_seconds, max_seconds => max_seconds);
 
 #[async_trait]
 impl FormField for DurationField {
-    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
-        crate::forms::data::column_family::is_text(column)
-    }
-
-    fn to_value(&self) -> Result<Option<Value>, String> {
-        crate::forms::fields::read_text_field(&self.base)
-    }
+    stored_as_text!();
 
     async fn check(&mut self) -> Result<(), String> {
         check_within(
@@ -369,21 +362,12 @@ impl FormField for DurationField {
         )
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert(
-            "field_hint",
-            &t(runique_i18n::keys::framework::forms::hint::DURATION),
-        );
-
-        if let Some(min) = &self.min_seconds {
-            context.insert("min_seconds", &min.value);
-        }
-        if let Some(max) = &self.max_seconds {
-            context.insert("max_seconds", &max.value);
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&DurationContext {
+            field_hint: t(runique_i18n::keys::framework::forms::hint::DURATION),
+            min_seconds: self.min_seconds.as_ref().map(|min| min.value),
+            max_seconds: self.max_seconds.as_ref().map(|max| max.value),
+        })
     }
 }
 

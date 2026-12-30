@@ -1,10 +1,10 @@
 //! Selection field: `ChoiceField` with groups, multi-select, and dynamic options.
 use async_trait::async_trait;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::field_config::FieldConfig,
@@ -160,12 +160,11 @@ impl FormField for ChoiceField {
         }
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("choices", &self.choices);
-        context.insert("multiple", &self.multiple);
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&SelectContext {
+            choices: &self.choices,
+            multiple: self.multiple,
+        })
     }
 }
 
@@ -210,20 +209,8 @@ impl FormField for RadioField {
         check_one(&self.choices, self.base.value.trim())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        render_group(self, &self.choices, tera)
-    }
-
-    fn to_json_value(&self) -> Value {
-        json!(self.base.value)
-    }
-
-    fn to_json_required(&self) -> Value {
-        json!(self.base.is_required)
-    }
-
-    fn to_json_attributes(&self) -> Value {
-        json!(self.base.html_attributes)
+    fn own_context(&self) -> TeraResult<Context> {
+        group_context(self, &self.choices)
     }
 }
 
@@ -271,20 +258,29 @@ impl FormField for CheckboxField {
         check_each(&self.choices, self.base.value.trim())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        render_group(self, &self.choices, tera)
+    fn own_context(&self) -> TeraResult<Context> {
+        group_context(self, &self.choices)
     }
 }
 
-/// The group of options `choices` of `field` (radio buttons or checkboxes),
-/// rendered with its meta.
-fn render_group(
-    field: &impl FormField,
-    choices: &[ChoiceOption],
-    tera: &ATera,
-) -> Result<String, String> {
-    let mut context = field.base_context();
-    context.insert("choices", choices);
-    context.insert("meta", &field.to_json_meta());
-    field.render_template(tera, &context)
+/// What the select component reads besides the field.
+#[derive(Serialize)]
+struct SelectContext<'a> {
+    choices: &'a [ChoiceOption],
+    multiple: bool,
+}
+
+/// What the radio and checkbox components read besides the field.
+#[derive(Serialize)]
+struct GroupContext<'a> {
+    choices: &'a [ChoiceOption],
+    meta: Value,
+}
+
+/// The context of `field`, a group of radio buttons or checkboxes.
+fn group_context(field: &impl FormField, choices: &[ChoiceOption]) -> TeraResult<Context> {
+    Context::from_serialize(&GroupContext {
+        choices,
+        meta: field.to_json_meta(),
+    })
 }

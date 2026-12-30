@@ -11,7 +11,7 @@ use axum::{
 
 use crate::{
     admin::{
-        builder::{confirm_form::ConfirmForm, site::AdminSite},
+        builder::{own_form::ConfirmForm, site::AdminSite},
         constants::form_names,
         error::{AdminError, AdminResult},
         router::{

@@ -4,7 +4,7 @@ use axum::extract::Path;
 
 use crate::{
     admin::{
-        builder::confirm_form::ConfirmForm,
+        builder::own_form::ConfirmForm,
         constants::form_names,
         error::AdminResult,
         router::admin_env::{AdminEnv, back_with_outcome},

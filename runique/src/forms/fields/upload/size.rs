@@ -1,4 +1,6 @@
 //! The size limit of a file, and how it is shown.
+use serde::Serialize;
+
 use crate::translation::tf;
 
 /// Explicit file size unit, to avoid ambiguity between bytes and MB.
@@ -78,10 +80,20 @@ pub(crate) fn file_too_large(bytes: u64) -> String {
     )
 }
 
-/// What the template of a field taking files reads about its largest file, of
-/// `bytes`.
-pub(crate) fn insert_max_size(context: &mut tera::Context, bytes: u64) {
-    context.insert("max_size", &bytes);
-    context.insert("max_size_mb", &(bytes as f64 / MB as f64));
-    context.insert("max_size_hint", &max_size_hint(bytes));
+/// What the file component reads about the largest file a field accepts.
+#[derive(Serialize)]
+pub(in crate::forms::fields) struct MaxSize {
+    max_size: u64,
+    max_size_mb: f64,
+    max_size_hint: String,
+}
+
+impl MaxSize {
+    pub(in crate::forms::fields) fn of(bytes: u64) -> Self {
+        Self {
+            max_size: bytes,
+            max_size_mb: bytes as f64 / MB as f64,
+            max_size_hint: max_size_hint(bytes),
+        }
+    }
 }

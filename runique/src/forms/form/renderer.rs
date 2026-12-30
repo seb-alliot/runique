@@ -1,6 +1,7 @@
 //! HTML rendering of form fields via Tera with fallback to internal templates.
 use std::borrow::Cow;
 
+use serde::Serialize;
 use tera::Context;
 
 use crate::{
@@ -9,6 +10,20 @@ use crate::{
     forms::traits::form_field::FormField,
     translation::tf,
 };
+
+/// What the errors component reads.
+#[derive(Serialize)]
+struct ErrorsContext<'a> {
+    errors: &'a [String],
+}
+
+/// What the template of the scripts reads.
+#[derive(Serialize)]
+struct ScriptsContext<'a> {
+    js_files: &'a [String],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    csp_nonce: Option<&'a str>,
+}
 
 /// Renders a form's fields to HTML via Tera: global errors first, then each
 /// field in order, then any registered JS files (see [`FormRenderer::add_js`]).
@@ -129,14 +144,14 @@ impl FormRenderer {
             ));
         }
 
-        let mut context = Context::new();
-        context.insert("errors", errors);
-        component.render(&self.tera, &context).map_err(|e| {
-            tf(
-                runique_i18n::keys::framework::forms::error::RENDER_ERRORS,
-                &[format!("{}: {e}", component.name())],
-            )
-        })
+        Context::from_serialize(&ErrorsContext { errors })
+            .and_then(|context| component.render(&self.tera, &context))
+            .map_err(|e| {
+                tf(
+                    runique_i18n::keys::framework::forms::error::RENDER_ERRORS,
+                    &[format!("{}: {e}", component.name())],
+                )
+            })
     }
 
     pub(crate) fn render_js(&self) -> Result<String, String> {
@@ -152,18 +167,18 @@ impl FormRenderer {
             ));
         }
 
-        let mut context = Context::new();
-        context.insert("js_files", &self.js_files);
-        if let Some(ref nonce) = self.csp_nonce {
-            context.insert("csp_nonce", nonce);
-        }
-
-        self.tera.render(template_name, &context).map_err(|e| {
-            tf(
-                runique_i18n::keys::framework::forms::error::RENDER_JS,
-                &[&e],
-            )
-        })
+        let scripts = ScriptsContext {
+            js_files: &self.js_files,
+            csp_nonce: self.csp_nonce.as_deref(),
+        };
+        Context::from_serialize(&scripts)
+            .and_then(|context| self.tera.render(template_name, &context))
+            .map_err(|e| {
+                tf(
+                    runique_i18n::keys::framework::forms::error::RENDER_JS,
+                    &[&e],
+                )
+            })
     }
 
     /// Renders a single field to HTML directly, bypassing the global-error

@@ -1,9 +1,13 @@
 //! The values every page gets and no request changes, converted for Tera once.
 use std::sync::{LazyLock, OnceLock};
 
+use serde::Serialize;
 use tera::{Context, Value};
 
-use crate::{config::RuniqueConfig, config::server::listen::public_url::resolve_og_image};
+use crate::{
+    config::RuniqueConfig, config::server::listen::public_url::resolve_og_image,
+    macros::context::insert_fields,
+};
 
 // Read once, on the first request: it never changes while the server runs,
 // and `std::env::var` takes the process-wide environment lock on every call.
@@ -25,6 +29,21 @@ struct Converted {
     og_image: Value,
 }
 
+/// What every context starts from.
+#[derive(Serialize)]
+struct Defaults<'a> {
+    debug: bool,
+    dev: bool,
+    timezone: &'a Value,
+    static_runique: &'a Value,
+}
+
+#[derive(Serialize)]
+struct Images<'a> {
+    icon_image: &'a Value,
+    og_image: &'a Value,
+}
+
 impl PageDefaults {
     fn converted(&self, config: &RuniqueConfig) -> &Converted {
         self.0.get_or_init(|| {
@@ -41,17 +60,27 @@ impl PageDefaults {
     /// What every context starts from.
     pub(crate) fn insert_defaults(&self, config: &RuniqueConfig, context: &mut Context) {
         let converted = self.converted(config);
-        context.insert("debug", &config.debug);
-        context.insert("dev", &config.dev);
-        context.insert_value("timezone", converted.timezone.clone());
-        context.insert_value("static_runique", converted.static_runique.clone());
+        insert_fields(
+            context,
+            &Defaults {
+                debug: config.debug,
+                dev: config.dev,
+                timezone: &converted.timezone,
+                static_runique: &converted.static_runique,
+            },
+        );
     }
 
     /// The icon and the share image, for a page answering a real request.
     pub(crate) fn give_images(&self, config: &RuniqueConfig, context: &mut Context) {
         let converted = self.converted(config);
-        context.insert_value("icon_image", converted.icon_image.clone());
-        context.insert_value("og_image", converted.og_image.clone());
+        insert_fields(
+            context,
+            &Images {
+                icon_image: &converted.icon_image,
+                og_image: &converted.og_image,
+            },
+        );
     }
 }
 

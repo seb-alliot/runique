@@ -41,11 +41,15 @@ use crate::{
     },
     auth::{
         constants::resource_key::GROUPS,
+        password::ResetMailContext,
         permissions::{Group, Permission, rank::Rank, rights::CrudAction},
         user::current_user::CurrentUser,
     },
     config::RuniqueConfig,
+    engine::PageDefaults,
     flash::{FlashMessage, MessageLevel},
+    http::request::{BaseContext, RequestContext},
+    macros::context::insert_fields,
     translation::{current_lang, t},
 };
 
@@ -62,8 +66,13 @@ fn url() -> String {
 
 pub(super) fn mail(link: AccountLink) -> Context {
     let mut context = Context::new();
-    context.insert("username", TEXT);
-    context.insert("reset_url", URL);
+    insert_fields(
+        &mut context,
+        &ResetMailContext {
+            username: TEXT,
+            reset_url: URL,
+        },
+    );
     for (key, text) in link.texts(60) {
         context.insert(key, &text);
     }
@@ -130,22 +139,31 @@ impl<'a> Samples<'a> {
 
     fn request(&self, full: bool) -> Context {
         let mut context = Context::new();
-        context.insert("debug", &self.config.debug);
-        context.insert("dev", &self.config.dev);
-        context.insert("lang", current_lang().code());
-        context.insert("csrf_token", TEXT);
-        context.insert("timezone", &self.config.timezone);
-        context.insert("csp_nonce", TEXT);
-        context.insert("static_runique", &self.config.static_files);
+        PageDefaults::default().insert_defaults(self.config, &mut context);
         context.insert("icon_image", URL);
         context.insert("og_image", URL);
-        context.insert("current_path", URL);
         let messages: Vec<FlashMessage> = if full {
             vec![FlashMessage::new(TEXT, MessageLevel::Info)]
         } else {
             Vec::new()
         };
-        context.insert("messages", &messages);
+        insert_fields(
+            &mut context,
+            &BaseContext {
+                lang: current_lang().code(),
+                csrf_token: TEXT,
+            },
+        );
+        insert_fields(
+            &mut context,
+            &RequestContext {
+                csp_nonce: TEXT,
+                messages: &messages,
+                current_user: None,
+                current_path: URL,
+                hreflang: None,
+            },
+        );
         context
     }
 

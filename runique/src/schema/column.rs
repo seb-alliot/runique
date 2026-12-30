@@ -47,6 +47,79 @@ pub struct ColumnDef {
     pub label: Option<String>,
 }
 
+/// The methods that only set the column's type, one line each.
+macro_rules! column_types {
+    ($( $(#[$doc:meta])+ $method:ident => $type:expr, )+) => {
+        impl ColumnDef {
+            $(
+                $(#[$doc])+
+                pub fn $method(mut self) -> Self {
+                    self.col_type = $type;
+                    self
+                }
+            )+
+        }
+    };
+}
+
+column_types! {
+    /// Sets the column type to a tiny (8-bit) integer.
+    tiny_integer => ColumnType::TinyInteger,
+    /// Sets the column type to a small (16-bit) integer.
+    small_integer => ColumnType::SmallInteger,
+    /// Sets the column type to an unsigned 32-bit integer.
+    unsigned => ColumnType::Unsigned,
+    /// Sets the column type to an unsigned 64-bit integer.
+    big_unsigned => ColumnType::BigUnsigned,
+    /// Binary field with default length of 255 bytes.
+    #[doc = include_str!("../../doc-tests/migration/column_binary.md")]
+    binary => ColumnType::Binary(255),
+    /// Sets the column type to an unbounded binary blob.
+    blob => ColumnType::Blob,
+    /// Sets the column type to a fixed-length `CHAR` with no explicit length.
+    char => ColumnType::Char(None),
+    /// Sets the column type to an unbounded `VARCHAR` (the default).
+    string => ColumnType::String(sea_query::StringLen::None),
+    /// Sets the column type to an unbounded `TEXT`.
+    text => ColumnType::Text,
+    /// Sets the column type to a 32-bit integer.
+    integer => ColumnType::Integer,
+    /// Sets the column type to a 64-bit integer.
+    big_integer => ColumnType::BigInteger,
+    /// Sets the column type to a single-precision float.
+    float => ColumnType::Float,
+    /// Sets the column type to a double-precision float.
+    double => ColumnType::Double,
+    /// Sets the column type to a boolean.
+    boolean => ColumnType::Boolean,
+    /// Sets the column type to a timezone-less date-and-time value.
+    datetime => ColumnType::DateTime,
+    /// Sets the column type to a SQL `TIMESTAMP`.
+    timestamp => ColumnType::Timestamp,
+    /// Sets the column type to a `TIMESTAMP WITH TIME ZONE`.
+    timestamp_tz => ColumnType::TimestampWithTimeZone,
+    /// Sets the column type to a date with no time component.
+    date => ColumnType::Date,
+    /// Sets the column type to a time with no date component.
+    time => ColumnType::Time,
+    /// Sets the column type to a UUID.
+    uuid => ColumnType::Uuid,
+    /// Sets the column type to JSON stored as text.
+    json => ColumnType::Json,
+    /// Sets the column type to JSON stored in a binary format (e.g. Postgres `JSONB`).
+    json_binary => ColumnType::JsonBinary,
+    /// Sets the column type to a decimal with no explicit precision/scale.
+    decimal => ColumnType::Decimal(None),
+    /// Sets the column type to a PostgreSQL `INET` address.
+    inet => ColumnType::Inet,
+    /// Sets the column type to a PostgreSQL `CIDR` network.
+    cidr => ColumnType::Cidr,
+    /// Sets the column type to a PostgreSQL `MACADDR`.
+    mac_address => ColumnType::MacAddr,
+    /// Sets the column type to a PostgreSQL `INTERVAL`.
+    interval => ColumnType::Interval(None, None),
+}
+
 impl ColumnDef {
     /// Creates a column named `name`, defaulting to an unbounded, non-nullable
     /// `VARCHAR` with no constraints.
@@ -79,39 +152,7 @@ impl ColumnDef {
         }
     }
 
-    // __ size of size
-    /// Sets the column type to a tiny (8-bit) integer.
-    pub fn tiny_integer(mut self) -> Self {
-        self.col_type = ColumnType::TinyInteger;
-        self
-    }
-
-    /// Sets the column type to a small (16-bit) integer.
-    pub fn small_integer(mut self) -> Self {
-        self.col_type = ColumnType::SmallInteger;
-        self
-    }
-
-    /// Sets the column type to an unsigned 32-bit integer.
-    pub fn unsigned(mut self) -> Self {
-        self.col_type = ColumnType::Unsigned;
-        self
-    }
-
-    /// Sets the column type to an unsigned 64-bit integer.
-    pub fn big_unsigned(mut self) -> Self {
-        self.col_type = ColumnType::BigUnsigned;
-        self
-    }
-
     // ── Types ───────────────────────────────────────────────────────────────
-    /// Binary field with default length of 255 bytes.
-    #[doc = include_str!("../../doc-tests/migration/column_binary.md")]
-    pub fn binary(mut self) -> Self {
-        self.col_type = ColumnType::Binary(255);
-        self
-    }
-
     /// Binary field with custom length.
     ///
     /// # Examples
@@ -133,27 +174,9 @@ impl ColumnDef {
         self
     }
 
-    /// Sets the column type to an unbounded binary blob.
-    pub fn blob(mut self) -> Self {
-        self.col_type = ColumnType::Blob;
-        self
-    }
-
-    /// Sets the column type to a fixed-length `CHAR` with no explicit length.
-    pub fn char(mut self) -> Self {
-        self.col_type = ColumnType::Char(None);
-        self
-    }
-
     /// Sets the column type to a fixed-length `CHAR(len)`.
     pub fn char_len(mut self, len: u32) -> Self {
         self.col_type = ColumnType::Char(Some(len));
-        self
-    }
-
-    /// Sets the column type to an unbounded `VARCHAR` (the default).
-    pub fn string(mut self) -> Self {
-        self.col_type = ColumnType::String(sea_query::StringLen::None);
         self
     }
 
@@ -170,96 +193,6 @@ impl ColumnDef {
             self.max_length = Some(self.max_length.map_or(n, |m| m.min(n)));
         }
         self.col_type = col_type;
-        self
-    }
-
-    /// Sets the column type to an unbounded `TEXT`.
-    pub fn text(mut self) -> Self {
-        self.col_type = ColumnType::Text;
-        self
-    }
-
-    /// Sets the column type to a 32-bit integer.
-    pub fn integer(mut self) -> Self {
-        self.col_type = ColumnType::Integer;
-        self
-    }
-
-    /// Sets the column type to a 64-bit integer.
-    pub fn big_integer(mut self) -> Self {
-        self.col_type = ColumnType::BigInteger;
-        self
-    }
-
-    /// Sets the column type to a single-precision float.
-    pub fn float(mut self) -> Self {
-        self.col_type = ColumnType::Float;
-        self
-    }
-
-    /// Sets the column type to a double-precision float.
-    pub fn double(mut self) -> Self {
-        self.col_type = ColumnType::Double;
-        self
-    }
-
-    /// Sets the column type to a boolean.
-    pub fn boolean(mut self) -> Self {
-        self.col_type = ColumnType::Boolean;
-        self
-    }
-
-    /// Sets the column type to a timezone-less date-and-time value.
-    pub fn datetime(mut self) -> Self {
-        self.col_type = ColumnType::DateTime;
-        self
-    }
-
-    /// Sets the column type to a SQL `TIMESTAMP`.
-    pub fn timestamp(mut self) -> Self {
-        self.col_type = ColumnType::Timestamp;
-        self
-    }
-
-    /// Sets the column type to a `TIMESTAMP WITH TIME ZONE`.
-    pub fn timestamp_tz(mut self) -> Self {
-        self.col_type = ColumnType::TimestampWithTimeZone;
-        self
-    }
-
-    /// Sets the column type to a date with no time component.
-    pub fn date(mut self) -> Self {
-        self.col_type = ColumnType::Date;
-        self
-    }
-
-    /// Sets the column type to a time with no date component.
-    pub fn time(mut self) -> Self {
-        self.col_type = ColumnType::Time;
-        self
-    }
-
-    /// Sets the column type to a UUID.
-    pub fn uuid(mut self) -> Self {
-        self.col_type = ColumnType::Uuid;
-        self
-    }
-
-    /// Sets the column type to JSON stored as text.
-    pub fn json(mut self) -> Self {
-        self.col_type = ColumnType::Json;
-        self
-    }
-
-    /// Sets the column type to JSON stored in a binary format (e.g. Postgres `JSONB`).
-    pub fn json_binary(mut self) -> Self {
-        self.col_type = ColumnType::JsonBinary;
-        self
-    }
-
-    /// Sets the column type to a decimal with no explicit precision/scale.
-    pub fn decimal(mut self) -> Self {
-        self.col_type = ColumnType::Decimal(None);
         self
     }
 
@@ -435,30 +368,5 @@ impl ColumnDef {
         if !matches!(self.col_type, ColumnType::TimestampWithTimeZone) {
             self.col_type = ColumnType::DateTime;
         }
-    }
-
-    //__ variant of postgres
-    /// Sets the column type to a PostgreSQL `INET` address.
-    pub fn inet(mut self) -> Self {
-        self.col_type = ColumnType::Inet;
-        self
-    }
-
-    /// Sets the column type to a PostgreSQL `CIDR` network.
-    pub fn cidr(mut self) -> Self {
-        self.col_type = ColumnType::Cidr;
-        self
-    }
-
-    /// Sets the column type to a PostgreSQL `MACADDR`.
-    pub fn mac_address(mut self) -> Self {
-        self.col_type = ColumnType::MacAddr;
-        self
-    }
-
-    /// Sets the column type to a PostgreSQL `INTERVAL`.
-    pub fn interval(mut self) -> Self {
-        self.col_type = ColumnType::Interval(None, None);
-        self
     }
 }

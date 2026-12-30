@@ -3,8 +3,9 @@
 use async_trait::async_trait;
 use dyn_clone::DynClone;
 use sea_orm::sea_query::ColumnType;
+use serde::Serialize;
 use serde_json::{Map, Value, json};
-use tera::Context;
+use tera::{Context, TeraResult};
 
 use crate::{
     aliases::ATera,
@@ -56,11 +57,36 @@ pub(crate) fn refuses_staged_path(config: &FieldConfig, value: &str) -> bool {
     staged
 }
 
+/// What every component of a field reads.
+#[derive(Serialize)]
+struct BaseContext<'a> {
+    field: &'a FieldConfig,
+    /// Left out when unnamed: templates read `form.name` unconditionally, so
+    /// Tera fails the render of a form `try_form` never named.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    form: Option<FormRef>,
+    readonly: Value,
+    disabled: Value,
+}
+
+#[derive(Serialize)]
+struct FormRef {
+    name: &'static str,
+}
+
+/// The message of a field whose component didn't render.
+fn not_rendered(field: &FieldConfig, error: &tera::Error) -> String {
+    tf(
+        runique_i18n::keys::framework::forms::error::FINALIZE,
+        &[field.component.name(), &error.to_string()],
+    )
+}
+
 /// Behavior every form field widget implements: validation, HTML rendering,
 /// and JSON serialization for client-side use. Most getters/setters have
-/// default implementations built on [`FieldAccess`]; only
-/// [`FormField::validate`] and [`FormField::render`] are field-type specific
-/// and have no default.
+/// default implementations built on [`FieldAccess`]. Only
+/// [`FormField::accepts_column`], [`FormField::to_value`] and
+/// [`FormField::check`] have none: each field type writes them.
 #[async_trait]
 pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
     // ========================================================================
@@ -263,41 +289,49 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
         }
     }
 
-    /// Rendering context shared by **every** field.
-    ///
-    /// Every [`FormField::render`] implementation starts from this and only adds
-    /// its own variables. The `form.component.*` components take `field`,
-    /// `readonly.choice` and `disabled.choice`: forgetting them was invisible
-    /// under Tera 1, which evaluated a missing variable as false: the attribute
-    /// was then simply never emitted, with no error at all. Nine renders out of
-    /// eighteen were in that state.
-    fn base_context(&self) -> Context {
-        let mut context = Context::new();
-        context.insert("field", self.get_field_config());
-        // Left out when unnamed: templates read `form.name` unconditionally,
-        // so Tera fails the render of a form `try_form` never named.
-        if let Some(name) = self.get_field_config().form_name {
-            context.insert("form", &json!({ "name": name }));
-        }
-        context.insert("readonly", &self.to_json_readonly());
-        context.insert("disabled", &self.to_json_disabled());
-        context
+    /// Rendering context shared by **every** field: what [`render`](Self::render)
+    /// starts from. The `form.component.*` components take `field`,
+    /// `readonly.choice` and `disabled.choice`; without them, Tera 1 emitted no
+    /// attribute and reported no error.
+    fn base_context(&self) -> TeraResult<Context> {
+        let field = self.get_field_config();
+        Context::from_serialize(&BaseContext {
+            field,
+            form: field.form_name.map(|name| FormRef { name }),
+            readonly: self.to_json_readonly(),
+            disabled: self.to_json_disabled(),
+        })
     }
 
-    /// HTML rendering of the field
-    fn render(&self, tera: &ATera) -> Result<String, String>;
+    /// What the component of this field type reads besides
+    /// [`base_context`](Self::base_context); a name found in both takes the
+    /// value given here.
+    fn own_context(&self) -> TeraResult<Context> {
+        Ok(Context::new())
+    }
+
+    /// HTML rendering of the field: its component, given both contexts. A field
+    /// type writes [`own_context`](Self::own_context), not this.
+    fn render(&self, tera: &ATera) -> Result<String, String> {
+        let context = self
+            .base_context()
+            .and_then(|mut context| {
+                context.extend(self.own_context()?);
+                Ok(context)
+            })
+            .map_err(|e| not_rendered(self.get_field_config(), &e))?;
+        self.render_template(tera, &context)
+    }
 
     /// Renders the field's component with `context`; a failure names the
     /// component and carries Tera's message.
     #[doc(hidden)]
     fn render_template(&self, tera: &ATera, context: &Context) -> Result<String, String> {
-        let component = self.get_field_config().component;
-        component.render(tera, context).map_err(|e| {
-            tf(
-                runique_i18n::keys::framework::forms::error::FINALIZE,
-                &[component.name(), &e.to_string()],
-            )
-        })
+        let field = self.get_field_config();
+        field
+            .component
+            .render(tera, context)
+            .map_err(|e| not_rendered(field, &e))
     }
 
     /// Finalization (e.g., password hashing)

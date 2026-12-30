@@ -5,12 +5,10 @@ use sea_orm::{
     sea_query::{ColumnType, StringLen},
 };
 use serde::Serialize;
-use serde_json::Map;
 use subtle::ConstantTimeEq;
-use tera::Context;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::FieldKey,
     forms::{
         config::field_config::{FieldConfig, hidden},
@@ -70,6 +68,28 @@ impl HiddenField {
 
 field_base!(HiddenField, label);
 
+/// What the hidden component reads besides the field.
+#[derive(Serialize)]
+struct HiddenContext<'a> {
+    input_type: &'a str,
+}
+
+/// All the form name's component reads.
+#[derive(Serialize)]
+struct FormNameContext<'a> {
+    field: FormName<'a>,
+}
+
+#[derive(Serialize)]
+struct FormName<'a> {
+    name: &'a str,
+    /// Left out when empty: the template reads it unconditionally, so Tera
+    /// fails the render instead of shipping a nameless form whose submissions
+    /// would never validate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<&'a str>,
+}
+
 /// Hidden field carrying the form's name, set by `ValidationForm::try_form`.
 /// Registered in every form; never filled from the request nor stored.
 #[derive(Clone, Serialize, Debug)]
@@ -108,18 +128,15 @@ impl FormField for FormNameField {
         Ok(())
     }
 
-    /// An empty name leaves `field.value` out of the context: the template
-    /// reads it unconditionally, so Tera fails the render instead of shipping
-    /// a nameless form whose submissions would never validate.
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut field = Map::new();
-        field.insert("name".to_string(), serde_json::json!(self.base.name));
-        if !self.base.value.is_empty() {
-            field.insert("value".to_string(), serde_json::json!(self.base.value));
-        }
-        let mut context = Context::new();
-        context.insert("field", &field);
-        self.render_template(tera, &context)
+    /// The name and the value alone, without the context of the other fields.
+    fn base_context(&self) -> TeraResult<Context> {
+        let value = self.base.value.as_str();
+        Context::from_serialize(&FormNameContext {
+            field: FormName {
+                name: &self.base.name,
+                value: (!value.is_empty()).then_some(value),
+            },
+        })
     }
 }
 
@@ -156,11 +173,6 @@ impl FormField for HoneypotField {
 
     async fn check(&mut self) -> Result<(), String> {
         Ok(())
-    }
-
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let context = self.base_context();
-        self.render_template(tera, &context)
     }
 }
 
@@ -207,10 +219,9 @@ impl FormField for HiddenField {
         Ok(())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("input_type", &self.base.type_field);
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        Context::from_serialize(&HiddenContext {
+            input_type: &self.base.type_field,
+        })
     }
 }

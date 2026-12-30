@@ -448,7 +448,7 @@ fn the_script_of_a_color_carries_the_nonce_in_every_rendering() {
     let html = runique()
         .render_component_with_implicits(
             "form.component.color",
-            &color.base_context(),
+            &color.base_context().unwrap(),
             &page,
             None,
             true,

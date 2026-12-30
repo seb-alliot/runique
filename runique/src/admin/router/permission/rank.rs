@@ -7,7 +7,7 @@ use axum::{
 
 use crate::{
     admin::{
-        builder::bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
+        builder::own_form::{BULK_ACTION, BULK_IDS, BulkForm},
         constants::form_names,
         error::AdminResult,
         router::{account::summary::rank_label, admin_env::AdminEnv},

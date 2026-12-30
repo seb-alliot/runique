@@ -45,6 +45,19 @@ macro_rules! field_base {
     };
 }
 
+/// The two methods of a field whose value is stored as the text it holds.
+macro_rules! stored_as_text {
+    () => {
+        fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+            $crate::forms::data::column_family::is_text(column)
+        }
+
+        fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
+            $crate::forms::fields::read_text_field(&self.base)
+        }
+    };
+}
+
 pub mod binary;
 pub mod boolean;
 pub mod choice;

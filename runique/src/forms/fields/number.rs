@@ -6,13 +6,21 @@ use runique_i18n::keys::framework::forms::error;
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use sea_orm::Value;
 use serde::Serialize;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{config::field_config::*, data::column_value::read_field, traits::form_field::*},
     translation::{t, tf},
 };
+
+/// What the number component reads besides the field.
+#[derive(Serialize)]
+struct NumberContext<'a> {
+    config: &'a NumericConfig,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    field_hint: Option<String>,
+}
 
 /// Numeric input (integer, decimal, float, percent, or range slider).
 /// Construct with [`NumericField::integer`], [`::decimal`](NumericField::decimal),
@@ -430,30 +438,26 @@ impl FormField for NumericField {
     }
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base.check_required(error::NUMBER_REQUIRED)?;
-        let val = self.base.value.trim();
-        if val.is_empty() {
+        let Some(val) = self.base.filled(error::NUMBER_REQUIRED)? else {
             return Ok(());
-        }
+        };
         // What gets saved is the value that was checked: the conversion after
         // validation parses this string again, without the `,` → `.` or the trim.
         self.base.value = self.checked_value(val.replace(',', "."))?;
         Ok(())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
-        context.insert("config", &self.config);
-        if let NumericConfig::Percent { value } = &self.config {
-            context.insert(
-                "field_hint",
-                &tf(
-                    runique_i18n::keys::framework::forms::hint::PERCENT,
-                    &[value.min, value.max],
-                ),
-            );
-        }
-
-        self.render_template(tera, &context)
+    fn own_context(&self) -> TeraResult<Context> {
+        let field_hint = match &self.config {
+            NumericConfig::Percent { value } => Some(tf(
+                runique_i18n::keys::framework::forms::hint::PERCENT,
+                &[value.min, value.max],
+            )),
+            _ => None,
+        };
+        Context::from_serialize(&NumberContext {
+            config: &self.config,
+            field_hint,
+        })
     }
 }

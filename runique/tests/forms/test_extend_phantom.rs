@@ -53,6 +53,40 @@ fn a_declared_enum_is_shown_with_its_label_in_the_admin() {
     assert_eq!(row["name"], "gold", "only the enum column is relabelled");
 }
 
+mod groups_with_imported_enum {
+    use runique::prelude::*;
+
+    use super::groups::Tier;
+
+    extend! {
+        table: "eihwaz_groups",
+        fields: {
+            tier: choice [enum(Tier), nullable],
+        }
+    }
+}
+
+// Same as in `model!{}`: where the enum is declared doesn't matter. The value
+// a form sends and the one stored stay the raw ones.
+#[test]
+fn an_imported_enum_is_shown_with_its_label_in_the_admin() {
+    use groups_with_imported_enum as imported;
+
+    let mut row = runique::serde_json::json!({ "tier": "gold", "name": "gold" });
+    imported::apply_enum_labels(&mut row);
+    assert_eq!(row["tier"], "Or");
+    assert_eq!(row["name"], "gold", "only the enum column is relabelled");
+
+    let mut unknown = runique::serde_json::json!({ "tier": "silver" });
+    imported::apply_enum_labels(&mut unknown);
+    assert_eq!(unknown["tier"], "silver", "an unknown value is left as is");
+
+    let mut data = StrMap::new();
+    data.insert("tier".into(), "gold".into());
+    let created = imported::admin_from_form(&data, None).expect("converts");
+    assert_eq!(created.tier, ActiveValue::Set(Some(groups::Tier::Gold)));
+}
+
 mod users {
     use runique::prelude::*;
 

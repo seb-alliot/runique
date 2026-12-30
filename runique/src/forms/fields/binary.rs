@@ -8,18 +8,27 @@ use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use sea_orm::{Value, sea_query::ColumnType};
 use serde::Serialize;
+use tera::{Context, TeraResult};
 
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::field_config::FieldConfig,
         data::column_value::read_field,
-        fields::upload::{file_too_large, insert_max_size, is_staged_upload},
+        fields::upload::{MaxSize, file_too_large, is_staged_upload},
         traits::form_field::FormField,
     },
     translation::t,
 };
+
+/// What the file component reads for bytes.
+#[derive(Serialize)]
+struct BinaryContext {
+    field: FieldConfig,
+    is_file: bool,
+    #[serde(flatten)]
+    max_size: Option<MaxSize>,
+}
 
 /// File input stored as bytes. Accepts one upload, up to `max_size` bytes.
 #[derive(Clone, Serialize, Debug)]
@@ -83,14 +92,13 @@ impl FormField for BinaryField {
     }
 
     async fn check(&mut self) -> Result<(), String> {
-        self.base
-            .check_required(runique_i18n::keys::framework::forms::error::FILE_REQUIRED)?;
-        let val = self.base.value.trim().to_string();
-
-        if val.is_empty() {
-            self.clear_error();
+        let Some(val) = self
+            .base
+            .filled(runique_i18n::keys::framework::forms::error::FILE_REQUIRED)?
+            .map(str::to_string)
+        else {
             return Ok(());
-        }
+        };
 
         // Refused when in doubt: an upload that can't be recognised or sized
         // would otherwise skip the column's limit and still be read by
@@ -147,17 +155,15 @@ impl FormField for BinaryField {
         Ok(())
     }
 
-    fn render(&self, tera: &ATera) -> Result<String, String> {
-        let mut context = self.base_context();
+    fn own_context(&self) -> TeraResult<Context> {
         // Bytes are never sent back into the page.
         let mut field = self.base.clone();
         field.value.clear();
-        context.insert("field", &field);
-        context.insert("is_file", &true);
-        if let Some(size) = self.max_size {
-            insert_max_size(&mut context, size);
-        }
-        self.render_template(tera, &context)
+        Context::from_serialize(&BinaryContext {
+            field,
+            is_file: true,
+            max_size: self.max_size.map(MaxSize::of),
+        })
     }
 }
 

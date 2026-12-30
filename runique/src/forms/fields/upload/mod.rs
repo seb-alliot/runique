@@ -16,7 +16,8 @@ pub(crate) use discard::{discard_staged_uploads, is_staged_upload, refuse_files}
 pub use path::IntoUploadPath;
 pub(crate) use path::{checked_upload_relative, ensure_safe_upload_dir, parse_file_list};
 pub use size::FileSize;
-pub(crate) use size::{file_too_large, insert_max_size};
+pub(in crate::forms::fields) use size::MaxSize;
+pub(crate) use size::file_too_large;
 
 use std::{
     io::ErrorKind,
@@ -29,6 +30,7 @@ use sea_orm::{
     Value,
     sea_query::{ColumnType, StringLen},
 };
+use serde::Serialize;
 
 use crate::{
     atomic::{AtomicBuilder, SourceItems},
@@ -36,6 +38,23 @@ use crate::{
     forms::{config::field_config::FieldConfig, data::column_value::read_field},
     translation::{t, tf},
 };
+
+/// What the file component reads about an [`Upload`]; what is not set is left
+/// out.
+#[derive(Serialize)]
+pub(in crate::forms::fields) struct UploadContext<'a> {
+    allowed_extensions: &'a AllowedExtensions,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extensions_hint: Option<String>,
+    multiple: bool,
+    is_file: bool,
+    #[serde(flatten)]
+    max_size: Option<MaxSize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_files: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_files_hint: Option<String>,
+}
 
 /// A staged upload and where `publish` moves it.
 #[derive(Clone, Debug)]
@@ -191,31 +210,26 @@ impl Upload {
     }
 
     /// What the template of a field taking files reads about its upload.
-    pub(crate) fn insert_context(&self, context: &mut tera::Context) {
-        context.insert("allowed_extensions", &self.allowed_extensions);
-        if !self.allowed_extensions.extensions.is_empty() {
-            context.insert(
-                "extensions_hint",
-                &tf(
+    pub(in crate::forms::fields) fn context(&self) -> UploadContext<'_> {
+        let extensions = &self.allowed_extensions.extensions;
+        UploadContext {
+            allowed_extensions: &self.allowed_extensions,
+            extensions_hint: (!extensions.is_empty()).then(|| {
+                tf(
                     runique_i18n::keys::framework::forms::hint::EXTENSIONS,
-                    &[self.allowed_extensions.extensions.join(", ")],
-                ),
-            );
-        }
-        context.insert("multiple", &(self.max_files.unwrap_or(1) > 1));
-        context.insert("is_file", &true);
-        if let Some(size) = self.upload_config.max_size {
-            insert_max_size(context, size);
-        }
-        if let Some(count) = self.max_files {
-            context.insert("max_files", &count);
-            context.insert(
-                "max_files_hint",
-                &tf(
+                    &[extensions.join(", ")],
+                )
+            }),
+            multiple: self.max_files.unwrap_or(1) > 1,
+            is_file: true,
+            max_size: self.upload_config.max_size.map(MaxSize::of),
+            max_files: self.max_files,
+            max_files_hint: self.max_files.map(|count| {
+                tf(
                     runique_i18n::keys::framework::forms::hint::FILES_MAX,
                     &[count],
-                ),
-            );
+                )
+            }),
         }
     }
 

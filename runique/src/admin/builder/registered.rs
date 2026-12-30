@@ -7,10 +7,9 @@ use sea_orm::{
 use serde_json::{Map, Value, json};
 
 use super::{
-    bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
-    confirm_form::ConfirmForm,
     list::ListQuery,
     model_admin::{ListFilter, ListPage, ModelAdmin, OfferedAction},
+    own_form::{BULK_ACTION, BULK_IDS, BulkForm, ConfirmForm},
 };
 use crate::{
     admin::{constants::form_names, error::AdminError},

@@ -1,14 +1,31 @@
 //! `MediaField`: images, audio and video, each checked by its content.
 use image::{ImageFormat, ImageReader};
+use serde::Serialize;
+use tera::{Context, TeraResult};
 use tokio::{fs::File, io::AsyncReadExt};
 
-use super::upload::{AllowedExtensions, Upload, refuse_files, upload_builder, upload_form_field};
+use super::upload::{
+    AllowedExtensions, Upload, UploadContext, refuse_files, upload_builder, upload_form_field,
+};
 use crate::{
-    aliases::ATera,
     component::keys::form::Field,
     forms::config::field_config::FieldConfig,
     translation::{t, tf},
 };
+
+/// What the file component reads besides the field; what is not set is left out.
+#[derive(Serialize)]
+struct MediaContext<'a> {
+    #[serde(flatten)]
+    upload: UploadContext<'a>,
+    is_image: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_height: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dimensions_hint: Option<String>,
+}
 
 /// The first 12 bytes of a file and how many were read, enough for every
 /// signature checked here. `None` when it can't be opened or holds less than 4.
@@ -234,26 +251,20 @@ upload_form_field!(
             Ok(())
         }
 
-        fn render(&self, tera: &ATera) -> Result<String, String> {
-            let mut context = self.base_context();
-            self.upload.insert_context(&mut context);
-            context.insert("is_image", &(self.media_type == MediaType::Image));
-            if let Some(w) = self.max_width {
-                context.insert("max_width", &w);
-            }
-            if let Some(h) = self.max_height {
-                context.insert("max_height", &h);
-            }
-            if let (Some(w), Some(h)) = (self.max_width, self.max_height) {
-                context.insert(
-                    "dimensions_hint",
-                    &tf(
-                        runique_i18n::keys::framework::forms::hint::DIMENSIONS_MAX,
-                        &[w, h],
-                    ),
-                );
-            }
-            self.render_template(tera, &context)
+        fn own_context(&self) -> TeraResult<Context> {
+            let dimensions_hint = self.max_width.zip(self.max_height).map(|(w, h)| {
+                tf(
+                    runique_i18n::keys::framework::forms::hint::DIMENSIONS_MAX,
+                    &[w, h],
+                )
+            });
+            Context::from_serialize(&MediaContext {
+                upload: self.upload.context(),
+                is_image: self.media_type == MediaType::Image,
+                max_width: self.max_width,
+                max_height: self.max_height,
+                dimensions_hint,
+            })
         }
     }
 );

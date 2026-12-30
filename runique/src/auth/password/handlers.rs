@@ -1,5 +1,5 @@
 //! The two pages and their routes.
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use axum::{
     Router,
@@ -10,6 +10,7 @@ use axum::{
 };
 use runique_i18n::keys::framework::reset::{error, info, label};
 use sea_orm::{DatabaseTransaction, DbErr, TransactionTrait};
+use serde::Serialize;
 
 use super::{
     config::{ExtraContextFn, PasswordResetConfig, ResetLinkConfig},
@@ -25,10 +26,10 @@ use crate::{
         session::{logout, store::RuniqueSessionStore},
         user::{BuiltinUserEntity, runique_user::RuniqueUser},
     },
-    context_update,
     engine::RuniqueEngine,
     forms::ValidationForm,
     http::request::Request,
+    macros::context::insert_fields,
     mailer::{Email, mailer_configured},
     schema::pk_type::{Pk, copy_pk},
     security::{
@@ -37,6 +38,24 @@ use crate::{
     },
     translation::{current_lang, t},
 };
+
+/// What the "forgot password" page reads.
+#[derive(Serialize)]
+struct ForgotPage<'a> {
+    title: Cow<'static, str>,
+    forgot_form: &'a ForgotPasswordForm,
+}
+
+/// What the page of the new password reads.
+#[derive(Serialize)]
+struct ResetPage<'a> {
+    title: Cow<'static, str>,
+    reset_form: &'a PasswordResetForm,
+    /// Only once the password is changed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reset_done: Option<bool>,
+    token: &'a str,
+}
 
 async fn apply_extra_context(request: &mut Request, hook: &Option<ExtraContextFn>) {
     if let Some(hook) = hook {
@@ -66,10 +85,13 @@ pub async fn handle_forgot_password(
         Ok(validated) => validated.into_form(),
         Err(form) => {
             apply_extra_context(request, &config.extra_context).await;
-            context_update!(request => {
-                "title"       => t(label::FORGOT_TITLE).as_ref(),
-                "forgot_form" => &form,
-            });
+            insert_fields(
+                &mut request.context,
+                &ForgotPage {
+                    title: t(label::FORGOT_TITLE),
+                    forgot_form: &form,
+                },
+            );
             return request.render(template);
         }
     };
@@ -237,12 +259,15 @@ pub async fn handle_password_reset(
     crate::log::auth::password_reset(&email);
     form.clear();
     apply_extra_context(request, &config.extra_context).await;
-    context_update!(request => {
-        "title"      => t(label::SUCCESS_TITLE).as_ref(),
-        "reset_form" => &form,
-        "reset_done" => &true,
-        "token"      => &token,
-    });
+    insert_fields(
+        &mut request.context,
+        &ResetPage {
+            title: t(label::SUCCESS_TITLE),
+            reset_form: &form,
+            reset_done: Some(true),
+            token: &token,
+        },
+    );
     request.render(config.reset_template.as_str())
 }
 
@@ -338,11 +363,15 @@ async fn render_reset_form(
     config: &PasswordResetConfig,
 ) -> AppResult<Response> {
     apply_extra_context(request, &config.extra_context).await;
-    context_update!(request => {
-        "title"      => t(label::RESET_TITLE).as_ref(),
-        "reset_form" => form,
-        "token"      => token,
-    });
+    insert_fields(
+        &mut request.context,
+        &ResetPage {
+            title: t(label::RESET_TITLE),
+            reset_form: form,
+            reset_done: None,
+            token,
+        },
+    );
     request.render(config.reset_template.as_str())
 }
 

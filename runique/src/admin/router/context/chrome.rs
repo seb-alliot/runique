@@ -7,6 +7,7 @@ use crate::{
     aliases::AppResult,
     errors::{AppError, ErrorContext},
     http::Request,
+    macros::context::insert_fields,
 };
 
 /// The model a page is about.
@@ -44,22 +45,7 @@ pub struct Chrome {
 impl Chrome {
     /// Adds it to a page's context.
     pub(crate) fn insert_into(&self, context: &mut Context) {
-        let Self {
-            admin_prefix,
-            site_title,
-            nav,
-            resources,
-            current_resource,
-            current_page,
-            crumbs,
-        } = self;
-        context.insert("admin_prefix", admin_prefix);
-        context.insert("site_title", site_title);
-        context.insert("nav", nav);
-        context.insert("resources", resources);
-        context.insert("current_resource", current_resource);
-        context.insert("current_page", current_page);
-        context.insert("crumbs", crumbs);
+        insert_fields(context, self);
     }
 }
 

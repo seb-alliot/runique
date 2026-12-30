@@ -119,6 +119,13 @@ impl FieldConfig {
         Err(own.unwrap_or_else(|| crate::translation::t(default_key).into_owned()))
     }
 
+    /// The value, trimmed, or `None` when it is empty and may be: a required
+    /// field refuses it, as in [`check_required`](Self::check_required).
+    pub(crate) fn filled(&self, default_key: &str) -> Result<Option<&str>, String> {
+        self.check_required(default_key)?;
+        Ok(Some(self.value.trim()).filter(|value| !value.is_empty()))
+    }
+
     /// Creates a config with the given name, semantic `type_field` (e.g. `"text"`,
     /// `"password"`), and the `component` that renders it. `is_password` is derived from
     /// `type_field` here, so a `"password"` type is always protected from the start.

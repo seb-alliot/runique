@@ -17,13 +17,14 @@ use crate::{
     auth::{permissions::load_rights, session::get_user_id, user::current_user::CurrentUser},
     config::server::listen::public_url::public_link_base,
     errors::{AppError, ErrorContext},
-    flash::Message,
+    flash::{FlashMessage, Message},
     forms::{
         prisme::extractor::{Prisme, prisme_pipeline},
         traits::runique_form::RuniqueForm,
     },
     http::url_params::UrlParams,
-    middleware::lang::LangRoute,
+    macros::context::insert_fields,
+    middleware::lang::{Alternate, LangRoute},
     schema::pk_type::Pk,
     security::{
         abuse::anti_bot::HoneypotFieldName,
@@ -34,6 +35,26 @@ use crate::{
 };
 
 // --- TEMPLATE CONTEXT ---
+
+/// What any page reads, whether or not a request was extracted for it.
+#[derive(Serialize)]
+pub(crate) struct BaseContext<'a> {
+    pub(crate) lang: &'static str,
+    pub(crate) csrf_token: &'a str,
+}
+
+/// What a page answering a request reads about it.
+#[derive(Serialize)]
+pub(crate) struct RequestContext<'a> {
+    pub(crate) csp_nonce: &'a str,
+    pub(crate) messages: &'a [FlashMessage],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) current_user: Option<&'a CurrentUser>,
+    pub(crate) current_path: &'a str,
+    /// Only on a `{lang}` route: `{% hreflang %}` fails without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hreflang: Option<Vec<Alternate>>,
+}
 
 /// Request context automatically extracted in handlers via `FromRequest`.
 /// Contains the engine, session, flash messages, CSRF token, Tera context,
@@ -108,7 +129,6 @@ where
                 runique_i18n::keys::framework::http::error::SESSION_MISSING,
             ))
         })?;
-        let nonce = ex.get::<CspNonce>().map(|n| n.as_str()).unwrap_or_default();
         let user = ex.get::<CurrentUser>().cloned();
         let honeypot = ex.get::<HoneypotFieldName>().map(|h| h.0.clone());
         let admin_constraint = ex
@@ -121,11 +141,6 @@ where
         let messages = notices.get_all().await;
 
         let mut context = base_context(&engine, &csrf_token);
-        context.insert("csp_nonce", nonce);
-        context.insert("messages", &messages);
-        if let Some(ref u) = user {
-            context.insert("current_user", u);
-        }
 
         let path_params = Path::<StrMap>::from_request_parts(&mut parts, state)
             .await
@@ -137,12 +152,18 @@ where
             .page_defaults
             .give_images(&engine.config, &mut context);
 
-        context.insert("current_path", parts.uri.path());
-
-        // Only on a `{lang}` route: `{% hreflang %}` fails without it.
-        if let Some(route) = parts.extensions.get::<LangRoute>() {
-            context.insert("hreflang", &route.alternates(public_url));
-        }
+        let nonce = parts.extensions.get::<CspNonce>();
+        let route = parts.extensions.get::<LangRoute>();
+        insert_fields(
+            &mut context,
+            &RequestContext {
+                csp_nonce: nonce.map(CspNonce::as_str).unwrap_or_default(),
+                messages: &messages,
+                current_user: user.as_ref(),
+                current_path: parts.uri.path(),
+                hreflang: route.map(|route| route.alternates(public_url)),
+            },
+        );
 
         let raw_query = parts.uri.query().unwrap_or_default().to_string();
         let query = serde_urlencoded::from_str::<StrMap>(&raw_query).unwrap_or_default();
@@ -185,14 +206,16 @@ fn base_context(engine: &AEngine, csrf_token: &CsrfToken) -> Context {
     engine
         .page_defaults
         .insert_defaults(&engine.config, &mut context);
-    context.insert("lang", current_lang().code());
     // Not handed out yet: `render` says so when the page carries it.
-    context.insert(
-        "csrf_token",
-        &csrf_token
-            .masked_unnoted()
-            .unwrap_or_else(|_| csrf_token.clone())
-            .as_str(),
+    let masked = csrf_token
+        .masked_unnoted()
+        .unwrap_or_else(|_| csrf_token.clone());
+    insert_fields(
+        &mut context,
+        &BaseContext {
+            lang: current_lang().code(),
+            csrf_token: masked.as_str(),
+        },
     );
     context
 }

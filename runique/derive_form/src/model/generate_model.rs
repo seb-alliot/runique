@@ -6,7 +6,7 @@ use crate::model::{
     ast::{self, *},
     engine_support::check_engine_support,
     entity::{active_model::generate_active_model, entity_struct::generate_sea_model},
-    enum_types::{generate_enum_label_resolver, generate_enums},
+    enum_types::{enum_columns, generate_enum_label_resolver, generate_enums},
     form::model_form::generate_admin_form,
     form_values::{from_form::generate_from_str_map, partial_update::generate_partial_update},
     list_tables::{generate_admin_lists, generate_lists},
@@ -34,7 +34,7 @@ pub fn generate(model: &ModelInput) -> TokenStream2 {
     let partial_update: TokenStream2 = generate_partial_update(model);
     let admin_form = generate_admin_form(model);
     let unique_fields = generate_unique_fields(model);
-    let enum_labels = generate_enum_label_resolver(model);
+    let enum_labels = generate_enum_label_resolver(enum_columns(&model.fields));
     let lists = generate_lists(model);
     let admin_lists = generate_admin_lists(&model.lists);
     let model_meta = generate_model_meta(model);

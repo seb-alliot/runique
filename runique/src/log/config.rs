@@ -8,62 +8,107 @@ use super::{
 };
 use crate::config::env::is_dev;
 
-/// Unified Runique log configuration: a tree of per-module categories.
-///
-/// # Exemple
-/// ```rust,ignore
-/// RuniqueApp::builder(config)
-///     .with_log(|l| l
-///         .subscriber_level("info")              // global default — RUST_LOG always wins
-///         .middleware(|m| m.csrf(LogLevel::WARN).host_validation(LogLevel::INFO))
-///         .session(|s| s.store(LogLevel::INFO))
-///         .forms(|f| f.validate(LogLevel::DEBUG))
-///         .admin(|a| a.crud(LogLevel::INFO))
-///     )
-/// ```
-#[derive(Debug, Clone, Default)]
-pub struct RuniqueLog {
-    /// Tracing subscriber level. `RUST_LOG` takes priority if defined.
-    /// Default: `"debug"` if `RUNIQUE_ENV=dev` or `DEBUG=true`, else `"warn"`.
-    /// The lines of `tower_sessions` follow `session.library` instead.
-    pub(super) subscriber_level: Option<String>,
+/// Declares the configuration: the categories, each named here only, and the
+/// settings that are none. A category is a field, its setter, and a place in
+/// what `.env` and `dev()` turn on.
+macro_rules! categories {
+    (
+        $(#[$doc:meta])*
+        $log:ident {
+            $( $(#[$category_doc:meta])+ $category:ident: $tracing:ty, )+
+        }
+        settings { $( $(#[$setting_doc:meta])+ $access:vis $setting:ident: $type:ty, )+ }
+    ) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, Default)]
+        pub struct $log {
+            $( $(#[$category_doc])+ pub $category: Option<$tracing>, )+
+            $( $(#[$setting_doc])+ $access $setting: $type, )+
+        }
 
-    /// Form pipeline tracing (`#[form]` fields, validation, render, finalize).
-    pub forms: Option<FormTracing>,
-    /// Middleware/security tracing (csrf, csp, cors, rate_limit, host_validation, …).
-    pub middleware: Option<MiddlewareTracing>,
-    /// Session lifecycle tracing (store, cleanup, exclusive_login).
-    pub session: Option<SessionTracing>,
-    /// Auth tracing (login, reset, password_init).
-    pub auth: Option<AuthTracing>,
-    /// Admin panel tracing (auth, crud, list, bulk).
-    pub admin: Option<AdminTracing>,
-    /// Database tracing (connect, query, slow).
-    pub db: Option<DbTracing>,
-    /// Mailer tracing (email dispatch results).
-    pub mailer: Option<MailerTracing>,
-    /// Migration / makemigrations tracing (plan, apply, rollback).
-    pub migration: Option<MigrationTracing>,
-    /// Template engine tracing (load, render).
-    pub templates: Option<TemplatesTracing>,
-    /// HTTP answers tracing (http, render, request).
-    pub errors: Option<ErrorsTracing>,
-    /// Builder startup tracing (templates, registry, middleware slots).
-    pub builder: Option<BuilderTracing>,
-    /// Tracing of the process started beside the application (feature `subprocess`).
-    pub subprocess: Option<SubprocessTracing>,
+        impl $log {
+            $(
+                #[doc = concat!("Configures the `", stringify!($category), "` category.")]
+                ///
+                $(#[$category_doc])+
+                #[must_use]
+                pub fn $category(mut self, f: impl FnOnce($tracing) -> $tracing) -> Self {
+                    self.$category = Some(f(self.$category.take().unwrap_or_default()));
+                    self
+                }
+            )+
 
-    /// Log destinations. Empty means a single colored `Stdout` (the default).
-    /// Add with [`output`](RuniqueLog::output) to fan out to console + file(s).
-    pub(super) outputs: Vec<Destination>,
+            /// Gives every channel left unset the level `.env` asks for.
+            fn fill(&mut self, debug: bool) {
+                $( self.$category.get_or_insert_default().fill(debug); )+
+            }
 
-    /// When `true`, the application owns the subscriber: Runique installs nothing
-    /// (see [`external`](RuniqueLog::external)). Runique still emits its events.
-    pub(super) external: bool,
+            /// Turns every category on, as its own `dev()` does.
+            fn every_category(self) -> Self {
+                self$( .$category(|category| category.dev()) )+
+            }
+        }
+    };
+}
 
-    /// When `true`, only the channels set by hand are on: the levels `.env`
-    /// would give are not applied (see [`manual`](RuniqueLog::manual)).
-    manual: bool,
+categories! {
+    /// Unified Runique log configuration: a tree of per-module categories.
+    ///
+    /// # Exemple
+    /// ```rust,ignore
+    /// RuniqueApp::builder(config)
+    ///     .with_log(|l| l
+    ///         .subscriber_level("info")              // global default — RUST_LOG always wins
+    ///         .middleware(|m| m.csrf(LogLevel::WARN).host_validation(LogLevel::INFO))
+    ///         .session(|s| s.store(LogLevel::INFO))
+    ///         .forms(|f| f.validate(LogLevel::DEBUG))
+    ///         .admin(|a| a.crud(LogLevel::INFO))
+    ///     )
+    /// ```
+    RuniqueLog {
+        /// Form pipeline tracing (`#[form]` fields, validation, render, finalize).
+        forms: FormTracing,
+        /// Middleware/security tracing (csrf, csp, cors, rate_limit, host_validation, …).
+        middleware: MiddlewareTracing,
+        /// Session lifecycle tracing (store, cleanup, exclusive_login).
+        session: SessionTracing,
+        /// Auth tracing (login, reset, password_init).
+        auth: AuthTracing,
+        /// Admin panel tracing (auth, crud, list, bulk).
+        admin: AdminTracing,
+        /// Database tracing (connect, query, slow).
+        db: DbTracing,
+        /// Mailer tracing (email dispatch results).
+        mailer: MailerTracing,
+        /// Migration / makemigrations tracing (plan, apply, rollback).
+        migration: MigrationTracing,
+        /// Template engine tracing (load, render).
+        templates: TemplatesTracing,
+        /// HTTP answers tracing (http, render, request).
+        errors: ErrorsTracing,
+        /// Builder startup tracing (templates, registry, middleware slots).
+        builder: BuilderTracing,
+        /// Tracing of the process started beside the application (feature `subprocess`).
+        subprocess: SubprocessTracing,
+    }
+    settings {
+        /// Tracing subscriber level. `RUST_LOG` takes priority if defined.
+        /// Default: `"debug"` if `RUNIQUE_ENV=dev` or `DEBUG=true`, else `"warn"`.
+        /// The lines of `tower_sessions` follow `session.library` instead.
+        pub(super) subscriber_level: Option<String>,
+
+        /// Log destinations. Empty means a single colored `Stdout` (the default).
+        /// Add with [`output`](RuniqueLog::output) to fan out to console + file(s).
+        pub(super) outputs: Vec<Destination>,
+
+        /// When `true`, the application owns the subscriber: Runique installs nothing
+        /// (see [`external`](RuniqueLog::external)). Runique still emits its events.
+        pub(super) external: bool,
+
+        /// When `true`, only the channels set by hand are on: the levels `.env`
+        /// would give are not applied (see [`manual`](RuniqueLog::manual)).
+        manual: bool,
+    }
 }
 
 impl RuniqueLog {
@@ -170,121 +215,7 @@ impl RuniqueLog {
         if self.manual || !(dev || debug) {
             return self;
         }
-        // Every field is named: a new category can't be forgotten here.
-        let Self {
-            forms,
-            middleware,
-            session,
-            auth,
-            admin,
-            db,
-            mailer,
-            migration,
-            templates,
-            errors,
-            builder,
-            subprocess,
-            subscriber_level: _,
-            outputs: _,
-            external: _,
-            manual: _,
-        } = &mut self;
-        forms.get_or_insert_default().fill(debug);
-        middleware.get_or_insert_default().fill(debug);
-        session.get_or_insert_default().fill(debug);
-        auth.get_or_insert_default().fill(debug);
-        admin.get_or_insert_default().fill(debug);
-        db.get_or_insert_default().fill(debug);
-        mailer.get_or_insert_default().fill(debug);
-        migration.get_or_insert_default().fill(debug);
-        templates.get_or_insert_default().fill(debug);
-        errors.get_or_insert_default().fill(debug);
-        builder.get_or_insert_default().fill(debug);
-        subprocess.get_or_insert_default().fill(debug);
-        self
-    }
-
-    /// Configures form pipeline tracing.
-    #[must_use]
-    pub fn forms(mut self, f: impl FnOnce(FormTracing) -> FormTracing) -> Self {
-        self.forms = Some(f(self.forms.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures middleware/security tracing.
-    #[must_use]
-    pub fn middleware(mut self, f: impl FnOnce(MiddlewareTracing) -> MiddlewareTracing) -> Self {
-        self.middleware = Some(f(self.middleware.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures session lifecycle tracing.
-    #[must_use]
-    pub fn session(mut self, f: impl FnOnce(SessionTracing) -> SessionTracing) -> Self {
-        self.session = Some(f(self.session.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures auth tracing.
-    #[must_use]
-    pub fn auth(mut self, f: impl FnOnce(AuthTracing) -> AuthTracing) -> Self {
-        self.auth = Some(f(self.auth.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures admin panel tracing.
-    #[must_use]
-    pub fn admin(mut self, f: impl FnOnce(AdminTracing) -> AdminTracing) -> Self {
-        self.admin = Some(f(self.admin.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures database tracing.
-    #[must_use]
-    pub fn db(mut self, f: impl FnOnce(DbTracing) -> DbTracing) -> Self {
-        self.db = Some(f(self.db.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures mailer dispatch tracing.
-    #[must_use]
-    pub fn mailer(mut self, f: impl FnOnce(MailerTracing) -> MailerTracing) -> Self {
-        self.mailer = Some(f(self.mailer.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures migration / makemigrations tracing.
-    #[must_use]
-    pub fn migration(mut self, f: impl FnOnce(MigrationTracing) -> MigrationTracing) -> Self {
-        self.migration = Some(f(self.migration.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures template engine tracing.
-    #[must_use]
-    pub fn templates(mut self, f: impl FnOnce(TemplatesTracing) -> TemplatesTracing) -> Self {
-        self.templates = Some(f(self.templates.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures HTTP error-handling tracing.
-    #[must_use]
-    pub fn errors(mut self, f: impl FnOnce(ErrorsTracing) -> ErrorsTracing) -> Self {
-        self.errors = Some(f(self.errors.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures builder startup tracing.
-    #[must_use]
-    pub fn builder(mut self, f: impl FnOnce(BuilderTracing) -> BuilderTracing) -> Self {
-        self.builder = Some(f(self.builder.take().unwrap_or_default()));
-        self
-    }
-
-    /// Configures the tracing of the process started beside the application.
-    #[must_use]
-    pub fn subprocess(mut self, f: impl FnOnce(SubprocessTracing) -> SubprocessTracing) -> Self {
-        self.subprocess = Some(f(self.subprocess.take().unwrap_or_default()));
+        self.fill(debug);
         self
     }
 
@@ -303,18 +234,7 @@ impl RuniqueLog {
         if !is_dev() {
             return self;
         }
-        self.forms(|f| f.dev())
-            .middleware(|m| m.dev())
-            .session(|s| s.dev())
-            .auth(|a| a.dev())
-            .admin(|a| a.dev())
-            .db(|d| d.dev())
-            .mailer(|m| m.dev())
-            .migration(|m| m.dev())
-            .templates(|t| t.dev())
-            .errors(|e| e.dev())
-            .builder(|b| b.dev())
-            .subprocess(|s| s.dev())
+        self.every_category()
     }
 }
 

@@ -1,5 +1,5 @@
 //! `{Model}ModelForm`: the form built from the model's declared fields.
-use proc_macro2::TokenStream as TokenStream2;
+use proc_macro2::{Ident, TokenStream as TokenStream2};
 use quote::quote;
 
 use super::form_field::generate_form_field_decl;
@@ -39,13 +39,26 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
     // Those of a key of several are among the fields already.
     let key_fields = model.pk.several().iter().map(|name| name.to_string());
 
+    generate_form(
+        &form_name,
+        &quote! {
+            #own_key
+            #(#field_registrations)*
+            #(form.given_key(#key_fields);)*
+        },
+    )
+}
+
+/// The form `form_name` of the module's `Entity`, for `model!{}` and
+/// `extend!{}`: `registrations` puts its fields on `form`.
+pub(crate) fn generate_form(form_name: &Ident, registrations: &TokenStream2) -> TokenStream2 {
     quote! {
         /// The model's form, always available as `{module}::Form`
         /// (`ModelMeta::Form`).
         pub type Form = #form_name;
 
-        /// Form auto-generated from the model.
-        /// Covers all model fields except auto_now/auto_now_update fields.
+        /// Form auto-generated from the model: the columns a form may write,
+        /// so no auto_now/auto_now_update field.
         #[derive(::runique::serde::Serialize, Debug, Clone)]
         #[serde(crate = "::runique::serde")]
         pub struct #form_name {
@@ -54,9 +67,7 @@ pub fn generate_admin_form(model: &ModelInput) -> TokenStream2 {
 
         impl ::runique::forms::traits::runique_form::FormAccess for #form_name {
             fn register_fields(form: &mut ::runique::forms::Forms) {
-                #own_key
-                #(#field_registrations)*
-                #(form.given_key(#key_fields);)*
+                #registrations
             }
 
             fn from_form(form: ::runique::forms::Forms) -> Self {
