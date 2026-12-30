@@ -13,6 +13,13 @@ impl RenameFound {
     }
 }
 
+impl RenamePlaced {
+    /// The couples, without their place.
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Rename> {
+        self.0.iter().map(|(_, couple)| couple)
+    }
+}
+
 /// When `couple` runs.
 fn place(couple: &Rename) -> Order {
     match couple {

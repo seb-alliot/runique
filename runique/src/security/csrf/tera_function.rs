@@ -1,7 +1,8 @@
 //! `csrf_token()` in a template: the hidden field of a form.
-use tera::{Function, Kwargs, TeraResult, Value, escape_html};
+use runique_i18n::keys::framework::csrf::error::ESCAPE_TOKEN_FAILED;
+use tera::{Function, Kwargs, TeraResult, Value};
 
-use crate::security::csrf::{CSRF_TOKEN_KEY, note_token_handed_out};
+use super::{CSRF_TOKEN_KEY, hidden_input};
 
 /// Tera function backing the `{{ csrf_token(...) }}` template call: renders
 /// the current request's CSRF token as a hidden `<input>`, HTML-escaping it
@@ -16,24 +17,6 @@ impl Function<TeraResult<Value>> for CsrfTokenFunction {
 
     fn call(&self, kwargs: Kwargs, _: &tera::State) -> TeraResult<Value> {
         let token = kwargs.get::<&str>(CSRF_TOKEN_KEY)?.unwrap_or("");
-        note_token_handed_out();
-
-        // Escaped even though the generator only emits attribute-safe characters:
-        // the tag is emitted unescaped, so it must not depend on a guarantee made
-        // elsewhere. Mirrors the `csrf_field` filter.
-        let mut escaped = Vec::new();
-        escape_html(token, &mut escaped).map_err(|e| {
-            tera::Error::chain(
-                crate::translation::t(
-                    runique_i18n::keys::framework::csrf::error::ESCAPE_TOKEN_FAILED,
-                ),
-                e,
-            )
-        })?;
-        let token = String::from_utf8(escaped)?;
-
-        Ok(Value::safe_string(&format!(
-            r#"<input type="hidden" name="csrf_token" value="{token}">"#
-        )))
+        hidden_input(token, ESCAPE_TOKEN_FAILED)
     }
 }

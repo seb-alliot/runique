@@ -5,15 +5,14 @@ use serde::Serialize;
 use tera::{Context, Value};
 
 use crate::{
-    config::RuniqueConfig, config::server::listen::public_url::resolve_og_image,
+    config::{RuniqueConfig, env::env_or, server::listen::public_url::resolve_og_image},
     macros::context::insert_fields,
 };
 
 // Read once, on the first request: it never changes while the server runs,
 // and `std::env::var` takes the process-wide environment lock on every call.
-static ICON_IMAGE: LazyLock<String> = LazyLock::new(|| {
-    std::env::var("ICON_IMAGE").unwrap_or("/runique/static/favicon_runique.ico".to_string())
-});
+static ICON_IMAGE: LazyLock<String> =
+    LazyLock::new(|| env_or("ICON_IMAGE", "/runique/static/favicon_runique.ico"));
 
 /// Filled by the engine's first page from its configuration, which doesn't
 /// change afterwards: `PageDefaults::default()` is all an engine written by

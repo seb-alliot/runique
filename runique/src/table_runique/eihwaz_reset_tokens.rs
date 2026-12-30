@@ -2,6 +2,7 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, ColumnDef, ForeignKey, ForeignKeyAction, Table, TableCreateStatement};
 
+use super::framework_migration::{dropped, framework_migration};
 use super::user_pk_reference;
 
 /// Generates the `TableCreateStatement` for the `eihwaz_reset_tokens` table.
@@ -47,14 +48,10 @@ pub fn create_eihwaz_reset_tokens_table() -> TableCreateStatement {
         .to_owned()
 }
 
-/// "Turnkey" migration to create the `eihwaz_reset_tokens` table.
-/// To be placed in the `Migrator` `vec!` after `EihwazUsersMigration`.
-pub struct EihwazResetTokensMigration;
-
-impl sea_orm_migration::MigrationName for EihwazResetTokensMigration {
-    fn name(&self) -> &str {
-        "m000000_000005_runique_reset_tokens"
-    }
+framework_migration! {
+    /// "Turnkey" migration to create the `eihwaz_reset_tokens` table.
+    /// To be placed in the `Migrator` `vec!` after `EihwazUsersMigration`.
+    EihwazResetTokensMigration = "m000000_000005_runique_reset_tokens"
 }
 
 #[async_trait::async_trait]
@@ -67,12 +64,7 @@ impl sea_orm_migration::MigrationTrait for EihwazResetTokensMigration {
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(
-                Table::drop()
-                    .table(Alias::new("eihwaz_reset_tokens"))
-                    .if_exists()
-                    .to_owned(),
-            )
+            .drop_table(dropped("eihwaz_reset_tokens").if_exists().to_owned())
             .await
     }
 }

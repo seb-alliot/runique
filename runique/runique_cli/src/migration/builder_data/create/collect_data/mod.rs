@@ -10,12 +10,8 @@ use crate::migration::{
     },
     data::{
         column::{self, create::CreateColumn},
-        enum_type::{self, create::CreateEnumType, rename::RenameEnumType},
-        enum_value::{self, create::CreateEnumValue},
-        extension,
-        index::{self, create::CreateIndex},
-        key::{self, create::CreateKey},
-        table::{self, create::CreateTable},
+        enum_type::{self, rename::RenameEnumType},
+        enum_value, extension, index, key, table,
     },
     types::{EnumStorage, ParsedEnum, ParsedSchema},
     utils::{following_renamed_enums, snapshot_of},
@@ -26,6 +22,11 @@ use crate::migration::{
 pub struct CreateFound(pub Vec<Create>);
 
 impl CreateFound {
+    /// The couples found.
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Create> {
+        self.0.iter()
+    }
+
     /// Everything created in the run, from what the read handed over: the
     /// tables Runique has not migrated yet, then in each table that has a
     /// snapshot its columns, its keys and its indexes; the columns of the
@@ -120,11 +121,6 @@ impl CreateFound {
         )
     }
 
-    /// The tables created.
-    pub fn tables(&self) -> Vec<CreateTable> {
-        super::tables(self.0.iter())
-    }
-
     /// What is created in the columns of a table, `previous` being its
     /// snapshot and `current` its model: the columns the snapshot doesn't
     /// have. `renamed` is what the variant `rename` found in the table.
@@ -191,36 +187,15 @@ impl CreateFound {
                 .collect(),
         )
     }
-
-    /// The keys created.
-    pub fn keys(&self) -> Vec<CreateKey> {
-        super::keys(self.0.iter())
-    }
-
-    /// The indexes created.
-    pub fn indexes(&self) -> Vec<CreateIndex> {
-        super::indexes(self.0.iter())
-    }
-
-    /// The columns created.
-    pub fn columns(&self) -> Vec<CreateColumn> {
-        super::columns(self.0.iter())
-    }
-
-    /// The enum types created.
-    pub fn enum_types(&self) -> Vec<CreateEnumType> {
-        super::enum_types(self.0.iter())
-    }
-
-    /// The values added to the enum `enum_name`.
-    pub fn enum_values(&self, enum_name: &str) -> Vec<CreateEnumValue> {
-        super::enum_values(self.0.iter(), enum_name)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::data::{
+        enum_type::create::CreateEnumType, enum_value::create::CreateEnumValue,
+        index::create::CreateIndex, key::create::CreateKey, table::create::CreateTable,
+    };
     use crate::migration::{
         data::key::sample_key,
         types::{ParsedColumn, ParsedIndex},

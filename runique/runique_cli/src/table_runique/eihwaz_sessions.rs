@@ -2,6 +2,7 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, ColumnDef, ForeignKey, ForeignKeyAction, Table, TableCreateStatement};
 
+use super::framework_migration::{dropped, framework_migration};
 use super::table_name::{SESSIONS, USERS};
 use crate::utils::user_pk_reference;
 
@@ -46,14 +47,10 @@ pub fn create_eihwaz_sessions_table() -> TableCreateStatement {
         .to_owned()
 }
 
-/// "Turnkey" migration to create the `eihwaz_sessions` table.
-/// To be placed in the `Migrator` `vec!` after `EihwazUsersMigration`.
-pub struct EihwazSessionsMigration;
-
-impl sea_orm_migration::MigrationName for EihwazSessionsMigration {
-    fn name(&self) -> &str {
-        "m000000_000003_runique_eihwaz_sessions"
-    }
+framework_migration! {
+    /// "Turnkey" migration to create the `eihwaz_sessions` table.
+    /// To be placed in the `Migrator` `vec!` after `EihwazUsersMigration`.
+    EihwazSessionsMigration = "m000000_000003_runique_eihwaz_sessions"
 }
 
 #[async_trait::async_trait]
@@ -64,12 +61,7 @@ impl sea_orm_migration::MigrationTrait for EihwazSessionsMigration {
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(
-                Table::drop()
-                    .table(Alias::new(SESSIONS))
-                    .if_exists()
-                    .to_owned(),
-            )
+            .drop_table(dropped(SESSIONS).if_exists().to_owned())
             .await
     }
 }

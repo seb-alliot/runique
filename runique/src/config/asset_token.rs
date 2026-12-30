@@ -5,10 +5,10 @@ use std::{
     sync::LazyLock,
 };
 
-use crate::config::StaticConfig;
+use crate::config::{StaticConfig, env::env_or};
 
 static CSS_TOKEN: LazyLock<String> = LazyLock::new(|| {
-    let static_dir = std::env::var("STATICFILES_DIRS").unwrap_or_else(|_| "static".to_string());
+    let static_dir = env_or("STATICFILES_DIRS", "static");
     let runique_dir = StaticConfig::from_env().static_runique_path;
     asset_token(&[&static_dir, &runique_dir])
 });

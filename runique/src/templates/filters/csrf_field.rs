@@ -1,7 +1,8 @@
 //! The hidden field holding the CSRF token.
-use tera::{Error, Filter, Kwargs, State, TeraResult, Value, escape_html};
+use runique_i18n::keys::framework::csrf::error::ESCAPE_FIELD_FAILED;
+use tera::{Filter, Kwargs, State, TeraResult, Value};
 
-use crate::security::csrf::note_token_handed_out;
+use crate::security::csrf::hidden_input;
 
 // Filter to generate a hidden CSRF field.
 //
@@ -19,24 +20,6 @@ impl Filter<&str, TeraResult<Value>> for CsrfFieldFilter {
     }
 
     fn call(&self, token: &str, _: Kwargs, _: &State) -> TeraResult<Value> {
-        note_token_handed_out();
-        // The token comes from Runique's own generator, so its alphabet is already
-        // attribute-safe. It is escaped anyway: the surrounding string is emitted
-        // unescaped, so the safety of this tag must not rest on a guarantee made
-        // in another module.
-        let mut escaped = Vec::new();
-        escape_html(token, &mut escaped).map_err(|e| {
-            Error::chain(
-                crate::translation::t(
-                    runique_i18n::keys::framework::csrf::error::ESCAPE_FIELD_FAILED,
-                ),
-                e,
-            )
-        })?;
-        let token = String::from_utf8(escaped)?;
-
-        Ok(Value::safe_string(&format!(
-            r#"<input type="hidden" name="csrf_token" value="{token}">"#
-        )))
+        hidden_input(token, ESCAPE_FIELD_FAILED)
     }
 }

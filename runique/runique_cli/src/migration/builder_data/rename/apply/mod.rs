@@ -1,10 +1,6 @@
 //! Rename 4: the answer, handed to the orchestrator.
 use super::{Rename, validate::RenameChecked};
-use crate::migration::data::{
-    Order, column::rename::RenameColumn, enum_type::rename::RenameEnumType,
-    enum_value::rename::RenameEnumValue, index::rename::RenameIndex, key::rename::RenameKey,
-    table::rename::RenameTable,
-};
+use crate::migration::data::{Order, index::rename::RenameIndex, key::rename::RenameKey};
 use crate::migration::utils::{Couple, couples_where};
 
 /// Each couple with its place: what the orchestrator writes its files from.
@@ -20,23 +16,8 @@ impl RenameChecked {
 
 impl RenameAnswer {
     /// The couples, without their place.
-    fn couples(&self) -> impl Iterator<Item = &Rename> {
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Rename> {
         self.0.iter().map(|(_, couple)| couple)
-    }
-
-    /// The tables renamed.
-    pub fn tables(&self) -> Vec<RenameTable> {
-        super::tables(self.couples())
-    }
-
-    /// The columns renamed.
-    pub fn columns(&self) -> Vec<RenameColumn> {
-        super::columns(self.couples())
-    }
-
-    /// The keys renamed.
-    pub fn keys(&self) -> Vec<RenameKey> {
-        super::keys(self.couples())
     }
 
     /// The keys renamed, to give each where it points while its migration
@@ -91,27 +72,16 @@ impl RenameAnswer {
             | Rename::EnumValue(_) => None,
         })
     }
-
-    /// The indexes renamed.
-    pub fn indexes(&self) -> Vec<RenameIndex> {
-        super::indexes(self.couples())
-    }
-
-    /// The enum types renamed.
-    pub fn enum_types(&self) -> Vec<RenameEnumType> {
-        super::enum_types(self.couples())
-    }
-
-    /// The values renamed in the enum `enum_name`.
-    pub fn enum_values(&self, enum_name: &str) -> Vec<RenameEnumValue> {
-        super::enum_values(self.couples(), enum_name)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::migration::data::key::{RenamedKey, sample_key};
+    use crate::migration::data::{
+        column::rename::RenameColumn, enum_value::rename::RenameEnumValue,
+        table::rename::RenameTable,
+    };
 
     fn renamed_key(table: &str) -> RenameKey {
         RenameKey {

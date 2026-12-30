@@ -1,6 +1,9 @@
 use crate::migration::{
     data::enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
-    orchestrator::treat::build::builder::BuilderPlan,
+    orchestrator::treat::build::{
+        builder::BuilderPlan,
+        instruction::{Create, Delete, Rename},
+    },
 };
 
 /// Generates the migration file that changes the values of an
@@ -19,13 +22,13 @@ pub fn generate_enum_alter_file(
 ) -> String {
     let mut plan = BuilderPlan::new();
     for rename in renamed {
-        plan.rename_enum_value(&rename.enum_name, &rename.from, &rename.to, &rename.places);
+        plan.case(Rename::EnumValue(rename.clone()));
     }
     for value in created {
-        plan.create_enum_value(value);
+        plan.case(Create::EnumValue(value.clone()));
     }
     for value in deleted {
-        plan.delete_enum_value(value);
+        plan.case(Delete::EnumValue(value.clone()));
     }
     plan.build()
 }

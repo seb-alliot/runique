@@ -1,6 +1,9 @@
 use super::SNAPSHOT_LENGTHS_MARKER;
 use crate::migration::{
-    orchestrator::instruction::{Create, Delete, File, Instruction, chain},
+    orchestrator::{
+        instruction::{Create, Delete, File, Instruction, chain},
+        migration_file,
+    },
     types::ParsedSchema,
 };
 
@@ -56,21 +59,5 @@ pub fn generate_snapshot_file(schema: &ParsedSchema) -> String {
     let up = format!("{}        Ok(())\n", chain(&up));
     let down = format!("{}        Ok(())\n", chain(&down));
 
-    format!(
-        "{SNAPSHOT_LENGTHS_MARKER}\n\
-    use sea_orm_migration::prelude::*;\n\n\
-    #[derive(DeriveMigrationName)]\n\
-    pub struct Migration;\n\n\
-    #[async_trait::async_trait]\n\
-    impl MigrationTrait for Migration {{\n\
-        async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {{\n\
-    {up}\
-        }}\n\n\
-        async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {{\n\
-    {down}\
-        }}\n\
-    }}\n",
-        up = up,
-        down = down,
-    )
+    format!("{SNAPSHOT_LENGTHS_MARKER}\n{}", migration_file(&up, &down))
 }

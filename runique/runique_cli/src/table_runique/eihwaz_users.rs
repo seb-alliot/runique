@@ -1,4 +1,5 @@
 //! The accounts table, `eihwaz_users`.
+use super::framework_migration::{dropped, framework_migration};
 use super::table_name::USERS;
 use runique_dsl::{ast::PkType, pk_alias};
 use sea_orm::DbErr;
@@ -100,14 +101,10 @@ fn rank_flag(column: &str) -> Expr {
         .into()
 }
 
-/// "Turnkey" migration to create the `eihwaz_users` table.
-/// To be placed first in the `Migrator` `vec!`.
-pub struct EihwazUsersMigration;
-
-impl sea_orm_migration::MigrationName for EihwazUsersMigration {
-    fn name(&self) -> &str {
-        "m000000_000001_runique_eihwaz_users"
-    }
+framework_migration! {
+    /// "Turnkey" migration to create the `eihwaz_users` table.
+    /// To be placed first in the `Migrator` `vec!`.
+    EihwazUsersMigration = "m000000_000001_runique_eihwaz_users"
 }
 
 #[async_trait::async_trait]
@@ -117,9 +114,7 @@ impl sea_orm_migration::MigrationTrait for EihwazUsersMigration {
     }
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
-        manager
-            .drop_table(Table::drop().table(Alias::new(USERS)).to_owned())
-            .await
+        manager.drop_table(dropped(USERS)).await
     }
 }
 

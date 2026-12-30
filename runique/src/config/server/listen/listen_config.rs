@@ -1,9 +1,7 @@
 //! `ListenConfig`: the address and the port the server listens on.
-use std::env;
-
 use serde::{Deserialize, Serialize};
 
-use crate::config::env::env_number;
+use crate::config::env::{env_number, env_or};
 
 const DEFAULT_IP_ADDRESS: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 3000;
@@ -37,7 +35,7 @@ impl ListenConfig {
     /// Reads `IP_SERVER` and `PORT`.
     pub fn from_env() -> Self {
         Self {
-            ip_address: env::var("IP_SERVER").unwrap_or_else(|_| DEFAULT_IP_ADDRESS.to_string()),
+            ip_address: env_or("IP_SERVER", DEFAULT_IP_ADDRESS),
             port: env_number("PORT", DEFAULT_PORT),
             public_url: None,
         }

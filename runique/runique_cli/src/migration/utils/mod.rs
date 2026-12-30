@@ -30,6 +30,7 @@ mod write_files;
 
 pub use couples::couple::Couple;
 pub(crate) use couples::couples_where::couples_where;
+pub(crate) use couples::declared::couples;
 pub(crate) use couples::not_in::not_in;
 pub use couples::of_table::of_table;
 pub(crate) use couples::picked::picked;

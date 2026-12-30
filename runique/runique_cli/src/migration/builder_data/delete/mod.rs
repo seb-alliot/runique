@@ -11,6 +11,5 @@ mod validate;
 pub use apply::DeleteAnswer;
 pub use collect_data::DeleteFound;
 pub use deleted_couples::Delete;
-use deleted_couples::{columns, enum_types, enum_values, indexes, keys, merged_values, tables};
 pub use treat::DeletePlaced;
 pub use validate::DeleteChecked;

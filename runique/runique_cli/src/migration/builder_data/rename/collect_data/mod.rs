@@ -7,11 +7,9 @@ use crate::migration::{
         treat::NameChange,
     },
     data::{
-        column::{self, rename::RenameColumn},
+        column,
         enum_type::{self, rename::RenameEnumType},
-        enum_value::{self, rename::RenameEnumValue},
-        index::{self, rename::RenameIndex},
-        key::{self, rename::RenameKey},
+        enum_value, index, key,
         table::{self, rename::RenameTable},
     },
     types::{ParsedEnum, ParsedSchema},
@@ -23,6 +21,11 @@ use crate::migration::{
 pub struct RenameFound(pub Vec<Rename>);
 
 impl RenameFound {
+    /// The couples found.
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Rename> {
+        self.0.iter()
+    }
+
     /// Everything renamed in the run, from what the read handed over: the
     /// tables, then in each table the keys, the indexes and the columns;
     /// the columns of the extended framework tables; the enums and their
@@ -113,11 +116,6 @@ impl RenameFound {
         )
     }
 
-    /// The tables renamed.
-    pub fn tables(&self) -> Vec<RenameTable> {
-        super::tables(self.0.iter())
-    }
-
     /// What is renamed in the columns of a table, `previous` being its
     /// snapshot and `current` its model.
     pub fn collect_columns(previous: &ParsedSchema, current: &ParsedSchema) -> Self {
@@ -166,30 +164,5 @@ impl RenameFound {
                     .collect(),
             ),
         }
-    }
-
-    /// The keys renamed.
-    pub fn keys(&self) -> Vec<RenameKey> {
-        super::keys(self.0.iter())
-    }
-
-    /// The indexes renamed.
-    pub fn indexes(&self) -> Vec<RenameIndex> {
-        super::indexes(self.0.iter())
-    }
-
-    /// The columns renamed.
-    pub fn columns(&self) -> Vec<RenameColumn> {
-        super::columns(self.0.iter())
-    }
-
-    /// The enum types renamed.
-    pub fn enum_types(&self) -> Vec<RenameEnumType> {
-        super::enum_types(self.0.iter())
-    }
-
-    /// The values renamed in the enum `enum_name`.
-    pub fn enum_values(&self, enum_name: &str) -> Vec<RenameEnumValue> {
-        super::enum_values(self.0.iter(), enum_name)
     }
 }

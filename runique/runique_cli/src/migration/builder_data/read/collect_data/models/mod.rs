@@ -5,6 +5,7 @@ mod collect_models;
 pub(crate) mod entities_folder;
 mod macro_collector;
 mod parse_extend_blocks_from_source;
+mod parse_file;
 mod read_extend_blocks;
 mod read_models;
 pub(crate) mod read_rust_files;
@@ -19,7 +20,7 @@ use crate::migration::{
     utils::read_or_refuse,
     *,
 };
-use anyhow::{Context, Result};
+use anyhow::Result;
 pub(in crate::migration::builder_data::read) use collect_models::CollectModels;
 pub use collect_models::ScannedEntities;
 pub(crate) use entities_folder::EntitiesFolder;
@@ -30,4 +31,4 @@ pub(crate) use read_models::{ModelFile, read_models};
 use read_rust_tree::read_rust_tree;
 pub use scan_extend_blocks::scan_extend_blocks;
 pub use scan_models::scan_models;
-use std::{fs, path::Path};
+use std::path::Path;

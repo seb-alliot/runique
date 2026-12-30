@@ -1,6 +1,8 @@
 //! Static files, media, and templates configuration.
 use serde::{Deserialize, Serialize};
 
+use super::env::env_or;
+
 /// Paths and URLs for framework and user project assets.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StaticConfig {
@@ -103,25 +105,28 @@ pub fn resolve_media_root() -> String {
 impl StaticConfig {
     /// Loads paths from environment variables with sensible defaults.
     pub fn from_env() -> Self {
-        let base_dir = std::env::var("BASE_DIR").unwrap_or_else(|_| ".".to_string());
+        let base_dir = env_or("BASE_DIR", ".");
 
-        let static_runique_path = std::env::var("STATIC_RUNIQUE_PATH")
-            .unwrap_or_else(|_| format!("{}/static", env!("CARGO_MANIFEST_DIR")));
+        let static_runique_path = env_or(
+            "STATIC_RUNIQUE_PATH",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/static"),
+        );
 
-        let static_runique_url =
-            std::env::var("STATIC_RUNIQUE_URL").unwrap_or_else(|_| "/runique/static".to_string());
+        let static_runique_url = env_or("STATIC_RUNIQUE_URL", "/runique/static");
 
-        let media_runique_path = std::env::var("MEDIA_RUNIQUE_PATH")
-            .unwrap_or_else(|_| format!("{}/media", env!("CARGO_MANIFEST_DIR")));
+        let media_runique_path = env_or(
+            "MEDIA_RUNIQUE_PATH",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/media"),
+        );
 
-        let media_runique =
-            std::env::var("MEDIA_RUNIQUE_URL").unwrap_or_else(|_| "/runique/media".to_string());
+        let media_runique = env_or("MEDIA_RUNIQUE_URL", "/runique/media");
 
-        let og_image =
-            std::env::var("OG_IMAGE").unwrap_or("/runique/static/runique_320.avif".to_string());
+        let og_image = env_or("OG_IMAGE", "/runique/static/runique_320.avif");
 
-        let templates_runique = std::env::var("TEMPLATES_RUNIQUE")
-            .unwrap_or_else(|_| format!("{}/templates", env!("CARGO_MANIFEST_DIR")));
+        let templates_runique = env_or(
+            "TEMPLATES_RUNIQUE",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/templates"),
+        );
 
         let templates_dir = std::env::var("TEMPLATES_DIR")
             .map(|v| {
@@ -133,17 +138,15 @@ impl StaticConfig {
             })
             .unwrap_or_else(|_| vec!["templates".to_string()]);
 
-        let staticfiles_dirs =
-            std::env::var("STATICFILES_DIRS").unwrap_or_else(|_| "static".to_string());
+        let staticfiles_dirs = env_or("STATICFILES_DIRS", "static");
 
         let media_root = resolve_media_root();
 
-        let static_url = std::env::var("STATIC_URL").unwrap_or_else(|_| "/static".to_string());
+        let static_url = env_or("STATIC_URL", "/static");
 
-        let media_url = std::env::var("MEDIA_URL").unwrap_or_else(|_| "/media".to_string());
+        let media_url = env_or("MEDIA_URL", "/media");
 
-        let staticfiles =
-            std::env::var("STATICFILES").unwrap_or_else(|_| "default_storage".to_string());
+        let staticfiles = env_or("STATICFILES", "default_storage");
 
         Self {
             base_dir,

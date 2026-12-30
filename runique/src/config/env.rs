@@ -28,6 +28,13 @@ pub fn flag_from(value: &str) -> Option<bool> {
     }
 }
 
+/// The environment variable `key` as it is written, or `default` when it isn't
+/// set.
+#[must_use]
+pub(crate) fn env_or(key: &str, default: &str) -> String {
+    std::env::var(key).unwrap_or_else(|_| default.to_string())
+}
+
 /// The yes/no environment variable `key` (see [`flag_from`]), or `default` when
 /// it isn't set. A value that's neither yes nor no gets a warning and the
 /// default, rather than being silently taken for one or the other.

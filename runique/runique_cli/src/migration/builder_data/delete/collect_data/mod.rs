@@ -10,12 +10,9 @@ use crate::migration::{
         rename::RenameFound,
     },
     data::{
-        column::{self, delete::DeleteColumn},
-        enum_type::{self, delete::DeleteEnumType, rename::RenameEnumType},
-        enum_value::{self, delete::DeleteEnumValue},
-        index::{self, delete::DeleteIndex},
-        key::{self, delete::DeleteKey},
-        table::{self, delete::DeleteTable},
+        column,
+        enum_type::{self, rename::RenameEnumType},
+        enum_value, index, key, table,
     },
     types::{EnumStorage, ParsedEnum, ParsedSchema},
     utils::{following_renamed_enums, snapshot_of},
@@ -26,6 +23,11 @@ use crate::migration::{
 pub struct DeleteFound(pub Vec<Delete>);
 
 impl DeleteFound {
+    /// The couples found.
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Delete> {
+        self.0.iter()
+    }
+
     /// Everything deleted in the run, from what the read handed over: the
     /// tables no model produces any more, then in each table that has a
     /// snapshot its columns, its keys and its indexes; the columns of the
@@ -145,16 +147,6 @@ impl DeleteFound {
         )
     }
 
-    /// The tables dropped.
-    pub fn tables(&self) -> Vec<DeleteTable> {
-        super::tables(self.0.iter())
-    }
-
-    /// The enum types dropped.
-    pub fn enum_types(&self) -> Vec<DeleteEnumType> {
-        super::enum_types(self.0.iter())
-    }
-
     /// What is deleted in the columns of a table, `previous` being its
     /// snapshot and `current` its model: the columns the model has no more.
     /// `renamed` is what the variant `rename` found in the table.
@@ -218,31 +210,16 @@ impl DeleteFound {
                 .collect(),
         )
     }
-
-    /// The keys deleted.
-    pub fn keys(&self) -> Vec<DeleteKey> {
-        super::keys(self.0.iter())
-    }
-
-    /// The indexes deleted.
-    pub fn indexes(&self) -> Vec<DeleteIndex> {
-        super::indexes(self.0.iter())
-    }
-
-    /// The columns deleted.
-    pub fn columns(&self) -> Vec<DeleteColumn> {
-        super::columns(self.0.iter())
-    }
-
-    /// The values removed from the enum `enum_name`.
-    pub fn enum_values(&self, enum_name: &str) -> Vec<DeleteEnumValue> {
-        super::enum_values(self.0.iter(), enum_name)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::data::{
+        column::delete::DeleteColumn, enum_type::delete::DeleteEnumType,
+        enum_value::delete::DeleteEnumValue, index::delete::DeleteIndex, key::delete::DeleteKey,
+        table::delete::DeleteTable,
+    };
     use crate::migration::types::ParsedColumn;
 
     fn table(name: &str, enum_name: Option<&str>) -> ParsedSchema {

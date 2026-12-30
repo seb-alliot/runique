@@ -6,6 +6,7 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, ColumnDef, Index, Table, TableCreateStatement};
 
+use super::framework_migration::{dropped, framework_migration};
 use super::table_name::MIGRATION;
 
 /// Generates the `TableCreateStatement` for the `eihwaz_migration` table.
@@ -27,13 +28,9 @@ pub fn create_eihwaz_migration_table() -> TableCreateStatement {
 /// The name `EihwazMigrationMigration` is recorded under.
 pub const EIHWAZ_MIGRATION_NAME: &str = "m000000_000006_runique_eihwaz_migration";
 
-/// Creates `eihwaz_migration`, after the framework's other tables.
-pub struct EihwazMigrationMigration;
-
-impl sea_orm_migration::MigrationName for EihwazMigrationMigration {
-    fn name(&self) -> &str {
-        EIHWAZ_MIGRATION_NAME
-    }
+framework_migration! {
+    /// Creates `eihwaz_migration`, after the framework's other tables.
+    EihwazMigrationMigration = EIHWAZ_MIGRATION_NAME
 }
 
 #[async_trait::async_trait]
@@ -44,12 +41,7 @@ impl sea_orm_migration::MigrationTrait for EihwazMigrationMigration {
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(
-                Table::drop()
-                    .table(Alias::new(MIGRATION))
-                    .if_exists()
-                    .to_owned(),
-            )
+            .drop_table(dropped(MIGRATION).if_exists().to_owned())
             .await
     }
 }

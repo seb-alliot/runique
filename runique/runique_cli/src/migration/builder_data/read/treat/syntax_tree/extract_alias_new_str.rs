@@ -16,20 +16,10 @@ pub fn extract_alias_new_str(expr: &Expr) -> Option<String> {
             }
             None
         }
-        Expr::Call(ExprCall { func, args, .. }) => {
-            let is_alias = if let Expr::Path(p) = func.as_ref() {
-                p.path.segments.iter().any(|s| s.ident == "Alias")
-            } else {
-                false
-            };
-            if is_alias
-                && let Some(Expr::Lit(ExprLit {
-                    lit: Lit::Str(s), ..
-                })) = args.first()
-            {
-                return Some(s.value());
+        Expr::Call(ExprCall { args, .. }) => {
+            if let Some(s) = extract_alias_new_str_inner(expr) {
+                return Some(s);
             }
-
             for arg in args {
                 if let Some(s) = extract_alias_new_str(arg) {
                     return Some(s);

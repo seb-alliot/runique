@@ -10,6 +10,7 @@ mod eihwaz_rights;
 mod eihwaz_sessions;
 mod eihwaz_users;
 mod eihwaz_users_groups;
+mod framework_migration;
 
 pub use admin_table::AdminTableMigration;
 pub use eihwaz_groups::create_eihwaz_groups_table;

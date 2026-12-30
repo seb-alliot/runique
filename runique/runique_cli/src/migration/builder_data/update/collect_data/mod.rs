@@ -8,11 +8,7 @@ use crate::migration::{
         },
         rename::RenameFound,
     },
-    data::{
-        column::{self, update::UpdateColumn},
-        enum_column::{self, update::UpdateEnumColumn},
-        primary_key,
-    },
+    data::{column, enum_column, primary_key},
     types::{EnumStorage, ParsedSchema},
     utils::following_renamed_enums,
 };
@@ -28,6 +24,11 @@ pub struct UpdateFound {
 }
 
 impl UpdateFound {
+    /// The couples found.
+    pub(super) fn couples(&self) -> impl Iterator<Item = &Update> {
+        self.couples.iter()
+    }
+
     /// Everything redefined in the run, from what the read handed over:
     /// the columns of each table that has a snapshot, and those of the
     /// extended framework tables; and the tables whose primary key changed.
@@ -86,21 +87,14 @@ impl UpdateFound {
             primary_keys: Vec::new(),
         }
     }
-
-    /// The columns redefined.
-    pub fn columns(&self) -> Vec<UpdateColumn> {
-        super::columns(self.couples.iter())
-    }
-
-    /// The columns that enter an enum or leave it.
-    pub fn enum_columns(&self) -> Vec<UpdateEnumColumn> {
-        super::enum_columns(self.couples.iter())
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::migration::data::{
+        column::update::UpdateColumn, enum_column::update::UpdateEnumColumn,
+    };
     use crate::migration::types::ParsedColumn;
 
     fn column(name: &str) -> ParsedColumn {

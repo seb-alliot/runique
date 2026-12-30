@@ -2,6 +2,7 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, ColumnDef, Index, IndexCreateStatement, Table, TableCreateStatement};
 
+use super::framework_migration::{dropped, framework_migration};
 use super::user_pk_reference;
 
 // The history: written by `save_as` (admin or not). Once a database has
@@ -70,13 +71,9 @@ pub fn create_history_index_user() -> IndexCreateStatement {
         .to_owned()
 }
 
-/// "Turnkey" migration to create the `eihwaz_history` table.
-pub struct EihwazHistoryMigration;
-
-impl sea_orm_migration::MigrationName for EihwazHistoryMigration {
-    fn name(&self) -> &str {
-        "m000000_000004_runique_eihwaz_history"
-    }
+framework_migration! {
+    /// "Turnkey" migration to create the `eihwaz_history` table.
+    EihwazHistoryMigration = "m000000_000004_runique_eihwaz_history"
 }
 
 #[async_trait::async_trait]
@@ -88,8 +85,6 @@ impl sea_orm_migration::MigrationTrait for EihwazHistoryMigration {
     }
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
-        manager
-            .drop_table(Table::drop().table(Alias::new("eihwaz_history")).to_owned())
-            .await
+        manager.drop_table(dropped("eihwaz_history")).await
     }
 }

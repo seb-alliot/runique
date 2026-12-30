@@ -142,6 +142,18 @@ pub(crate) enum Rename {
     EnumValue(RenameEnumValue),
 }
 
+/// An action given alone is the instruction holding it.
+macro_rules! instruction_from {
+    ($($action:ident),+) => {$(
+        impl From<$action> for Instruction {
+            fn from(action: $action) -> Self {
+                Instruction::$action(action)
+            }
+        }
+    )+};
+}
+instruction_from!(Create, Delete, Modify, Rename);
+
 impl Instruction {
     /// When this instruction runs in `up`: its action and its object say it.
     pub(crate) fn order(&self) -> Order {

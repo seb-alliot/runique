@@ -17,6 +17,7 @@ mod eihwaz_rights;
 mod eihwaz_sessions;
 mod eihwaz_users;
 mod eihwaz_users_groups;
+mod framework_migration;
 pub mod migrations_table;
 pub mod resource_key;
 pub mod table_name;

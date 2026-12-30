@@ -1,4 +1,7 @@
-use crate::migration::orchestrator::treat::build::*;
+use crate::migration::orchestrator::treat::build::{
+    instruction::{Create, Delete},
+    *,
+};
 
 /// The two bodies around a table: what creates it, and what takes it away.
 /// `renamed`: the renames the run does before. `drop_if_exists`: the file is
@@ -13,14 +16,27 @@ pub(in crate::migration::orchestrator::treat::build) fn create_bodies(
     // A table finds its enums there: each has its own migration.
     let mut creating = BuilderPlan::new();
     for extension in &schema.extensions {
-        creating.create_extension(extension);
+        creating.case(Create::Extension {
+            name: extension.clone(),
+        });
     }
-    creating.create_table(schema, &keys.forward, renamed, File::Migration);
+    creating.case(Create::Table {
+        schema: schema.clone(),
+        forward: keys.forward.clone(),
+        renamed: renamed.to_vec(),
+        file: File::Migration,
+    });
     for index in &schema.indexes {
-        creating.create_index(table, index, File::Migration);
+        creating.case(Create::Index {
+            table: table.to_string(),
+            index: index.clone(),
+            file: File::Migration,
+        });
     }
     if !keys.closing.is_empty() {
-        creating.create_cycle_keys(&keys.closing);
+        creating.case(Create::CycleKeys {
+            keys: keys.closing.clone(),
+        });
     }
 
     // No explicit drop_index here: DROP TABLE already removes every index defined on it,
@@ -29,9 +45,14 @@ pub(in crate::migration::orchestrator::treat::build) fn create_bodies(
     // the table, never explicitly before this point in a CREATE-table migration's down().
     let mut dropping = BuilderPlan::new();
     if !keys.closing.is_empty() {
-        dropping.delete_cycle_keys(&keys.closing);
+        dropping.case(Delete::CycleKeys {
+            keys: keys.closing.clone(),
+        });
     }
-    dropping.delete_table(table, drop_if_exists);
+    dropping.case(Delete::Table {
+        name: table.to_string(),
+        if_exists: drop_if_exists,
+    });
 
     (
         format!("{}        Ok(())\n", creating.up()),

@@ -12,6 +12,5 @@ pub(crate) mod validate;
 pub use apply::RenameAnswer;
 pub use collect_data::RenameFound;
 pub use renamed_couples::Rename;
-use renamed_couples::{columns, enum_types, enum_values, indexes, keys, tables};
 pub use treat::RenamePlaced;
 pub use validate::RenameChecked;

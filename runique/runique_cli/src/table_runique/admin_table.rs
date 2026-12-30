@@ -1,8 +1,8 @@
 //! The migration that creates the groups, rights, memberships and sessions
 //! tables.
 use sea_orm::DbErr;
-use sea_query::{Alias, Table};
 
+use super::framework_migration::{dropped, framework_migration};
 use super::{
     eihwaz_groups::create_eihwaz_groups_table,
     eihwaz_rights::{
@@ -14,18 +14,14 @@ use super::{
     table_name::{GROUPS, RIGHTS, SESSIONS, USERS_GROUPS},
 };
 
-/// Complete "turnkey" migration to initialize Runique's native RBAC architecture.
-/// To be injected directly into the `Migrations::up()` `vec!` after your User table migration.
-///
-/// It used to create `eihwaz_history` too: [`EihwazHistoryMigration`](super::eihwaz_history::EihwazHistoryMigration) does it now,
-/// always injected by `makemigrations`.
-/// The name below is recorded in every existing database: never change it.
-pub struct AdminTableMigration;
-
-impl sea_orm_migration::MigrationName for AdminTableMigration {
-    fn name(&self) -> &str {
-        "m000000_000002_runique_admin_table"
-    }
+framework_migration! {
+    /// Complete "turnkey" migration to initialize Runique's native RBAC architecture.
+    /// To be injected directly into the `Migrations::up()` `vec!` after your User table migration.
+    ///
+    /// It used to create `eihwaz_history` too: [`EihwazHistoryMigration`](super::eihwaz_history::EihwazHistoryMigration) does it now,
+    /// always injected by `makemigrations`.
+    /// The name below is recorded in every existing database: never change it.
+    AdminTableMigration = "m000000_000002_runique_admin_table"
 }
 
 #[async_trait::async_trait]
@@ -48,22 +44,11 @@ impl sea_orm_migration::MigrationTrait for AdminTableMigration {
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
         manager
-            .drop_table(
-                Table::drop()
-                    .table(Alias::new(SESSIONS))
-                    .if_exists()
-                    .to_owned(),
-            )
+            .drop_table(dropped(SESSIONS).if_exists().to_owned())
             .await?;
-        manager
-            .drop_table(Table::drop().table(Alias::new(USERS_GROUPS)).to_owned())
-            .await?;
-        manager
-            .drop_table(Table::drop().table(Alias::new(RIGHTS)).to_owned())
-            .await?;
-        manager
-            .drop_table(Table::drop().table(Alias::new(GROUPS)).to_owned())
-            .await?;
+        manager.drop_table(dropped(USERS_GROUPS)).await?;
+        manager.drop_table(dropped(RIGHTS)).await?;
+        manager.drop_table(dropped(GROUPS)).await?;
         Ok(())
     }
 }

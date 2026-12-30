@@ -1,642 +1,203 @@
 //! The messages of the admin's built-in templates.
+use crate::macros::template::message_keys::message_keys;
 
-/// The messages of the built-in admin templates, grouped by section: the
-/// template variable, then the key of the message.
-/// [`insert_admin_messages`](crate::admin::translation::insert_admin_messages) filters
-/// this list by the `admin.<section>.` prefix of the key and injects each match
-/// into the Tera context under its variable.
-///
-/// The variable is what a template reads, overridden ones included: it stays
-/// the same when a key is renamed.
-pub const ADMIN_MESSAGE_KEYS: &[(&str, &str)] = &[
-    // login
-    (
-        "admin_login_title",
-        runique_i18n::keys::admin::login::label::TITLE,
-    ),
-    (
-        "admin_login_subtitle",
-        runique_i18n::keys::admin::login::label::SUBTITLE,
-    ),
-    (
-        "admin_login_label_username",
-        runique_i18n::keys::admin::login::label::LABEL_USERNAME,
-    ),
-    (
-        "admin_login_label_password",
-        runique_i18n::keys::admin::login::label::LABEL_PASSWORD,
-    ),
-    (
-        "admin_login_btn_submit",
-        runique_i18n::keys::admin::login::label::BTN_SUBMIT,
-    ),
-    (
-        "admin_login_back_to_site",
-        runique_i18n::keys::admin::login::label::BACK_TO_SITE,
-    ),
-    (
-        "admin_login_error_session",
-        runique_i18n::keys::admin::login::error::SESSION,
-    ),
-    (
-        "admin_login_error_credentials",
-        runique_i18n::keys::admin::login::error::CREDENTIALS,
-    ),
-    (
-        "admin_login_error_locked",
-        runique_i18n::keys::admin::login::error::LOCKED,
-    ),
-    // logout
-    (
-        "admin_logout_success",
-        runique_i18n::keys::admin::logout::info::SUCCESS,
-    ),
-    // access
-    (
-        "admin_access_insufficient_rights",
-        runique_i18n::keys::admin::access::error::INSUFFICIENT_RIGHTS,
-    ),
-    // dashboard
-    (
-        "admin_dashboard_subtitle",
-        runique_i18n::keys::admin::dashboard::label::SUBTITLE,
-    ),
-    (
-        "admin_dashboard_card_resources",
-        runique_i18n::keys::admin::dashboard::label::CARD_RESOURCES,
-    ),
-    (
-        "admin_dashboard_th_resource",
-        runique_i18n::keys::admin::dashboard::label::TH_RESOURCE,
-    ),
-    (
-        "admin_dashboard_th_key",
-        runique_i18n::keys::admin::dashboard::label::TH_KEY,
-    ),
-    (
-        "admin_dashboard_th_permissions",
-        runique_i18n::keys::admin::dashboard::label::TH_PERMISSIONS,
-    ),
-    (
-        "admin_dashboard_th_actions",
-        runique_i18n::keys::admin::dashboard::label::TH_ACTIONS,
-    ),
-    (
-        "admin_dashboard_btn_list",
-        runique_i18n::keys::admin::dashboard::label::BTN_LIST,
-    ),
-    (
-        "admin_dashboard_btn_create",
-        runique_i18n::keys::admin::dashboard::label::BTN_CREATE,
-    ),
-    (
-        "admin_dashboard_see_list",
-        runique_i18n::keys::admin::dashboard::label::SEE_LIST,
-    ),
-    (
-        "admin_dashboard_empty_title",
-        runique_i18n::keys::admin::dashboard::label::EMPTY_TITLE,
-    ),
-    (
-        "admin_dashboard_empty_desc",
-        runique_i18n::keys::admin::dashboard::label::EMPTY_DESC,
-    ),
-    (
-        "admin_dashboard_kpi_resources",
-        runique_i18n::keys::admin::dashboard::label::KPI_RESOURCES,
-    ),
-    (
-        "admin_dashboard_kpi_entries",
-        runique_i18n::keys::admin::dashboard::label::KPI_ENTRIES,
-    ),
-    (
-        "admin_dashboard_kpi_largest",
-        runique_i18n::keys::admin::dashboard::label::KPI_LARGEST,
-    ),
-    (
-        "admin_dashboard_th_count",
-        runique_i18n::keys::admin::dashboard::label::TH_COUNT,
-    ),
-    // list
-    (
-        "admin_list_entries_count_one",
-        runique_i18n::keys::admin::list::label::ENTRIES_COUNT_ONE,
-    ),
-    (
-        "admin_list_entries_count_many",
-        runique_i18n::keys::admin::list::label::ENTRIES_COUNT_MANY,
-    ),
-    (
-        "admin_list_btn_create",
-        runique_i18n::keys::admin::list::label::BTN_CREATE,
-    ),
-    (
-        "admin_list_rank_label",
-        runique_i18n::keys::admin::list::label::RANK_LABEL,
-    ),
-    (
-        "admin_list_groups_label",
-        runique_i18n::keys::admin::list::label::GROUPS_LABEL,
-    ),
-    (
-        "admin_list_th_id",
-        runique_i18n::keys::admin::list::label::TH_ID,
-    ),
-    (
-        "admin_list_th_actions",
-        runique_i18n::keys::admin::list::label::TH_ACTIONS,
-    ),
-    (
-        "admin_list_bool_true",
-        runique_i18n::keys::admin::list::label::BOOL_TRUE,
-    ),
-    (
-        "admin_list_bool_false",
-        runique_i18n::keys::admin::list::label::BOOL_FALSE,
-    ),
-    (
-        "admin_list_btn_detail",
-        runique_i18n::keys::admin::list::label::BTN_DETAIL,
-    ),
-    (
-        "admin_list_btn_edit",
-        runique_i18n::keys::admin::list::label::BTN_EDIT,
-    ),
-    (
-        "admin_list_btn_delete",
-        runique_i18n::keys::admin::list::label::BTN_DELETE,
-    ),
-    (
-        "admin_list_confirm_delete",
-        runique_i18n::keys::admin::list::label::CONFIRM_DELETE,
-    ),
-    (
-        "admin_list_empty_title",
-        runique_i18n::keys::admin::list::label::EMPTY_TITLE,
-    ),
-    (
-        "admin_list_empty_desc",
-        runique_i18n::keys::admin::list::label::EMPTY_DESC,
-    ),
-    (
-        "admin_list_btn_create_first",
-        runique_i18n::keys::admin::list::label::BTN_CREATE_FIRST,
-    ),
-    (
-        "admin_list_search_placeholder",
-        runique_i18n::keys::admin::list::label::SEARCH_PLACEHOLDER,
-    ),
-    (
-        "admin_list_per_page",
-        runique_i18n::keys::admin::list::label::PER_PAGE,
-    ),
-    (
-        "admin_list_filter_per_page",
-        runique_i18n::keys::admin::list::label::FILTER_PER_PAGE,
-    ),
-    // create
-    (
-        "admin_create_title",
-        runique_i18n::keys::admin::create::label::TITLE,
-    ),
-    (
-        "admin_create_breadcrumb",
-        runique_i18n::keys::admin::create::label::BREADCRUMB,
-    ),
-    (
-        "admin_create_card_info",
-        runique_i18n::keys::admin::create::label::CARD_INFO,
-    ),
-    (
-        "admin_create_no_fields",
-        runique_i18n::keys::admin::create::label::NO_FIELDS,
-    ),
-    (
-        "admin_create_btn_cancel",
-        runique_i18n::keys::admin::create::label::BTN_CANCEL,
-    ),
-    (
-        "admin_create_btn_submit",
-        runique_i18n::keys::admin::create::label::BTN_SUBMIT,
-    ),
-    // edit
-    (
-        "admin_edit_title",
-        runique_i18n::keys::admin::edit::label::TITLE,
-    ),
-    (
-        "admin_edit_breadcrumb",
-        runique_i18n::keys::admin::edit::label::BREADCRUMB,
-    ),
-    (
-        "admin_edit_card_info",
-        runique_i18n::keys::admin::edit::label::CARD_INFO,
-    ),
-    (
-        "admin_edit_no_fields",
-        runique_i18n::keys::admin::edit::label::NO_FIELDS,
-    ),
-    (
-        "admin_edit_btn_cancel",
-        runique_i18n::keys::admin::edit::label::BTN_CANCEL,
-    ),
-    (
-        "admin_edit_btn_submit",
-        runique_i18n::keys::admin::edit::label::BTN_SUBMIT,
-    ),
-    // detail
-    (
-        "admin_detail_title",
-        runique_i18n::keys::admin::detail::label::TITLE,
-    ),
-    (
-        "admin_detail_breadcrumb",
-        runique_i18n::keys::admin::detail::label::BREADCRUMB,
-    ),
-    (
-        "admin_detail_entry_label",
-        runique_i18n::keys::admin::detail::label::ENTRY_LABEL,
-    ),
-    (
-        "admin_detail_card_info",
-        runique_i18n::keys::admin::detail::label::CARD_INFO,
-    ),
-    (
-        "admin_detail_danger_title",
-        runique_i18n::keys::admin::detail::label::DANGER_TITLE,
-    ),
-    (
-        "admin_detail_danger_desc",
-        runique_i18n::keys::admin::detail::label::DANGER_DESC,
-    ),
-    (
-        "admin_detail_btn_list",
-        runique_i18n::keys::admin::detail::label::BTN_LIST,
-    ),
-    (
-        "admin_detail_btn_edit",
-        runique_i18n::keys::admin::detail::label::BTN_EDIT,
-    ),
-    (
-        "admin_detail_btn_delete",
-        runique_i18n::keys::admin::detail::label::BTN_DELETE,
-    ),
-    (
-        "admin_detail_confirm_delete",
-        runique_i18n::keys::admin::detail::label::CONFIRM_DELETE,
-    ),
-    (
-        "admin_detail_btn_reset_password",
-        runique_i18n::keys::admin::detail::label::BTN_RESET_PASSWORD,
-    ),
-    (
-        "admin_detail_btn_reset_password_short",
-        runique_i18n::keys::admin::detail::label::BTN_RESET_PASSWORD_SHORT,
-    ),
-    // delete
-    (
-        "admin_delete_not_found",
-        runique_i18n::keys::admin::delete::error::NOT_FOUND,
-    ),
-    // base
-    (
-        "admin_base_title",
-        runique_i18n::keys::admin::base::label::TITLE,
-    ),
-    (
-        "admin_base_breadcrumb",
-        runique_i18n::keys::admin::base::label::BREADCRUMB,
-    ),
-    (
-        "admin_base_toggle",
-        runique_i18n::keys::admin::base::label::TOGGLE,
-    ),
-    (
-        "admin_base_logout_title",
-        runique_i18n::keys::admin::base::label::LOGOUT_TITLE,
-    ),
-    (
-        "admin_base_theme_toggle",
-        runique_i18n::keys::admin::base::label::THEME_TOGGLE,
-    ),
-    (
-        "admin_base_back_to_site",
-        runique_i18n::keys::admin::base::label::BACK_TO_SITE,
-    ),
-    (
-        "admin_base_modal_delete",
-        runique_i18n::keys::admin::base::label::MODAL_DELETE,
-    ),
-    (
-        "admin_base_modal_cancel",
-        runique_i18n::keys::admin::base::label::MODAL_CANCEL,
-    ),
-    // flash messages
-    (
-        "admin_create_success",
-        runique_i18n::keys::admin::create::info::SUCCESS,
-    ),
-    (
-        "admin_edit_success",
-        runique_i18n::keys::admin::edit::info::SUCCESS,
-    ),
-    (
-        "admin_delete_success",
-        runique_i18n::keys::admin::delete::info::SUCCESS,
-    ),
-    // history
-    (
-        "admin_history_subtitle",
-        runique_i18n::keys::admin::history::label::SUBTITLE,
-    ),
-    (
-        "admin_history_whole_row",
-        runique_i18n::keys::admin::history::label::WHOLE_ROW,
-    ),
-    (
-        "admin_history_th_column",
-        runique_i18n::keys::admin::history::label::TH_COLUMN,
-    ),
-    (
-        "admin_history_th_old",
-        runique_i18n::keys::admin::history::label::TH_OLD,
-    ),
-    (
-        "admin_history_th_new",
-        runique_i18n::keys::admin::history::label::TH_NEW,
-    ),
-    (
-        "admin_history_no_changes",
-        runique_i18n::keys::admin::history::label::NO_CHANGES,
-    ),
-    (
-        "admin_history_all_resources",
-        runique_i18n::keys::admin::history::label::ALL_RESOURCES,
-    ),
-    (
-        "admin_history_all_actions",
-        runique_i18n::keys::admin::history::label::ALL_ACTIONS,
-    ),
-    (
-        "admin_history_action_create",
-        runique_i18n::keys::admin::history::label::ACTION_CREATE,
-    ),
-    (
-        "admin_history_action_update",
-        runique_i18n::keys::admin::history::label::ACTION_UPDATE,
-    ),
-    (
-        "admin_history_action_delete",
-        runique_i18n::keys::admin::history::label::ACTION_DELETE,
-    ),
-    (
-        "admin_history_btn_filter",
-        runique_i18n::keys::admin::history::label::BTN_FILTER,
-    ),
-    (
-        "admin_history_btn_reset",
-        runique_i18n::keys::admin::history::label::BTN_RESET,
-    ),
-    (
-        "admin_history_th_date",
-        runique_i18n::keys::admin::history::label::TH_DATE,
-    ),
-    (
-        "admin_history_th_account",
-        runique_i18n::keys::admin::history::label::TH_ACCOUNT,
-    ),
-    (
-        "admin_history_th_resource",
-        runique_i18n::keys::admin::history::label::TH_RESOURCE,
-    ),
-    (
-        "admin_history_th_object",
-        runique_i18n::keys::admin::history::label::TH_OBJECT,
-    ),
-    (
-        "admin_history_th_action",
-        runique_i18n::keys::admin::history::label::TH_ACTION,
-    ),
-    (
-        "admin_history_btn_entry",
-        runique_i18n::keys::admin::history::label::BTN_ENTRY,
-    ),
-    (
-        "admin_history_empty",
-        runique_i18n::keys::admin::history::label::EMPTY,
-    ),
-    (
-        "admin_history_badge_create",
-        runique_i18n::keys::admin::history::label::BADGE_CREATE,
-    ),
-    (
-        "admin_history_badge_update",
-        runique_i18n::keys::admin::history::label::BADGE_UPDATE,
-    ),
-    (
-        "admin_history_badge_delete",
-        runique_i18n::keys::admin::history::label::BADGE_DELETE,
-    ),
-    (
-        "admin_history_badge_rights",
-        runique_i18n::keys::admin::history::label::BADGE_RIGHTS,
-    ),
-    (
-        "admin_history_badge_rank",
-        runique_i18n::keys::admin::history::label::BADGE_RANK,
-    ),
-    (
-        "admin_history_badge_reset_password",
-        runique_i18n::keys::admin::history::label::BADGE_RESET_PASSWORD,
-    ),
-    // rights grid
-    (
-        "admin_rights_title",
-        runique_i18n::keys::admin::rights::label::TITLE,
-    ),
-    (
-        "admin_rights_subtitle",
-        runique_i18n::keys::admin::rights::label::SUBTITLE,
-    ),
-    (
-        "admin_rights_group_subtitle",
-        runique_i18n::keys::admin::rights::label::GROUP_SUBTITLE,
-    ),
-    (
-        "admin_rights_group_label",
-        runique_i18n::keys::admin::rights::label::GROUP_LABEL,
-    ),
-    (
-        "admin_rights_btn_show",
-        runique_i18n::keys::admin::rights::label::BTN_SHOW,
-    ),
-    (
-        "admin_rights_group_sheet",
-        runique_i18n::keys::admin::rights::label::GROUP_SHEET,
-    ),
-    (
-        "admin_rights_go_to_table",
-        runique_i18n::keys::admin::rights::label::GO_TO_TABLE,
-    ),
-    (
-        "admin_rights_toc",
-        runique_i18n::keys::admin::rights::label::TOC,
-    ),
-    (
-        "admin_rights_btn_cancel",
-        runique_i18n::keys::admin::rights::label::BTN_CANCEL,
-    ),
-    (
-        "admin_rights_btn_save",
-        runique_i18n::keys::admin::rights::label::BTN_SAVE,
-    ),
-    (
-        "admin_rights_th_column",
-        runique_i18n::keys::admin::rights::label::TH_COLUMN,
-    ),
-    (
-        "admin_rights_col_read",
-        runique_i18n::keys::admin::rights::label::COL_READ,
-    ),
-    (
-        "admin_rights_col_create",
-        runique_i18n::keys::admin::rights::label::COL_CREATE,
-    ),
-    (
-        "admin_rights_col_update",
-        runique_i18n::keys::admin::rights::label::COL_UPDATE,
-    ),
-    // added to existing sections
-    (
-        "admin_detail_btn_rights",
-        runique_i18n::keys::admin::detail::label::BTN_RIGHTS,
-    ),
-    (
-        "admin_detail_btn_rank",
-        runique_i18n::keys::admin::detail::label::BTN_RANK,
-    ),
-    (
-        "admin_detail_groups_title",
-        runique_i18n::keys::admin::detail::label::GROUPS_TITLE,
-    ),
-    (
-        "admin_detail_btn_save_groups",
-        runique_i18n::keys::admin::detail::label::BTN_SAVE_GROUPS,
-    ),
-    (
-        "admin_list_btn_rights",
-        runique_i18n::keys::admin::list::label::BTN_RIGHTS,
-    ),
-    (
-        "admin_list_bulk_selected",
-        runique_i18n::keys::admin::list::label::BULK_SELECTED,
-    ),
-    (
-        "admin_list_bulk_delete",
-        runique_i18n::keys::admin::list::label::BULK_DELETE,
-    ),
-    (
-        "admin_list_bulk_confirm_delete",
-        runique_i18n::keys::admin::list::label::BULK_CONFIRM_DELETE,
-    ),
-    (
-        "admin_list_filters",
-        runique_i18n::keys::admin::list::label::FILTERS,
-    ),
-    (
-        "admin_list_filters_hide",
-        runique_i18n::keys::admin::list::label::FILTERS_HIDE,
-    ),
-    (
-        "admin_list_filters_clear",
-        runique_i18n::keys::admin::list::label::FILTERS_CLEAR,
-    ),
-    (
-        "admin_list_select_all",
-        runique_i18n::keys::admin::list::label::SELECT_ALL,
-    ),
-    (
-        "admin_list_row_details",
-        runique_i18n::keys::admin::list::label::ROW_DETAILS,
-    ),
-    (
-        "admin_base_dashboard",
-        runique_i18n::keys::admin::base::label::DASHBOARD,
-    ),
-    (
-        "admin_base_history",
-        runique_i18n::keys::admin::base::label::HISTORY,
-    ),
-    (
-        "admin_dashboard_my_groups_title",
-        runique_i18n::keys::admin::dashboard::label::MY_GROUPS_TITLE,
-    ),
-    (
-        "admin_transfer_title",
-        runique_i18n::keys::admin::transfer::label::TITLE,
-    ),
-    (
-        "admin_transfer_from",
-        runique_i18n::keys::admin::transfer::label::FROM,
-    ),
-    (
-        "admin_transfer_to",
-        runique_i18n::keys::admin::transfer::label::TO,
-    ),
-    (
-        "admin_transfer_losses",
-        runique_i18n::keys::admin::transfer::label::LOSSES,
-    ),
-    (
-        "admin_transfer_gained_right",
-        runique_i18n::keys::admin::transfer::label::GAINED_RIGHT,
-    ),
-    (
-        "admin_transfer_lost_right",
-        runique_i18n::keys::admin::transfer::label::LOST_RIGHT,
-    ),
-    (
-        "admin_transfer_no_loss",
-        runique_i18n::keys::admin::transfer::label::NO_LOSS,
-    ),
-    (
-        "admin_transfer_btn_confirm",
-        runique_i18n::keys::admin::transfer::label::BTN_CONFIRM,
-    ),
-    (
-        "admin_transfer_btn_cancel",
-        runique_i18n::keys::admin::transfer::label::BTN_CANCEL,
-    ),
-    (
-        "admin_detail_transfer_title",
-        runique_i18n::keys::admin::detail::label::TRANSFER_TITLE,
-    ),
-    (
-        "admin_detail_btn_transfer",
-        runique_i18n::keys::admin::detail::label::BTN_TRANSFER,
-    ),
-    (
-        "admin_list_manager_pending",
-        runique_i18n::keys::admin::list::label::MANAGER_PENDING,
-    ),
-    (
-        "admin_list_taken_by",
-        runique_i18n::keys::admin::list::label::TAKEN_BY,
-    ),
-    (
-        "admin_history_badge_groups",
-        runique_i18n::keys::admin::history::label::BADGE_GROUPS,
-    ),
-    (
-        "admin_history_badge_transfer",
-        runique_i18n::keys::admin::history::label::BADGE_TRANSFER,
-    ),
-    (
-        "admin_dashboard_my_groups_staff",
-        runique_i18n::keys::admin::dashboard::label::MY_GROUPS_STAFF,
-    ),
-    (
-        "admin_dashboard_my_groups_none",
-        runique_i18n::keys::admin::dashboard::label::MY_GROUPS_NONE,
-    ),
-];
+message_keys! {
+    /// The messages of the built-in admin templates, grouped by section: the
+    /// template variable, then the key of the message.
+    /// [`insert_admin_messages`](crate::admin::translation::insert_admin_messages) filters
+    /// this list by the `admin.<section>.` prefix of the key and injects each match
+    /// into the Tera context under its variable.
+    ///
+    /// The variable is what a template reads, overridden ones included: it stays
+    /// the same when a key is renamed.
+    pub const ADMIN_MESSAGE_KEYS = admin {
+        login::label {
+            "admin_login_title" => TITLE,
+            "admin_login_subtitle" => SUBTITLE,
+            "admin_login_label_username" => LABEL_USERNAME,
+            "admin_login_label_password" => LABEL_PASSWORD,
+            "admin_login_btn_submit" => BTN_SUBMIT,
+            "admin_login_back_to_site" => BACK_TO_SITE,
+        }
+        login::error {
+            "admin_login_error_session" => SESSION,
+            "admin_login_error_credentials" => CREDENTIALS,
+            "admin_login_error_locked" => LOCKED,
+        }
+        logout::info {
+            "admin_logout_success" => SUCCESS,
+        }
+        access::error {
+            "admin_access_insufficient_rights" => INSUFFICIENT_RIGHTS,
+        }
+        dashboard::label {
+            "admin_dashboard_subtitle" => SUBTITLE,
+            "admin_dashboard_card_resources" => CARD_RESOURCES,
+            "admin_dashboard_th_resource" => TH_RESOURCE,
+            "admin_dashboard_th_key" => TH_KEY,
+            "admin_dashboard_th_permissions" => TH_PERMISSIONS,
+            "admin_dashboard_th_actions" => TH_ACTIONS,
+            "admin_dashboard_btn_list" => BTN_LIST,
+            "admin_dashboard_btn_create" => BTN_CREATE,
+            "admin_dashboard_see_list" => SEE_LIST,
+            "admin_dashboard_empty_title" => EMPTY_TITLE,
+            "admin_dashboard_empty_desc" => EMPTY_DESC,
+            "admin_dashboard_kpi_resources" => KPI_RESOURCES,
+            "admin_dashboard_kpi_entries" => KPI_ENTRIES,
+            "admin_dashboard_kpi_largest" => KPI_LARGEST,
+            "admin_dashboard_th_count" => TH_COUNT,
+            "admin_dashboard_my_groups_title" => MY_GROUPS_TITLE,
+            "admin_dashboard_my_groups_staff" => MY_GROUPS_STAFF,
+            "admin_dashboard_my_groups_none" => MY_GROUPS_NONE,
+        }
+        list::label {
+            "admin_list_entries_count_one" => ENTRIES_COUNT_ONE,
+            "admin_list_entries_count_many" => ENTRIES_COUNT_MANY,
+            "admin_list_btn_create" => BTN_CREATE,
+            "admin_list_rank_label" => RANK_LABEL,
+            "admin_list_groups_label" => GROUPS_LABEL,
+            "admin_list_th_id" => TH_ID,
+            "admin_list_th_actions" => TH_ACTIONS,
+            "admin_list_bool_true" => BOOL_TRUE,
+            "admin_list_bool_false" => BOOL_FALSE,
+            "admin_list_btn_detail" => BTN_DETAIL,
+            "admin_list_btn_edit" => BTN_EDIT,
+            "admin_list_btn_delete" => BTN_DELETE,
+            "admin_list_confirm_delete" => CONFIRM_DELETE,
+            "admin_list_empty_title" => EMPTY_TITLE,
+            "admin_list_empty_desc" => EMPTY_DESC,
+            "admin_list_btn_create_first" => BTN_CREATE_FIRST,
+            "admin_list_search_placeholder" => SEARCH_PLACEHOLDER,
+            "admin_list_per_page" => PER_PAGE,
+            "admin_list_filter_per_page" => FILTER_PER_PAGE,
+            "admin_list_btn_rights" => BTN_RIGHTS,
+            "admin_list_bulk_selected" => BULK_SELECTED,
+            "admin_list_bulk_delete" => BULK_DELETE,
+            "admin_list_bulk_confirm_delete" => BULK_CONFIRM_DELETE,
+            "admin_list_filters" => FILTERS,
+            "admin_list_filters_hide" => FILTERS_HIDE,
+            "admin_list_filters_clear" => FILTERS_CLEAR,
+            "admin_list_select_all" => SELECT_ALL,
+            "admin_list_row_details" => ROW_DETAILS,
+            "admin_list_manager_pending" => MANAGER_PENDING,
+            "admin_list_taken_by" => TAKEN_BY,
+        }
+        create::label {
+            "admin_create_title" => TITLE,
+            "admin_create_breadcrumb" => BREADCRUMB,
+            "admin_create_card_info" => CARD_INFO,
+            "admin_create_no_fields" => NO_FIELDS,
+            "admin_create_btn_cancel" => BTN_CANCEL,
+            "admin_create_btn_submit" => BTN_SUBMIT,
+        }
+        create::info {
+            "admin_create_success" => SUCCESS,
+        }
+        edit::label {
+            "admin_edit_title" => TITLE,
+            "admin_edit_breadcrumb" => BREADCRUMB,
+            "admin_edit_card_info" => CARD_INFO,
+            "admin_edit_no_fields" => NO_FIELDS,
+            "admin_edit_btn_cancel" => BTN_CANCEL,
+            "admin_edit_btn_submit" => BTN_SUBMIT,
+        }
+        edit::info {
+            "admin_edit_success" => SUCCESS,
+        }
+        detail::label {
+            "admin_detail_title" => TITLE,
+            "admin_detail_breadcrumb" => BREADCRUMB,
+            "admin_detail_entry_label" => ENTRY_LABEL,
+            "admin_detail_card_info" => CARD_INFO,
+            "admin_detail_danger_title" => DANGER_TITLE,
+            "admin_detail_danger_desc" => DANGER_DESC,
+            "admin_detail_btn_list" => BTN_LIST,
+            "admin_detail_btn_edit" => BTN_EDIT,
+            "admin_detail_btn_delete" => BTN_DELETE,
+            "admin_detail_confirm_delete" => CONFIRM_DELETE,
+            "admin_detail_btn_reset_password" => BTN_RESET_PASSWORD,
+            "admin_detail_btn_reset_password_short" => BTN_RESET_PASSWORD_SHORT,
+            "admin_detail_btn_rights" => BTN_RIGHTS,
+            "admin_detail_btn_rank" => BTN_RANK,
+            "admin_detail_groups_title" => GROUPS_TITLE,
+            "admin_detail_btn_save_groups" => BTN_SAVE_GROUPS,
+            "admin_detail_transfer_title" => TRANSFER_TITLE,
+            "admin_detail_btn_transfer" => BTN_TRANSFER,
+        }
+        delete::error {
+            "admin_delete_not_found" => NOT_FOUND,
+        }
+        delete::info {
+            "admin_delete_success" => SUCCESS,
+        }
+        base::label {
+            "admin_base_title" => TITLE,
+            "admin_base_breadcrumb" => BREADCRUMB,
+            "admin_base_toggle" => TOGGLE,
+            "admin_base_logout_title" => LOGOUT_TITLE,
+            "admin_base_theme_toggle" => THEME_TOGGLE,
+            "admin_base_back_to_site" => BACK_TO_SITE,
+            "admin_base_modal_delete" => MODAL_DELETE,
+            "admin_base_modal_cancel" => MODAL_CANCEL,
+            "admin_base_dashboard" => DASHBOARD,
+            "admin_base_history" => HISTORY,
+        }
+        history::label {
+            "admin_history_subtitle" => SUBTITLE,
+            "admin_history_whole_row" => WHOLE_ROW,
+            "admin_history_th_column" => TH_COLUMN,
+            "admin_history_th_old" => TH_OLD,
+            "admin_history_th_new" => TH_NEW,
+            "admin_history_no_changes" => NO_CHANGES,
+            "admin_history_all_resources" => ALL_RESOURCES,
+            "admin_history_all_actions" => ALL_ACTIONS,
+            "admin_history_action_create" => ACTION_CREATE,
+            "admin_history_action_update" => ACTION_UPDATE,
+            "admin_history_action_delete" => ACTION_DELETE,
+            "admin_history_btn_filter" => BTN_FILTER,
+            "admin_history_btn_reset" => BTN_RESET,
+            "admin_history_th_date" => TH_DATE,
+            "admin_history_th_account" => TH_ACCOUNT,
+            "admin_history_th_resource" => TH_RESOURCE,
+            "admin_history_th_object" => TH_OBJECT,
+            "admin_history_th_action" => TH_ACTION,
+            "admin_history_btn_entry" => BTN_ENTRY,
+            "admin_history_empty" => EMPTY,
+            "admin_history_badge_create" => BADGE_CREATE,
+            "admin_history_badge_update" => BADGE_UPDATE,
+            "admin_history_badge_delete" => BADGE_DELETE,
+            "admin_history_badge_rights" => BADGE_RIGHTS,
+            "admin_history_badge_rank" => BADGE_RANK,
+            "admin_history_badge_reset_password" => BADGE_RESET_PASSWORD,
+            "admin_history_badge_groups" => BADGE_GROUPS,
+            "admin_history_badge_transfer" => BADGE_TRANSFER,
+        }
+        rights::label {
+            "admin_rights_title" => TITLE,
+            "admin_rights_subtitle" => SUBTITLE,
+            "admin_rights_group_subtitle" => GROUP_SUBTITLE,
+            "admin_rights_group_label" => GROUP_LABEL,
+            "admin_rights_btn_show" => BTN_SHOW,
+            "admin_rights_group_sheet" => GROUP_SHEET,
+            "admin_rights_go_to_table" => GO_TO_TABLE,
+            "admin_rights_toc" => TOC,
+            "admin_rights_btn_cancel" => BTN_CANCEL,
+            "admin_rights_btn_save" => BTN_SAVE,
+            "admin_rights_th_column" => TH_COLUMN,
+            "admin_rights_col_read" => COL_READ,
+            "admin_rights_col_create" => COL_CREATE,
+            "admin_rights_col_update" => COL_UPDATE,
+        }
+        transfer::label {
+            "admin_transfer_title" => TITLE,
+            "admin_transfer_from" => FROM,
+            "admin_transfer_to" => TO,
+            "admin_transfer_losses" => LOSSES,
+            "admin_transfer_gained_right" => GAINED_RIGHT,
+            "admin_transfer_lost_right" => LOST_RIGHT,
+            "admin_transfer_no_loss" => NO_LOSS,
+            "admin_transfer_btn_confirm" => BTN_CONFIRM,
+            "admin_transfer_btn_cancel" => BTN_CANCEL,
+        }
+    }
+}

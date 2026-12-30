@@ -2,6 +2,7 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, Index, IndexCreateStatement, TableCreateStatement};
 
+use super::framework_migration::framework_migration;
 use super::{
     create_eihwaz_groups_table, create_eihwaz_history_table, create_eihwaz_reset_tokens_table,
     create_eihwaz_rights_table, create_eihwaz_sessions_table, create_eihwaz_users_groups_table,
@@ -123,22 +124,18 @@ pub fn create_reset_tokens_index_expires() -> IndexCreateStatement {
         .to_owned()
 }
 
-/// "Turnkey" migration adding the indexes the framework's tables lacked: one
-/// per foreign key column no index covers ([`create_framework_fk_indexes`]),
-/// and the reset tokens' `expires_at`. Their tables come from migrations
-/// already applied everywhere, so the indexes come in a migration of their
-/// own. Number 6 is the command's own (`eihwaz_migration`), hence 7. The name
-/// below is recorded in every database that applies it: never change it.
-///
-/// No foreign key index on MySQL: InnoDB already indexes each foreign key,
-/// and drops its own index once another one covers the column, after which
-/// that one can't be dropped (error 1553), and `down` would fail.
-pub struct EihwazIndexesMigration;
-
-impl sea_orm_migration::MigrationName for EihwazIndexesMigration {
-    fn name(&self) -> &str {
-        "m000000_000007_runique_eihwaz_indexes"
-    }
+framework_migration! {
+    /// "Turnkey" migration adding the indexes the framework's tables lacked: one
+    /// per foreign key column no index covers ([`create_framework_fk_indexes`]),
+    /// and the reset tokens' `expires_at`. Their tables come from migrations
+    /// already applied everywhere, so the indexes come in a migration of their
+    /// own. Number 6 is the command's own (`eihwaz_migration`), hence 7. The name
+    /// below is recorded in every database that applies it: never change it.
+    ///
+    /// No foreign key index on MySQL: InnoDB already indexes each foreign key,
+    /// and drops its own index once another one covers the column, after which
+    /// that one can't be dropped (error 1553), and `down` would fail.
+    EihwazIndexesMigration = "m000000_000007_runique_eihwaz_indexes"
 }
 
 #[async_trait::async_trait]

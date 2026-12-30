@@ -12,5 +12,4 @@ pub use apply::UpdateAnswer;
 pub use collect_data::UpdateFound;
 pub use treat::UpdatePlaced;
 pub use updated_couples::Update;
-use updated_couples::{columns, enum_columns};
 pub use validate::UpdateChecked;

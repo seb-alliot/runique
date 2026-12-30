@@ -1,126 +1,41 @@
 //! The messages of the debug error page: the template variable, then the key
 //! of the message. The variable is what the template reads: it stays the same
 //! when a key is renamed.
+use crate::macros::template::message_keys::message_keys;
 
-pub const DEBUG_MESSAGE_KEYS: &[(&str, &str)] = &[
-    (
-        "debug_info_title",
-        runique_i18n::keys::framework::debug::label::INFO_TITLE,
-    ),
-    (
-        "debug_field_title",
-        runique_i18n::keys::framework::debug::label::FIELD_TITLE,
-    ),
-    (
-        "debug_field_count",
-        runique_i18n::keys::framework::debug::label::FIELD_COUNT,
-    ),
-    (
-        "debug_error_count",
-        runique_i18n::keys::framework::debug::label::ERROR_COUNT,
-    ),
-    (
-        "debug_main_message",
-        runique_i18n::keys::framework::debug::label::MAIN_MESSAGE,
-    ),
-    (
-        "debug_root_cause",
-        runique_i18n::keys::framework::debug::label::ROOT_CAUSE,
-    ),
-    (
-        "debug_details",
-        runique_i18n::keys::framework::debug::label::DETAILS,
-    ),
-    (
-        "debug_request_info",
-        runique_i18n::keys::framework::debug::label::REQUEST_INFO,
-    ),
-    (
-        "debug_http_method",
-        runique_i18n::keys::framework::debug::label::HTTP_METHOD,
-    ),
-    (
-        "debug_path",
-        runique_i18n::keys::framework::debug::label::PATH,
-    ),
-    (
-        "debug_query_params",
-        runique_i18n::keys::framework::debug::label::QUERY_PARAMS,
-    ),
-    (
-        "debug_http_headers",
-        runique_i18n::keys::framework::debug::label::HTTP_HEADERS,
-    ),
-    (
-        "debug_template_info",
-        runique_i18n::keys::framework::debug::label::TEMPLATE_INFO,
-    ),
-    (
-        "debug_template_name",
-        runique_i18n::keys::framework::debug::label::TEMPLATE_NAME,
-    ),
-    (
-        "debug_error_line",
-        runique_i18n::keys::framework::debug::label::ERROR_LINE,
-    ),
-    (
-        "debug_template_source",
-        runique_i18n::keys::framework::debug::label::TEMPLATE_SOURCE,
-    ),
-    (
-        "debug_available_templates",
-        runique_i18n::keys::framework::debug::label::AVAILABLE_TEMPLATES,
-    ),
-    (
-        "debug_stack_trace_title",
-        runique_i18n::keys::framework::debug::label::STACK_TRACE_TITLE,
-    ),
-    (
-        "debug_stack_trace_tip",
-        runique_i18n::keys::framework::debug::label::STACK_TRACE_TIP,
-    ),
-    (
-        "debug_environment",
-        runique_i18n::keys::framework::debug::label::ENVIRONMENT,
-    ),
-    (
-        "debug_debug_mode",
-        runique_i18n::keys::framework::debug::label::DEBUG_MODE,
-    ),
-    (
-        "debug_enabled",
-        runique_i18n::keys::framework::debug::label::ENABLED,
-    ),
-    (
-        "debug_disabled",
-        runique_i18n::keys::framework::debug::label::DISABLED,
-    ),
-    (
-        "debug_rust_version",
-        runique_i18n::keys::framework::debug::label::RUST_VERSION,
-    ),
-    (
-        "debug_app_version",
-        runique_i18n::keys::framework::debug::label::APP_VERSION,
-    ),
-    (
-        "debug_runique_version",
-        runique_i18n::keys::framework::debug::label::RUNIQUE_VERSION,
-    ),
-    (
-        "debug_occurred_at",
-        runique_i18n::keys::framework::debug::label::OCCURRED_AT,
-    ),
-    (
-        "debug_status_code",
-        runique_i18n::keys::framework::debug::label::STATUS_CODE,
-    ),
-    (
-        "debug_header_name",
-        runique_i18n::keys::framework::debug::label::HEADER_NAME,
-    ),
-    (
-        "debug_header_value",
-        runique_i18n::keys::framework::debug::label::HEADER_VALUE,
-    ),
-];
+message_keys! {
+    pub const DEBUG_MESSAGE_KEYS = framework {
+        debug::label {
+            "debug_info_title" => INFO_TITLE,
+            "debug_field_title" => FIELD_TITLE,
+            "debug_field_count" => FIELD_COUNT,
+            "debug_error_count" => ERROR_COUNT,
+            "debug_main_message" => MAIN_MESSAGE,
+            "debug_root_cause" => ROOT_CAUSE,
+            "debug_details" => DETAILS,
+            "debug_request_info" => REQUEST_INFO,
+            "debug_http_method" => HTTP_METHOD,
+            "debug_path" => PATH,
+            "debug_query_params" => QUERY_PARAMS,
+            "debug_http_headers" => HTTP_HEADERS,
+            "debug_template_info" => TEMPLATE_INFO,
+            "debug_template_name" => TEMPLATE_NAME,
+            "debug_error_line" => ERROR_LINE,
+            "debug_template_source" => TEMPLATE_SOURCE,
+            "debug_available_templates" => AVAILABLE_TEMPLATES,
+            "debug_stack_trace_title" => STACK_TRACE_TITLE,
+            "debug_stack_trace_tip" => STACK_TRACE_TIP,
+            "debug_environment" => ENVIRONMENT,
+            "debug_debug_mode" => DEBUG_MODE,
+            "debug_enabled" => ENABLED,
+            "debug_disabled" => DISABLED,
+            "debug_rust_version" => RUST_VERSION,
+            "debug_app_version" => APP_VERSION,
+            "debug_runique_version" => RUNIQUE_VERSION,
+            "debug_occurred_at" => OCCURRED_AT,
+            "debug_status_code" => STATUS_CODE,
+            "debug_header_name" => HEADER_NAME,
+            "debug_header_value" => HEADER_VALUE,
+        }
+    }
+}

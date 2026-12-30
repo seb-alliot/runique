@@ -2,6 +2,8 @@
 use sea_orm::DbErr;
 use sea_query::{Alias, Check, ColumnDef, Expr, ExprTrait, Table, TableCreateStatement};
 
+use super::framework_migration::{dropped, framework_migration};
+
 /// Generates the `TableCreateStatement` for the `eihwaz_users` table.
 pub fn create_eihwaz_users_table() -> TableCreateStatement {
     let mut pk_col = ColumnDef::new(Alias::new("id"));
@@ -98,14 +100,10 @@ fn rank_flag(column: &str) -> Expr {
         .into()
 }
 
-/// "Turnkey" migration to create the `eihwaz_users` table.
-/// To be placed first in the `Migrator` `vec!`.
-pub struct EihwazUsersMigration;
-
-impl sea_orm_migration::MigrationName for EihwazUsersMigration {
-    fn name(&self) -> &str {
-        "m000000_000001_runique_eihwaz_users"
-    }
+framework_migration! {
+    /// "Turnkey" migration to create the `eihwaz_users` table.
+    /// To be placed first in the `Migrator` `vec!`.
+    EihwazUsersMigration = "m000000_000001_runique_eihwaz_users"
 }
 
 #[async_trait::async_trait]
@@ -115,9 +113,7 @@ impl sea_orm_migration::MigrationTrait for EihwazUsersMigration {
     }
 
     async fn down(&self, manager: &sea_orm_migration::SchemaManager) -> Result<(), DbErr> {
-        manager
-            .drop_table(Table::drop().table(Alias::new("eihwaz_users")).to_owned())
-            .await
+        manager.drop_table(dropped("eihwaz_users")).await
     }
 }
 

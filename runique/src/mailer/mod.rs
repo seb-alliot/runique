@@ -8,7 +8,7 @@ use lettre::{
 use tera::{Context, Tera};
 
 use crate::{
-    config::env::env_keyword,
+    config::env::{env_keyword, env_or},
     translation::{t, tf},
 };
 
@@ -87,7 +87,7 @@ impl MailerConfig {
     pub fn from_env() -> Option<Self> {
         if env_keyword("EMAIL_BACKEND").as_deref() == Some("console") {
             return Some(Self {
-                from: var("SMTP_FROM").unwrap_or_else(|_| "noreply@localhost".to_string()),
+                from: env_or("SMTP_FROM", "noreply@localhost"),
                 backend: MailerBackend::Console,
             });
         }
@@ -102,7 +102,7 @@ impl MailerConfig {
             starttls: var("SMTP_STARTTLS").map_or(true, |value| value == "true"),
         };
         Some(Self {
-            from: var("SMTP_FROM").unwrap_or_else(|_| smtp.username.clone()),
+            from: env_or("SMTP_FROM", &smtp.username),
             backend: MailerBackend::Smtp(smtp),
         })
     }

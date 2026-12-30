@@ -1,7 +1,9 @@
 //! The secret key, and the field that catches bots.
-use std::{env, fmt};
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+use crate::config::env::env_or;
 
 const DEFAULT_SECRET_KEY: &str = "default_secret_key";
 
@@ -43,7 +45,7 @@ impl fmt::Debug for SecurityConfig {
 impl SecurityConfig {
     /// Reads `SECRET_KEY`, and says so when it is missing.
     pub fn from_env() -> Self {
-        let secret_key = env::var("SECRET_KEY").unwrap_or_else(|_| DEFAULT_SECRET_KEY.to_string());
+        let secret_key = env_or("SECRET_KEY", DEFAULT_SECRET_KEY);
         if secret_key == DEFAULT_SECRET_KEY {
             eprintln!(
                 "{}",

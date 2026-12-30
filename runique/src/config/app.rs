@@ -54,7 +54,7 @@ pub struct RuniqueConfig {
 impl RuniqueConfig {
     /// Loads configuration from environment variables (reads `.env` via `dotenvy`).
     pub fn from_env() -> Self {
-        use crate::config::env::{debug_from, dev_from, runique_env_is_known};
+        use crate::config::env::{debug_from, dev_from, env_or, runique_env_is_known};
 
         dotenvy::dotenv().ok();
 
@@ -75,10 +75,10 @@ impl RuniqueConfig {
             server: ServerConfig::from_env(),
             password: PasswordConfig::auto(),
             static_files: StaticConfig::from_env(),
-            base_dir: std::env::var("BASE_DIR").unwrap_or_else(|_| ".".to_string()),
+            base_dir: env_or("BASE_DIR", "."),
             debug: debug_from(std::env::var("DEBUG").ok().as_deref()),
             dev: dev_from(runique_env.as_deref()),
-            timezone: std::env::var("TIME_ZONE").unwrap_or_else(|_| "UTC".to_string()),
+            timezone: env_or("TIME_ZONE", "UTC"),
             components: Replacements::default(),
             tera_libraries: Vec::new(),
             site_langs: None,
