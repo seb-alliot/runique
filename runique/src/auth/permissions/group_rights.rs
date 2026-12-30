@@ -2,8 +2,6 @@
 //! account, on a whole table (`column_name = ""`) or on one of its columns.
 use sea_orm::entity::prelude::*;
 
-#[cfg(feature = "admin")]
-use crate::auth::permissions::rights::{Crud, flag_of};
 use crate::schema::pk_type::Pk;
 
 /// SeaORM model for `eihwaz_rights`. Exactly one of `group_id` /
@@ -26,19 +24,6 @@ pub struct Model {
     pub can_update_own: bool,
     pub can_delete: bool,
     pub can_delete_own: bool,
-}
-
-#[cfg(feature = "admin")]
-impl Model {
-    /// Whether this row ticks `right`.
-    pub(crate) fn has(&self, right: Crud) -> bool {
-        flag_of!(right, self)
-    }
-
-    /// Ticks `right` on this row.
-    pub(crate) fn tick(&mut self, right: Crud) {
-        *flag_of!(right, &mut self) = true;
-    }
 }
 
 /// SeaORM relations for `eihwaz_rights`.

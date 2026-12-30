@@ -40,6 +40,17 @@ fn escape_like(term: &str) -> String {
     }
     out
 }
+/// The rows before page `page` (from 1) of `size` rows. The databases take a
+/// signed 64-bit offset: a huge page from the URL stays in range, and shows
+/// an empty page instead of failing the query.
+#[cfg(feature = "admin")]
+pub(crate) fn page_offset(page: u64, size: u64) -> u64 {
+    std::cmp::min(
+        page.saturating_sub(1).saturating_mul(size),
+        i64::MAX.unsigned_abs(),
+    )
+}
+
 /// Case-insensitive search for `term` in any of `cols`. `None` when there is
 /// nothing to search (no column, or a blank term): the caller then applies no
 /// condition at all.

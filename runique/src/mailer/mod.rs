@@ -15,13 +15,51 @@ use crate::{
 // ─── Backend ─────────────────────────────────────────────────────────────────
 
 /// Which transport `Email::send()` uses to deliver a message.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub enum MailerBackend {
-    /// Sends over SMTP, using the credentials/host in [`MailerConfig`]. Default.
-    #[default]
-    Smtp,
+    /// Sends over SMTP, through this server.
+    Smtp(SmtpConfig),
     /// Prints the email to stdout instead of sending it, for local dev.
     Console,
+}
+
+impl MailerBackend {
+    /// The value of `EMAIL_BACKEND` that names it, for the logs.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Smtp(_) => "smtp",
+            Self::Console => "console",
+        }
+    }
+}
+
+/// The SMTP server, and how to sign in to it.
+#[derive(Clone)]
+pub struct SmtpConfig {
+    /// Server host.
+    pub host: String,
+    /// Server port.
+    pub port: u16,
+    /// Authentication username.
+    pub username: String,
+    /// Authentication password. `Debug` writes it as `***`: it never reaches
+    /// the logs.
+    pub password: String,
+    /// Whether to upgrade the connection with STARTTLS.
+    pub starttls: bool,
+}
+
+// Manual Debug: never print the SMTP password in plain text (it would leak through logs).
+impl std::fmt::Debug for SmtpConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SmtpConfig")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("username", &self.username)
+            .field("password", &"***")
+            .field("starttls", &self.starttls)
+            .finish()
+    }
 }
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -30,40 +68,14 @@ pub enum MailerBackend {
 /// [`mailer_init_from_env`] and read by every [`Email::send`] call.
 pub static MAILER_CONFIG: OnceLock<MailerConfig> = OnceLock::new();
 
-/// SMTP/console mailer configuration. Build it with [`MailerConfig::from_env`]
-/// or construct it directly, then register it with [`mailer_init`].
-#[derive(Clone)]
+/// Mailer configuration. Build it with [`MailerConfig::from_env`] or
+/// construct it directly, then register it with [`mailer_init`].
+#[derive(Debug, Clone)]
 pub struct MailerConfig {
-    /// Transport used to deliver emails.
-    pub backend: MailerBackend,
-    /// SMTP server host (unused for the `Console` backend).
-    pub host: String,
-    /// SMTP server port (unused for the `Console` backend).
-    pub port: u16,
-    /// SMTP authentication username (unused for the `Console` backend).
-    pub username: String,
-    /// SMTP authentication password (unused for the `Console` backend). Never
-    /// printed: `Debug` redacts it as `***` to avoid leaking it via logs.
-    pub password: String,
     /// `From:` address used on every sent email.
     pub from: String,
-    /// Whether to upgrade the SMTP connection with STARTTLS.
-    pub starttls: bool,
-}
-
-// Manual Debug: never print the SMTP password in plain text (it would leak through logs).
-impl std::fmt::Debug for MailerConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MailerConfig")
-            .field("backend", &self.backend)
-            .field("host", &self.host)
-            .field("port", &self.port)
-            .field("username", &self.username)
-            .field("password", &"***")
-            .field("from", &self.from)
-            .field("starttls", &self.starttls)
-            .finish()
-    }
+    /// Transport used to deliver emails.
+    pub backend: MailerBackend,
 }
 
 impl MailerConfig {
@@ -73,42 +85,26 @@ impl MailerConfig {
     /// missing), plus optional `SMTP_PORT` (default `587`) and `SMTP_STARTTLS`
     /// (default `true`).
     pub fn from_env() -> Option<Self> {
-        let backend = match env_keyword("EMAIL_BACKEND").as_deref().unwrap_or("smtp") {
-            "console" => MailerBackend::Console,
-            _ => MailerBackend::Smtp,
-        };
-
-        match backend {
-            MailerBackend::Console => Some(Self {
-                backend: MailerBackend::Console,
-                host: String::new(),
-                port: 0,
-                username: String::new(),
-                password: String::new(),
+        if env_keyword("EMAIL_BACKEND").as_deref() == Some("console") {
+            return Some(Self {
                 from: var("SMTP_FROM").unwrap_or_else(|_| "noreply@localhost".to_string()),
-                starttls: false,
-            }),
-            MailerBackend::Smtp => {
-                let host = var("SMTP_HOST").ok()?;
-                let username = var("SMTP_USER").ok()?;
-                let password = var("SMTP_PASS").ok()?;
-                let from = var("SMTP_FROM").unwrap_or_else(|_| username.clone());
-                let port = var("SMTP_PORT")
-                    .ok()
-                    .and_then(|p| p.parse().ok())
-                    .unwrap_or(587);
-                let starttls = var("SMTP_STARTTLS").map(|v| v == "true").unwrap_or(true);
-                Some(Self {
-                    backend: MailerBackend::Smtp,
-                    host,
-                    port,
-                    username,
-                    password,
-                    from,
-                    starttls,
-                })
-            }
+                backend: MailerBackend::Console,
+            });
         }
+        let smtp = SmtpConfig {
+            host: var("SMTP_HOST").ok()?,
+            port: var("SMTP_PORT")
+                .ok()
+                .and_then(|port| port.parse().ok())
+                .unwrap_or(587),
+            username: var("SMTP_USER").ok()?,
+            password: var("SMTP_PASS").ok()?,
+            starttls: var("SMTP_STARTTLS").map_or(true, |value| value == "true"),
+        };
+        Some(Self {
+            from: var("SMTP_FROM").unwrap_or_else(|_| smtp.username.clone()),
+            backend: MailerBackend::Smtp(smtp),
+        })
     }
 }
 
@@ -259,14 +255,11 @@ impl Email {
         }
         self.check_subject()?;
 
-        let backend = match config.backend {
-            MailerBackend::Console => "console",
-            MailerBackend::Smtp => "smtp",
-        };
+        let backend = config.backend.name();
         crate::log::mailer::sending(&self.to, &self.subject, backend);
-        let result = match config.backend {
-            MailerBackend::Console => self.send_console(config),
-            MailerBackend::Smtp => self.send_smtp(config).await,
+        let result = match &config.backend {
+            MailerBackend::Console => self.send_console(&config.from),
+            MailerBackend::Smtp(smtp) => self.send_smtp(&config.from, smtp).await,
         };
         if let Err(ref e) = result {
             crate::log::mailer::not_sent(e, backend);
@@ -274,16 +267,12 @@ impl Email {
         result
     }
 
-    fn send_console(self, config: &MailerConfig) -> Result<(), String> {
-        self.send_console_to(config, &mut std::io::stdout())
+    fn send_console(self, from: &str) -> Result<(), String> {
+        self.send_console_to(from, &mut std::io::stdout())
     }
 
     /// Writes the mail the console backend shows into `out`.
-    fn send_console_to(
-        self,
-        config: &MailerConfig,
-        out: &mut impl std::io::Write,
-    ) -> Result<(), String> {
+    fn send_console_to(self, from: &str, out: &mut impl std::io::Write) -> Result<(), String> {
         let body = self
             .html
             .as_deref()
@@ -299,7 +288,7 @@ impl Email {
             "─".repeat(60),
             crate::translation::tf(
                 runique_i18n::keys::framework::mailer::label::PREVIEW_FROM,
-                &[&config.from]
+                &[from]
             ),
             crate::translation::tf(
                 runique_i18n::keys::framework::mailer::label::PREVIEW_TO,
@@ -325,16 +314,13 @@ impl Email {
         .map_err(|e| e.to_string())
     }
 
-    async fn send_smtp(self, config: &MailerConfig) -> Result<(), String> {
-        let from = config
-            .from
-            .parse::<lettre::message::Mailbox>()
-            .map_err(|e| {
-                tf(
-                    runique_i18n::keys::framework::mailer::error::INVALID_SENDER,
-                    &[e],
-                )
-            })?;
+    async fn send_smtp(self, from: &str, smtp: &SmtpConfig) -> Result<(), String> {
+        let from = from.parse::<lettre::message::Mailbox>().map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::mailer::error::INVALID_SENDER,
+                &[e],
+            )
+        })?;
 
         let to = self.to.parse::<lettre::message::Mailbox>().map_err(|e| {
             tf(
@@ -355,55 +341,40 @@ impl Email {
             builder = builder.reply_to(rt);
         }
 
-        let message = if let Some(html) = self.html {
-            builder
-                .header(ContentType::TEXT_HTML)
-                .body(html)
-                .map_err(|e| {
-                    tf(
-                        runique_i18n::keys::framework::mailer::error::BUILD_FAILED,
-                        &[e],
-                    )
-                })?
-        } else if let Some(text) = self.text {
-            builder
-                .header(ContentType::TEXT_PLAIN)
-                .body(text)
-                .map_err(|e| {
-                    tf(
-                        runique_i18n::keys::framework::mailer::error::BUILD_FAILED,
-                        &[e],
-                    )
-                })?
-        } else {
-            return Err(t(runique_i18n::keys::framework::mailer::error::NO_CONTENT).into_owned());
+        let (kind, body) = match (self.html, self.text) {
+            (Some(html), _) => (ContentType::TEXT_HTML, html),
+            (None, Some(text)) => (ContentType::TEXT_PLAIN, text),
+            (None, None) => {
+                return Err(
+                    t(runique_i18n::keys::framework::mailer::error::NO_CONTENT).into_owned()
+                );
+            }
         };
+        let message = builder.header(kind).body(body).map_err(|e| {
+            tf(
+                runique_i18n::keys::framework::mailer::error::BUILD_FAILED,
+                &[e],
+            )
+        })?;
 
-        let creds = Credentials::new(config.username.clone(), config.password.clone());
-
-        let transport = if config.starttls {
-            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&config.host)
-                .map_err(|e| {
-                    tf(
-                        runique_i18n::keys::framework::mailer::error::SMTP_CONNECTION,
-                        &[e],
-                    )
-                })?
-                .port(config.port)
-                .credentials(creds)
-                .build()
+        let relay = if smtp.starttls {
+            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&smtp.host)
         } else {
-            AsyncSmtpTransport::<Tokio1Executor>::relay(&config.host)
-                .map_err(|e| {
-                    tf(
-                        runique_i18n::keys::framework::mailer::error::SMTP_CONNECTION,
-                        &[e],
-                    )
-                })?
-                .port(config.port)
-                .credentials(creds)
-                .build()
+            AsyncSmtpTransport::<Tokio1Executor>::relay(&smtp.host)
         };
+        let transport = relay
+            .map_err(|e| {
+                tf(
+                    runique_i18n::keys::framework::mailer::error::SMTP_CONNECTION,
+                    &[e],
+                )
+            })?
+            .port(smtp.port)
+            .credentials(Credentials::new(
+                smtp.username.clone(),
+                smtp.password.clone(),
+            ))
+            .build();
 
         transport.send(message).await.map_err(|e| {
             tf(

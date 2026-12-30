@@ -49,6 +49,8 @@ pub struct MiddlewareStaging {
     pub(crate) project_langs: Vec<crate::translation::Lang>,
     /// The home page's route when it is written with `{lang}`
     pub(crate) lang_home: Option<String>,
+    /// What `with_trusted_proxies` was given that names no proxy
+    pub(crate) refused_proxies: Vec<String>,
 }
 
 impl MiddlewareStaging {
@@ -62,6 +64,7 @@ impl MiddlewareStaging {
             lang: None,
             project_langs: Vec::new(),
             lang_home: None,
+            refused_proxies: Vec::new(),
         }
     }
 
@@ -511,7 +514,8 @@ impl MiddlewareStaging {
         mut self,
         f: impl FnOnce(TrustedProxiesConfig) -> TrustedProxiesConfig,
     ) -> Self {
-        self.server.domains.trusted_proxies = f(TrustedProxiesConfig::default()).build();
+        (self.server.domains.trusted_proxies, self.refused_proxies) =
+            f(TrustedProxiesConfig::default()).build();
         self
     }
 }

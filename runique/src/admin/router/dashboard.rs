@@ -11,15 +11,14 @@ use super::routes::AdminState;
 use crate::{
     admin::{
         builder::site::AdminSite,
-        router::context::{Crumb, DashboardContext, ResourceCard, insert_page_fields, put_crumbs},
+        error::AdminResult,
+        router::{
+            admin_env::AdminEnv,
+            context::{Crumb, DashboardContext, ResourceCard},
+        },
         template::Page,
-        translation::insert_admin_messages,
     },
-    aliases::AppResult,
-    auth::{
-        permissions::rights::{Crud, CrudAction},
-        user::current_user::CurrentUser,
-    },
+    auth::{permissions::rights::Crud, user::current_user::CurrentUser},
     http::request::Request,
     translation::t,
 };
@@ -30,38 +29,22 @@ pub(super) async fn admin_dashboard_redirect(
     Redirect::permanent(&admin.paths.dashboard).into_response()
 }
 
-pub(super) async fn admin_dashboard(
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(current_user): Extension<CurrentUser>,
-    mut req: Request,
-) -> AppResult<Response> {
+pub(super) async fn admin_dashboard(env: AdminEnv, req: Request) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
     // One query for every count; a failure leaves the counts out, traced.
     let resource_counts = site
-        .counts(&req.engine.db, &current_user)
+        .counts(&req.engine.db, user)
         .await
         .inspect_err(|error| crate::log::admin::dashboard_counts_failed(error))
         .ok()
         .unwrap_or_default();
 
-    let my_groups = my_groups(&current_user, &site);
+    let my_groups = my_groups(user, site);
 
-    super::page_context::insert_shared_context(
-        &mut req,
-        &admin,
-        &site,
-        &current_user,
-        "",
-        Page::Dashboard,
-    );
-    insert_admin_messages(&mut req.context, "dashboard");
-    put_crumbs(
-        &mut req,
-        &[Crumb::here(t(
-            runique_i18n::keys::admin::base::label::DASHBOARD,
-        ))],
-    );
-    let cards = super::page_context::nav_resources(&admin, &site, &current_user)
+    let crumbs = [Crumb::here(t(
+        runique_i18n::keys::admin::base::label::DASHBOARD,
+    ))];
+    let cards = super::page_context::nav_resources(admin, site, user)
         .into_iter()
         .map(|resource| ResourceCard {
             count: resource_counts.get(&resource.key).copied(),
@@ -70,16 +53,17 @@ pub(super) async fn admin_dashboard(
             list_url: resource.list_url,
         })
         .collect();
-    insert_page_fields(
-        &mut req,
+    env.render(
+        req,
+        Page::Dashboard,
+        "",
+        &crumbs,
         &DashboardContext {
             current_page: "dashboard",
             cards,
             my_groups,
         },
-    )?;
-
-    req.render(Page::Dashboard.template())
+    )
 }
 
 /// The account's own groups, as the dashboard shows them: each group's name,
@@ -102,10 +86,9 @@ pub(crate) fn my_groups(
                 .permissions
                 .iter()
                 .filter_map(|p| {
-                    let given = CrudAction::from(p);
                     let names: Vec<String> = Crud::ALL
                         .into_iter()
-                        .filter(|right| given.has(*right))
+                        .filter(|right| p.crud.has(*right))
                         .map(|right| label(right.name()))
                         .collect();
                     if names.is_empty() {

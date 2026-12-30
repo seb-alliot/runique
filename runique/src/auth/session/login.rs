@@ -25,13 +25,7 @@ mod session_version_tests;
 
 /// Checks if the user is authenticated.
 pub async fn is_authenticated(session: &Session) -> bool {
-    session
-        .get::<Pk>(SESSION_USER_ID_KEY)
-        .await
-        .inspect_err(|error| crate::log::session::account_not_read(error))
-        .ok()
-        .flatten()
-        .is_some()
+    get_user_id(session).await.is_some()
 }
 
 /// The id the session was signed in with, for the middlewares that reload
@@ -284,8 +278,6 @@ mod cycle_session_id_tests;
 #[path = "tests/login_error_tests.rs"]
 mod login_error_tests;
 
-/// Logs out a user: removes the memory session and the DB entry if provided.
-/// Does nothing when no one is logged in.
 /// Whether this session was opened under the account's current version. A
 /// session holding none counts as version 0, so it ends with the account's
 /// first increase.

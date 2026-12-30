@@ -1,20 +1,8 @@
 use super::*;
 
-fn console() -> MailerConfig {
-    MailerConfig {
-        backend: MailerBackend::Console,
-        host: String::new(),
-        port: 0,
-        username: String::new(),
-        password: "never-shown".into(),
-        from: "shop@example.com".into(),
-        starttls: false,
-    }
-}
-
 fn shown(email: Email) -> String {
     let mut out = Vec::new();
-    email.send_console_to(&console(), &mut out).unwrap();
+    email.send_console_to("shop@example.com", &mut out).unwrap();
     String::from_utf8(out).unwrap()
 }
 
@@ -32,7 +20,6 @@ fn the_mail_shows_its_sender_recipient_subject_and_html_body() {
     assert!(out.contains("Welcome"), "{out}");
     assert!(out.contains("<p>hello</p>"), "the html wins: {out}");
     assert!(!out.contains("plain hello"), "{out}");
-    assert!(!out.contains("never-shown"), "{out}");
 }
 
 #[test]

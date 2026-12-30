@@ -70,7 +70,7 @@ async fn a_director_leaves_his_group_whole() {
     let groups = groups(&conn).await;
     assert_eq!(groups.len(), 1);
     let articles = &groups[0].permissions[0];
-    assert!(articles.can_create && articles.can_update && articles.can_delete);
+    assert!(articles.crud.can_create && articles.crud.can_update && articles.crud.can_delete);
     assert_eq!(groups[0].permissions.len(), 2, "commandes kept too");
 }
 
@@ -90,9 +90,14 @@ async fn an_admin_caps_his_group_to_his_grid() {
     assert_eq!(groups.len(), 1);
     assert_eq!(groups[0].permissions.len(), 1, "commandes: not in his grid");
     let articles = &groups[0].permissions[0];
-    assert!(articles.can_read && articles.can_read_own && articles.can_update_own);
-    assert!(!articles.can_update, "never turned into more than he has");
-    assert!(!articles.can_create && !articles.can_delete && !articles.can_delete_own);
+    assert!(articles.crud.can_read && articles.crud.can_read_own && articles.crud.can_update_own);
+    assert!(
+        !articles.crud.can_update,
+        "never turned into more than he has"
+    );
+    assert!(
+        !articles.crud.can_create && !articles.crud.can_delete && !articles.crud.can_delete_own
+    );
 }
 
 #[tokio::test]

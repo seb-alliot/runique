@@ -5,7 +5,7 @@ use sea_orm::{ColumnTrait, EntityTrait};
 use crate::{
     auth::{
         constants::resource_key::FRAMEWORK_KEYS,
-        permissions::{ColumnRight, Permission, rank::Rank},
+        permissions::{ColumnRight, Permission, permission::merge_column, rank::Rank},
         user::current_user::CurrentUser,
     },
     utils::{has_several_keys, key_fields},
@@ -13,10 +13,18 @@ use crate::{
 
 /// Everything a user may do on one resource, decided once by the rank: the
 /// table's rights and, column by column, read / create / update.
+///
+/// A member's groups add up, each within its own rights: a column ticked in
+/// a group that only gives `read_own` is read on his own rows, even when
+/// another group opens every row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rights {
     pub crud: CrudAction,
+    /// The columns every row opens, whoever owns it.
     pub columns: ColumnRights,
+    /// The columns his own rows open: those of `columns`, and those an
+    /// `_own` right gives.
+    pub own_columns: ColumnRights,
 }
 
 /// Per column: read, create, update.
@@ -35,36 +43,71 @@ impl CurrentUser {
     #[must_use]
     pub fn rights_on(&self, key: &str) -> Rights {
         match self.rank {
-            Rank::Superuser => Rights::everything(true),
-            Rank::Director => Rights::everything(false),
+            Rank::Superuser | Rank::Director => Rights::everything(),
             Rank::Admin => Rights::granted(self.rights.iter().find(|p| p.resource_key == key)),
             Rank::Member if FRAMEWORK_KEYS.contains(&key) => Rights::granted(None),
-            Rank::Member => Rights::granted(self.groups_union(key).as_ref()),
+            Rank::Member => Rights::granted(
+                self.groups
+                    .iter()
+                    .flat_map(|g| &g.permissions)
+                    .filter(|p| p.resource_key == key),
+            ),
         }
     }
 }
 
 impl Rights {
-    fn everything(bypass: bool) -> Self {
+    fn everything() -> Self {
         Self {
-            crud: CrudAction {
-                is_superuser: bypass,
-                ..CrudAction::everything()
-            },
+            crud: CrudAction::from_fn(|_| true),
             columns: ColumnRights::All,
+            own_columns: ColumnRights::All,
         }
     }
 
-    fn granted(right: Option<&Permission>) -> Self {
-        match right {
-            Some(p) => Self {
-                crud: CrudAction::from(p),
-                columns: ColumnRights::Only(p.columns.clone()),
-            },
-            None => Self {
-                crud: CrudAction::default(),
-                columns: ColumnRights::Only(Vec::new()),
-            },
+    /// What `permissions` give together, each column with the table right of
+    /// the permission that ticks it, never another's.
+    fn granted<'a>(permissions: impl IntoIterator<Item = &'a Permission>) -> Self {
+        let mut crud = CrudAction::default();
+        let (mut columns, mut own_columns) = (Vec::new(), Vec::new());
+        for p in permissions {
+            crud = CrudAction::from_fn(|right| crud.has(right) || p.crud.has(right));
+            for c in &p.columns {
+                merge_column(
+                    &mut columns,
+                    ColumnRight::from_fn(&c.column_name, |right| c.has(right) && p.crud.has(right)),
+                );
+                merge_column(
+                    &mut own_columns,
+                    ColumnRight::from_fn(&c.column_name, |right| {
+                        c.has(right) && p.crud.on_some_row(right)
+                    }),
+                );
+            }
+        }
+        Self {
+            crud,
+            columns: ColumnRights::Only(columns),
+            own_columns: ColumnRights::Only(own_columns),
+        }
+    }
+
+    /// The columns of a row, `own` when it belongs to the account.
+    #[must_use]
+    pub fn columns_of(&self, own: bool) -> &ColumnRights {
+        match own {
+            true => &self.own_columns,
+            false => &self.columns,
+        }
+    }
+
+    /// Whether his own rows let him write a column the others don't.
+    pub(crate) fn writes_more_on_own_rows(&self) -> bool {
+        match &self.own_columns {
+            ColumnRights::All => false,
+            ColumnRights::Only(own) => own
+                .iter()
+                .any(|c| c.can_update && !self.columns.can_update(&c.column_name)),
         }
     }
 }
@@ -98,37 +141,29 @@ impl ColumnRights {
     }
 }
 
-/// The user's rights on one resource. A superuser has every right.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// The seven rights on one table.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct CrudAction {
     pub can_create: bool,
     pub can_read: bool,
-    /// Stored in `eihwaz_rights.can_read_own`, set from the rights grid.
+    #[serde(default)]
     pub can_read_own: bool,
     pub can_update: bool,
     pub can_update_own: bool,
     pub can_delete: bool,
     pub can_delete_own: bool,
-    pub is_superuser: bool,
 }
-
-/// The `can_*` field that holds the right `$right`, on whatever has the seven of
-/// them: `flag_of!(right, self)` reads it, `flag_of!(right, &mut self)` borrows it.
-macro_rules! flag_of {
-    ($right:expr, $($holder:tt)+) => {
-        match $right {
-            Crud::Create => $($holder)+.can_create,
-            Crud::Read => $($holder)+.can_read,
-            Crud::ReadOwn => $($holder)+.can_read_own,
-            Crud::Update => $($holder)+.can_update,
-            Crud::UpdateOwn => $($holder)+.can_update_own,
-            Crud::Delete => $($holder)+.can_delete,
-            Crud::DeleteOwn => $($holder)+.can_delete_own,
-        }
-    };
-}
-#[cfg(feature = "admin")]
-pub(super) use flag_of;
 
 /// One right, as an operation asks for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +212,16 @@ impl Crud {
             Self::Create | Self::Read | Self::Update | Self::Delete => None,
         }
     }
+
+    /// The `_own` right a full one covers, if it has one.
+    const fn own(self) -> Option<Self> {
+        match self {
+            Self::Read => Some(Self::ReadOwn),
+            Self::Update => Some(Self::UpdateOwn),
+            Self::Delete => Some(Self::DeleteOwn),
+            Self::Create | Self::ReadOwn | Self::UpdateOwn | Self::DeleteOwn => None,
+        }
+    }
 }
 
 impl CrudAction {
@@ -186,48 +231,53 @@ impl CrudAction {
         user.rights_on(key).crud
     }
 
-    fn everything() -> Self {
+    /// The rights for which `ticked` is true.
+    pub fn from_fn(mut ticked: impl FnMut(Crud) -> bool) -> Self {
         Self {
-            can_create: true,
-            can_read: true,
-            can_read_own: true,
-            can_update: true,
-            can_update_own: true,
-            can_delete: true,
-            can_delete_own: true,
-            is_superuser: true,
+            can_create: ticked(Crud::Create),
+            can_read: ticked(Crud::Read),
+            can_read_own: ticked(Crud::ReadOwn),
+            can_update: ticked(Crud::Update),
+            can_update_own: ticked(Crud::UpdateOwn),
+            can_delete: ticked(Crud::Delete),
+            can_delete_own: ticked(Crud::DeleteOwn),
         }
     }
 
+    /// Whether `right` itself is ticked.
     pub fn has(&self, right: Crud) -> bool {
-        flag_of!(right, self)
+        match right {
+            Crud::Create => self.can_create,
+            Crud::Read => self.can_read,
+            Crud::ReadOwn => self.can_read_own,
+            Crud::Update => self.can_update,
+            Crud::UpdateOwn => self.can_update_own,
+            Crud::Delete => self.can_delete,
+            Crud::DeleteOwn => self.can_delete_own,
+        }
     }
-}
 
-impl Permission {
-    /// Whether this grid lets its holder do or give `right`: ticked, or, for an
-    /// `_own` right, covered by the full one.
+    /// Whether these rights let their holder do or give `right`: ticked, or,
+    /// for an `_own` right, covered by the full one.
     #[must_use]
     pub fn allows(&self, right: Crud) -> bool {
-        let ticked = CrudAction::from(self);
-        ticked.has(right) || right.full().is_some_and(|full| ticked.has(full))
+        self.has(right) || right.full().is_some_and(|full| self.has(full))
+    }
+
+    /// Whether `right` opens at least the account's own rows: the full right,
+    /// or its `_own`.
+    #[must_use]
+    pub fn on_some_row(&self, right: Crud) -> bool {
+        self.has(right) || right.own().is_some_and(|own| self.has(own))
+    }
+
+    /// Whether any right is ticked.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        Crud::ALL.into_iter().any(|right| self.has(right))
     }
 }
 
-impl From<&Permission> for CrudAction {
-    fn from(p: &Permission) -> Self {
-        Self {
-            can_create: p.can_create,
-            can_read: p.can_read,
-            can_read_own: p.can_read_own,
-            can_update: p.can_update,
-            can_update_own: p.can_update_own,
-            can_delete: p.can_delete,
-            can_delete_own: p.can_delete_own,
-            is_superuser: false,
-        }
-    }
-}
 /// The columns a user may read on a model, bayond its primary key (always readable).
 /// Checked by the gate only under the table's read right, so a column is read with rights AND its own row:
 /// nothing added later shows until it is set.
@@ -240,8 +290,8 @@ pub enum ReadableColumns {
 }
 
 impl ReadableColumns {
-    /// The columns `user` may read on `key`, as [`CurrentUser::rights_on`]
-    /// decides them.
+    /// The columns `user` may read on every row of `key`, as
+    /// [`CurrentUser::rights_on`] decides them.
     pub fn resolve(user: &CurrentUser, key: &str) -> Self {
         user.rights_on(key).columns.readable()
     }
@@ -250,6 +300,14 @@ impl ReadableColumns {
         match self {
             Self::All => true,
             Self::Only(cols) => cols.iter().any(|c| c == column),
+        }
+    }
+
+    /// Whether these columns hold one `others` doesn't.
+    pub(crate) fn exceeds(&self, others: &Self) -> bool {
+        match self {
+            Self::All => *others != Self::All,
+            Self::Only(cols) => cols.iter().any(|c| !others.allows(c)),
         }
     }
 

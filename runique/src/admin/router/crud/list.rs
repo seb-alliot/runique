@@ -1,11 +1,9 @@
 //! `GET {admin}/{resource}/list`: one page of a model's list.
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use axum::{
-    Extension,
     extract::{Path, Query},
     http::StatusCode,
-    response::Response,
 };
 use sea_orm::DbErr;
 use serde_json::Value;
@@ -15,28 +13,28 @@ use crate::{
         builder::{
             list::ListQuery,
             model_admin::ListPage,
-            registered::{AdminError, RegisteredModel, readable},
+            registered::{RegisteredModel, readable},
             site::AdminSite,
         },
+        error::AdminResult,
         router::{
             account::summary::account_summaries,
+            admin_env::AdminEnv,
             context::{
                 BulkBar, Crumb, FilterGroup, FilterOption, FilterPanel, ListColumn, ListContext,
                 ListEntry, ListSearch, Pager, ResourceLinks, ResourceRef, RowLinks, SortLink,
-                clear_filter_query, insert_page_fields, put_crumbs,
+                clear_filter_query,
             },
-            page_context::{failure, insert_shared_context, unknown_resource},
             path::AdminPaths,
-            permission::rights::managed_groups,
-            routes::AdminState,
         },
         template::Page,
-        translation::insert_admin_messages,
     },
     aliases::{ADb, AppResult},
     auth::{
-        constants::resource_key::GROUPS, gate::account::group_transfer::taken_by,
-        permissions::rights::CrudAction, user::current_user::CurrentUser,
+        constants::resource_key::GROUPS,
+        gate::account::{group_transfer::taken_by, membership::managed_groups},
+        permissions::rights::{Crud, CrudAction},
+        user::current_user::CurrentUser,
     },
     errors::{AppError, ErrorContext},
     http::Request,
@@ -48,48 +46,39 @@ const LIST_PARTIAL: &str = "admin/list_partial.html";
 
 pub(crate) async fn list_view(
     Path(resource): Path<String>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     // A list of pairs: a filter sends one name several times.
     Query(params): Query<Vec<(String, String)>>,
     mut req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
     let query = ListQuery::from_params(params, admin.config.search_max_len);
-    let mut page = match model
+    let mut page = model
         .list(
             &req.engine.db,
-            &user,
+            user,
             &query,
             admin.config.page_size,
             admin.config.filter_size,
         )
-        .await
-    {
-        Ok(page) => page,
-        Err(error) => return failure(error, &req, &admin).await,
-    };
+        .await?;
     log_page(&resource, &page, &query);
 
-    let rights = model.rights(&user);
+    let rights = model.rights(user);
     let navigation = ListNavigation::of(&query, &page);
     let rows = std::mem::take(&mut page.rows);
-    let mut entries = list_entries(rows, model, &rights, &admin.paths, &site)?;
+    let mut entries = list_entries(rows, model, &rights, &admin.paths, site)?;
     let rights_shortcut =
-        match table_extras(&mut entries, model, &user, &req.engine.db, &admin.paths).await {
-            Ok(shortcut) => shortcut,
-            Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-        };
+        table_extras(&mut entries, model, user, &req.engine.db, &admin.paths).await?;
     let links = resource_links(model.key(), &rights, &page, rights_shortcut, &admin.paths);
 
-    insert_shared_context(&mut req, &admin, &site, &user, model.key(), Page::List);
-    insert_admin_messages(&mut req.context, "list");
-    put_crumbs(&mut req, &[Crumb::here(model.title())]);
-    insert_page_fields(
+    let crumbs = [Crumb::here(model.title())];
+    env.fill(
         &mut req,
+        Page::List,
+        model.key(),
+        &crumbs,
         &list_context(model, page, entries, navigation, links, &rights, &query),
     )?;
 
@@ -99,7 +88,7 @@ pub(crate) async fn list_view(
     } else {
         Page::List.template()
     };
-    req.render(template)
+    Ok(req.render(template)?)
 }
 
 fn log_page(resource: &str, page: &ListPage, query: &ListQuery) {
@@ -316,8 +305,8 @@ pub(crate) fn list_entries(
     site: &AdminSite,
 ) -> AppResult<Vec<ListEntry>> {
     let key = model.key();
-    let can_edit = rights.can_update || rights.can_update_own;
-    let can_delete = rights.can_delete || rights.can_delete_own;
+    let can_edit = rights.on_some_row(Crud::Update);
+    let can_delete = rights.on_some_row(Crud::Delete);
     let mut entries = Vec::with_capacity(rows.len());
     for values in rows {
         let Some(id) = model.row_key(&values) else {
@@ -377,7 +366,7 @@ pub(crate) fn resource_links(
     rights_shortcut: Option<String>,
     paths: &AdminPaths,
 ) -> ResourceLinks {
-    let can_delete = rights.can_delete || rights.can_delete_own;
+    let can_delete = rights.on_some_row(Crud::Delete);
     let bulk_offered = !page.actions.is_empty() || can_delete;
     ResourceLinks {
         list: paths.list_of(key),
@@ -528,7 +517,7 @@ pub(crate) fn list_context(
         bulk: BulkBar {
             action: resource_links.bulk.clone(),
             actions: page.actions,
-            delete: rights.can_delete || rights.can_delete_own,
+            delete: rights.on_some_row(Crud::Delete),
             return_query: navigation.return_query.clone(),
         },
         columns,

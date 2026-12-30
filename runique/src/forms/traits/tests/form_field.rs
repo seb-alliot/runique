@@ -1,5 +1,5 @@
 use super::*;
-use crate::forms::fields::{MediaField, TextField, generic::GenericField};
+use crate::forms::fields::{MediaField, TextField};
 
 #[test]
 fn a_field_neither_readonly_nor_disabled_is_not_locked() {
@@ -63,8 +63,8 @@ fn extra_context_neither_locks_nor_unlocks_a_field() {
 }
 
 #[test]
-fn a_locked_state_survives_the_generic_wrapper() {
-    let mut field: GenericField = TextField::text("t").into();
+fn a_readonly_field_is_locked_once_boxed() {
+    let mut field: Box<dyn FormField> = TextField::text("t").into();
     assert!(!field.is_locked());
     field.set_readonly(true, None);
     assert!(field.is_locked());
@@ -85,14 +85,14 @@ fn a_file_keeps_its_column_when_empty() {
     assert!(MediaField::image("f").keeps_when_empty());
 }
 
-// A form stores its fields wrapped in a `GenericField`.
+// A form stores its fields boxed.
 #[test]
-fn the_generic_wrapper_keeps_the_answer_of_the_field_it_wraps() {
-    let file: GenericField = MediaField::image("f").into();
+fn a_boxed_field_keeps_its_own_answer() {
+    let file: Box<dyn FormField> = MediaField::image("f").into();
     assert!(file.keeps_when_empty());
-    let password: GenericField = TextField::password("p").into();
+    let password: Box<dyn FormField> = TextField::password("p").into();
     assert!(password.keeps_when_empty());
-    let text: GenericField = TextField::text("t").into();
+    let text: Box<dyn FormField> = TextField::text("t").into();
     assert!(!text.keeps_when_empty());
 }
 

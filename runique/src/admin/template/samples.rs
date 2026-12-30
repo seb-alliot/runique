@@ -31,7 +31,10 @@ use crate::{
             },
             dashboard::my_groups,
             history::actions,
-            permission::{grid::grid, rank::rank_choices},
+            permission::{
+                grid::{GridScope, grid},
+                rank::rank_choices,
+            },
             site_title,
         },
         translation::insert_admin_messages,
@@ -384,7 +387,11 @@ impl<'a> Samples<'a> {
             object_id: text(),
             account_name: text(),
             tables: if full {
-                grid(self.site, &[], is_group)
+                let scope = match is_group {
+                    true => GridScope::Group { giver: None },
+                    false => GridScope::Admin,
+                };
+                grid(self.site, &[], scope)
             } else {
                 Vec::new()
             },
@@ -439,8 +446,11 @@ fn user(full: bool) -> CurrentUser {
         name: text(),
         is_staff: true,
         permissions: vec![Permission {
-            can_read: true,
-            can_update: true,
+            crud: CrudAction {
+                can_read: true,
+                can_update: true,
+                ..Default::default()
+            },
             ..Permission::zeroed(GROUPS.to_string())
         }],
     };

@@ -1343,6 +1343,22 @@ They are removed. A list's filters appear in the `admin.list` log.
 
 **Migrate:** `admin_route::LIST` is written `route_names::LIST`, `admin_form::CREATE` is written `form_names::CREATE`.
 
+### The rights of two groups add up without mixing
+
+A member of two groups has the rights of both, but each column keeps the reach of the group that gives it. With one group that reads its own rows, column `content`, and another that reads every row, column `title`, he reads `title` everywhere and `content` on his own rows only. Before, `content` opened on every row. Updates follow the same rule, on the edit page and in a grouped action.
+
+In the list, a column read on his own rows only stays empty on the others, and search, filters and sorting ignore it there.
+
+**Migrate:** `rights_on(…)` now returns `columns` (every row) and `own_columns` (his own rows); code that checks a column on a row of the account reads `own_columns`, or `columns_of(is_his)`. `authorize_view` is asynchronous: add `.await`.
+
+### Grid boxes and page numbers
+
+A box in a rights grid, in an account's groups or in a transfer counts by its value: `0`, `off` or `false` leaves it unticked, an unreadable value refuses the form. Before, its mere presence ticked it.
+
+A huge page number in the address of a list or of the history shows an empty page instead of cutting the connection.
+
+**Migrate:** nothing.
+
 ## Language and translations
 
 ### The site language is set in the `.env` or on the builder

@@ -87,8 +87,8 @@ async fn the_rights_reach_the_user_and_the_template() {
     let user = req.user.as_ref().expect("still signed in");
     assert_eq!(user.rights.len(), 1);
     assert_eq!(user.rights[0].resource_key, "plats");
-    assert!(user.rights[0].can_read);
-    assert!(!user.rights[0].can_update);
+    assert!(user.rights[0].crud.can_read);
+    assert!(!user.rights[0].crud.can_update);
 
     let shown = req.context.get("current_user").expect("in the template");
     assert_eq!(

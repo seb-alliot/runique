@@ -27,7 +27,6 @@
     "token_new": "nouveau jeton CSRF pour cette session",
     "read_token": "lecture du jeton CSRF dans la session",
     "keep_token": "conservation du jeton CSRF dans la session",
-    "read_account": "lecture du compte connecté pour le jeton CSRF",
     "write_token": "écriture d'un nouveau jeton CSRF dans la session",
     "set_value": "set_value [jeton CSRF reçu : son contrôle est sur le canal middleware.csrf]"
   }

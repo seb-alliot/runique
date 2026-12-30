@@ -1,7 +1,13 @@
 use super::*;
+use crate::config::server::domains::TrustedProxiesConfig;
 
 fn ip(s: &str) -> IpAddr {
     s.parse().unwrap()
+}
+
+/// What `.private_networks()` trusts.
+fn private_networks() -> TrustedProxies {
+    TrustedProxiesConfig::default().private_networks().build().0
 }
 
 fn req_with_xff(xff: Option<&str>) -> Request<Body> {
@@ -16,7 +22,7 @@ fn req_with_xff(xff: Option<&str>) -> Request<Body> {
 /// forged one first: every line is read, the proxy's last.
 #[test]
 fn a_forged_first_line_never_wins_over_the_proxys_own_line() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = Request::builder()
         .header("x-forwarded-for", "9.9.9.9")
         .header("x-forwarded-for", "203.0.113.7")
@@ -48,7 +54,7 @@ fn a_forged_first_line_never_wins_over_the_proxys_own_line() {
 /// Skipping that entry would take the forged address for the client.
 #[test]
 fn an_entry_that_is_not_an_address_stops_the_walk_at_the_peer() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let peer = ip("10.0.0.1");
     for xff in ["9.9.9.9, 203.0.113.7:4711", "9.9.9.9, unknown", "9.9.9.9,"] {
         let req = req_with_xff(Some(xff));
@@ -73,31 +79,11 @@ fn none_ignores_spoofed_xff() {
     );
 }
 
-// ── canonicalize_ip ──────────────────────────────────────────────
-
-#[test]
-fn canonicalize_maps_ipv4_mapped_v6() {
-    assert_eq!(canonicalize_ip(ip("::ffff:10.0.0.5")), ip("10.0.0.5"));
-    assert_eq!(canonicalize_ip(ip("::ffff:8.8.8.8")), ip("8.8.8.8"));
-}
-
-#[test]
-fn canonicalize_leaves_plain_ipv4_untouched() {
-    assert_eq!(canonicalize_ip(ip("1.2.3.4")), ip("1.2.3.4"));
-}
-
-#[test]
-fn canonicalize_leaves_genuine_ipv6_untouched() {
-    // ::1 must NOT become 0.0.0.1 — that is the `to_ipv4()` trap we avoid.
-    assert_eq!(canonicalize_ip(ip("::1")), ip("::1"));
-    assert_eq!(canonicalize_ip(ip("2001:db8::1")), ip("2001:db8::1"));
-}
-
 // ── extract_client_ip: no ConnectInfo (anti-spoofing fallback) ───
 
 #[test]
 fn no_conn_info_never_trusts_xff() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     // A forged XFF must NOT be honored when the peer IP is unknown.
     let req = req_with_xff(Some("9.9.9.9"));
     assert_eq!(tp.extract_client_ip(&req, None), ip("127.0.0.1"));
@@ -107,7 +93,7 @@ fn no_conn_info_never_trusts_xff() {
 
 #[test]
 fn direct_untrusted_peer_ignores_xff() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = req_with_xff(Some("9.9.9.9")); // spoof attempt
     assert_eq!(
         tp.extract_client_ip(&req, Some(ip("8.8.8.8"))),
@@ -119,7 +105,7 @@ fn direct_untrusted_peer_ignores_xff() {
 
 #[test]
 fn trusted_proxy_uses_xff_client() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = req_with_xff(Some("9.9.9.9"));
     assert_eq!(
         tp.extract_client_ip(&req, Some(ip("10.0.0.1"))),
@@ -129,7 +115,7 @@ fn trusted_proxy_uses_xff_client() {
 
 #[test]
 fn trusted_proxy_walks_right_to_left() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     // "<client>, <internal hop>" → real client is the leftmost untrusted entry.
     let req = req_with_xff(Some("9.9.9.9, 10.0.0.2"));
     assert_eq!(
@@ -140,7 +126,7 @@ fn trusted_proxy_walks_right_to_left() {
 
 #[test]
 fn trusted_proxy_no_xff_returns_peer() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = req_with_xff(None);
     assert_eq!(
         tp.extract_client_ip(&req, Some(ip("10.0.0.1"))),
@@ -150,7 +136,7 @@ fn trusted_proxy_no_xff_returns_peer() {
 
 #[test]
 fn all_xff_trusted_returns_direct_peer() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = req_with_xff(Some("10.0.0.9, 10.0.0.2"));
     assert_eq!(
         tp.extract_client_ip(&req, Some(ip("10.0.0.1"))),
@@ -162,7 +148,7 @@ fn all_xff_trusted_returns_direct_peer() {
 
 #[test]
 fn ipv4_mapped_proxy_is_recognized_as_trusted() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     // Dual-stack socket: the 10.0.0.1 proxy arrives as ::ffff:10.0.0.1.
     // Before canonicalization this was seen as untrusted → XFF dropped.
     let req = req_with_xff(Some("9.9.9.9"));
@@ -174,7 +160,7 @@ fn ipv4_mapped_proxy_is_recognized_as_trusted() {
 
 #[test]
 fn ipv4_mapped_xff_entry_is_canonicalized() {
-    let tp = TrustedProxies::default();
+    let tp = private_networks();
     let req = req_with_xff(Some("::ffff:9.9.9.9"));
     assert_eq!(
         tp.extract_client_ip(&req, Some(ip("10.0.0.1"))),

@@ -36,7 +36,7 @@ impl BuiltinUserEntity {
     /// The same lookup, a database failure kept apart from "no such account".
     /// The middlewares that close the session of a missing account read it
     /// this way: an outage must not sign everybody out.
-    pub(crate) async fn lookup_by_id(db: &ADb, id: Pk) -> Result<Option<Model>, sea_orm::DbErr> {
+    pub(crate) async fn lookup_by_id(db: &ADb, id: Pk) -> Result<Option<Model>, DbErr> {
         Entity::find_by_id(id).one(db).await
     }
 
@@ -64,17 +64,8 @@ impl BuiltinUserEntity {
     /// path for flows where the id comes from a secret (a reset token), never
     /// from a field the client controls. Open sessions stay. To close them,
     /// [`close_user_sessions`](crate::engine::RuniqueEngine::close_user_sessions).
-    pub async fn update_password_by_id(
-        db: &ADb,
-        id: Pk,
-        new_hash: &str,
-    ) -> Result<(), sea_orm::DbErr> {
-        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
-            sea_orm::DbErr::RecordNotFound(
-                crate::translation::t(runique_i18n::keys::framework::auth::error::USER_NOT_FOUND)
-                    .into_owned(),
-            )
-        })?;
+    pub async fn update_password_by_id(db: &ADb, id: Pk, new_hash: &str) -> Result<(), DbErr> {
+        let user = existing(db, id).await?;
 
         let mut active: ActiveModel = user.into();
         active.password = Set(new_hash.to_string());
@@ -90,13 +81,8 @@ impl BuiltinUserEntity {
     pub async fn activate_account<C: ConnectionTrait>(
         db: &C,
         id: Pk,
-    ) -> Result<Option<Model>, sea_orm::DbErr> {
-        let user = Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
-            sea_orm::DbErr::RecordNotFound(
-                crate::translation::t(runique_i18n::keys::framework::auth::error::USER_NOT_FOUND)
-                    .into_owned(),
-            )
-        })?;
+    ) -> Result<Option<Model>, DbErr> {
+        let user = existing(db, id).await?;
         if user.activated_at.is_some() {
             return Ok(None);
         }
@@ -109,11 +95,7 @@ impl BuiltinUserEntity {
     /// The owner sets their password through the emailed link: a pending
     /// account is activated by it, any other only gets the new password. Sessions
     /// opened before it end. All of it or nothing.
-    pub async fn set_password_and_activate(
-        db: &ADb,
-        id: Pk,
-        new_hash: &str,
-    ) -> Result<(), sea_orm::DbErr> {
+    pub async fn set_password_and_activate(db: &ADb, id: Pk, new_hash: &str) -> Result<(), DbErr> {
         let txn = db.begin().await?;
         Self::set_password_and_activate_in_transaction(&txn, id, new_hash).await?;
         txn.commit().await
@@ -122,10 +104,7 @@ impl BuiltinUserEntity {
     /// Ends every session opened before this call, whatever store holds it.
     /// The update reads the current value in the database: two calls at once
     /// both count, and neither can bring back a value already passed.
-    pub async fn increase_session_version<C: ConnectionTrait>(
-        db: &C,
-        id: Pk,
-    ) -> Result<(), sea_orm::DbErr> {
+    pub async fn increase_session_version<C: ConnectionTrait>(db: &C, id: Pk) -> Result<(), DbErr> {
         Entity::update_many()
             .col_expr(
                 Column::SessionVersion,
@@ -143,31 +122,29 @@ impl BuiltinUserEntity {
         db: &DatabaseTransaction,
         id: Pk,
         new_hash: &str,
-    ) -> Result<(), sea_orm::DbErr> {
-        let user = Entity::find_by_id(copy_pk(&id))
-            .one(db)
-            .await?
-            .ok_or_else(|| {
-                sea_orm::DbErr::RecordNotFound(
-                    crate::translation::t(
-                        runique_i18n::keys::framework::auth::error::USER_NOT_FOUND,
-                    )
-                    .into_owned(),
-                )
-            })?;
+    ) -> Result<(), DbErr> {
+        let user = existing(db, copy_pk(&id)).await?;
 
-        let mut password_update: ActiveModel = user.clone().into();
-        password_update.password = Set(new_hash.to_string());
-        password_update.update(db).await?;
-
-        if user.activated_at.is_none() {
-            let mut activation: ActiveModel = user.into();
-            activation.is_active = Set(true);
-            activation.activated_at = Set(Some(Utc::now().naive_utc()));
-            activation.update(db).await?;
+        let pending = user.activated_at.is_none();
+        let mut active: ActiveModel = user.into();
+        active.password = Set(new_hash.to_string());
+        if pending {
+            active.is_active = Set(true);
+            active.activated_at = Set(Some(Utc::now().naive_utc()));
         }
+        active.update(db).await?;
         Self::increase_session_version(db, id).await
     }
+}
+
+/// The account to write to: its absence is an error there.
+async fn existing<C: ConnectionTrait>(db: &C, id: Pk) -> Result<Model, DbErr> {
+    Entity::find_by_id(id).one(db).await?.ok_or_else(|| {
+        DbErr::RecordNotFound(
+            crate::translation::t(runique_i18n::keys::framework::auth::error::USER_NOT_FOUND)
+                .into_owned(),
+        )
+    })
 }
 
 /// Authenticates a user by username and password against the built-in user table.

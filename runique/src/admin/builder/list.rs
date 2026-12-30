@@ -6,9 +6,16 @@ use sea_orm::{
 };
 
 use crate::{
-    auth::gate::decision::rights::ReadableColumns,
-    db::sql_dialect::{search_condition, text_cast_type_of},
-    schema::ModelSchema,
+    auth::{
+        gate::{Authorized, List, decision::rights::ReadableColumns},
+        model_meta::ModelMeta,
+    },
+    db::sql_dialect::{page_offset, search_condition, text_cast_type_of},
+    schema::{
+        ModelSchema,
+        pk_type::{Pk, copy_pk},
+    },
+    utils::key_fields,
 };
 
 /// What the URL asks of a list page, as received. Nothing here is trusted:
@@ -127,6 +134,9 @@ pub(crate) const FILTER_VALUE: &str = "value";
 /// Alias of the window column carrying the total on every row.
 pub(crate) const TOTAL: &str = "__total";
 
+/// Alias of the row's owner, read when some columns are for its eyes alone.
+pub(crate) const ROW_OWNER: &str = "__owner";
+
 /// Only what is declared here is shown or accepted from the URL
 /// (e.g. `?sort_by=title&sort_dir=desc`); anything else is ignored.
 ///
@@ -155,6 +165,28 @@ pub struct ListConfig<E: EntityTrait> {
     pub(super) empty_value: Option<String>,
     /// Declared in order: an action is named by its place in this list
     pub(super) actions: Vec<Action<E>>,
+    /// The columns shown on one account's rows alone; `None`: every column
+    /// is shown on every row. Set for a viewer, never declared.
+    own_rows: Option<OwnCells<E>>,
+}
+
+/// Columns one account reads on its own rows, empty on the others.
+#[derive(Clone)]
+struct OwnCells<E: EntityTrait> {
+    columns: Vec<E::Column>,
+    owner_col: E::Column,
+    owner: Pk,
+}
+
+impl<E: EntityTrait> OwnCells<E> {
+    fn holds(&self, col: &E::Column) -> bool {
+        self.columns.iter().any(|c| c.json_key() == col.json_key())
+    }
+
+    /// The account's rows.
+    fn rows(&self) -> Condition {
+        Condition::all().add(self.owner_col.eq(copy_pk(&self.owner)))
+    }
 }
 
 impl<E: EntityTrait> Default for ListConfig<E> {
@@ -171,11 +203,69 @@ impl<E: EntityTrait> Default for ListConfig<E> {
             search_help: None,
             empty_value: None,
             actions: Vec::new(),
+            own_rows: None,
         }
     }
 }
 
 impl<E: EntityTrait> ListConfig<E> {
+    /// [`readable_only`](Self::readable_only) for the viewer of `proof`, whose
+    /// own rows may show more columns: those are read on his rows alone, and
+    /// sorted, searched and filtered as if the others held nothing.
+    pub(crate) fn for_viewer(&self, proof: &Authorized<List, E>) -> Self
+    where
+        E: ModelMeta,
+    {
+        let Some((own, owner_col)) = proof.readable_on_own().zip(E::OWNER) else {
+            return self.readable_only(proof.readable());
+        };
+        // A column of the key names the row in its links: it is shown on
+        // every row or on none.
+        let keys: Vec<&str> = key_fields::<E>().collect();
+        let on_own_rows_only = |c: &E::Column| {
+            let name = c.json_key();
+            own.readable.allows(name) && !proof.readable().allows(name) && !keys.contains(&name)
+        };
+        let columns: Vec<E::Column> = E::Column::iter().filter(on_own_rows_only).collect();
+        let seen = ReadableColumns::Only(
+            E::Column::iter()
+                .filter(|c| proof.readable().allows(c.json_key()) || on_own_rows_only(c))
+                .map(|c| c.json_key().to_string())
+                .collect(),
+        );
+        Self {
+            own_rows: Some(OwnCells {
+                columns,
+                owner_col,
+                owner: copy_pk(&own.owner),
+            }),
+            ..self.readable_only(&seen)
+        }
+    }
+
+    /// The rows where `col` may be read, among those of the list.
+    pub(super) fn rows_showing(&self, col: &E::Column) -> Condition {
+        match &self.own_rows {
+            Some(own) if own.holds(col) => own.rows(),
+            _ => Condition::all(),
+        }
+    }
+
+    /// `row` as its viewer may see it: the columns kept for his own rows
+    /// emptied when it isn't one of them.
+    pub(super) fn hide_from_others(&self, row: &mut serde_json::Value, owner: Option<&Pk>) {
+        if let Some(own) = &self.own_rows
+            && owner != Some(&own.owner)
+            && let Some(fields) = row.as_object_mut()
+        {
+            for col in &own.columns {
+                if let Some(cell) = fields.get_mut(col.json_key()) {
+                    *cell = serde_json::Value::Null;
+                }
+            }
+        }
+    }
+
     /// This list as one user may run it: every column list cut to what the proof lets out.
     pub(crate) fn readable_only(&self, readable: &ReadableColumns) -> Self {
         Self {
@@ -270,12 +360,6 @@ impl<E: EntityTrait> ListConfig<E> {
         size: u64,
     ) -> Select<E> {
         let cast = Alias::new(text_cast_type_of(backend));
-        // The databases take a signed 64-bit offset: a huge page from the URL
-        // stays in range instead of failing the query.
-        let offset = std::cmp::Ord::min(
-            page.saturating_sub(1).saturating_mul(size),
-            i64::MAX.unsigned_abs(),
-        );
         E::find()
             .filter(scope)
             .filter(col.is_not_null())
@@ -283,7 +367,7 @@ impl<E: EntityTrait> ListConfig<E> {
             .column_as(Expr::col((E::default(), col)).cast_as(cast), FILTER_VALUE)
             .distinct()
             .order_by_asc(Expr::col(Alias::new(FILTER_VALUE)))
-            .offset(offset)
+            .offset(page_offset(page, size))
             .limit(size.saturating_add(1))
     }
 
@@ -465,13 +549,20 @@ impl<E: EntityTrait> ListConfig<E> {
     }
 
     pub(crate) fn resolve_search(&self, backend: DbBackend, term: &str) -> Option<Condition> {
-        match &self.search {
-            Some(cols) => search_condition::<E>(backend, cols, term),
-            None => {
-                let text: Vec<E::Column> =
-                    self.display.iter().copied().filter(is_text::<E>).collect();
-                search_condition::<E>(backend, &text, term)
-            }
+        let cols: Vec<E::Column> = match &self.search {
+            Some(cols) => cols.clone(),
+            None => self.display.iter().copied().filter(is_text::<E>).collect(),
+        };
+        let Some(own) = &self.own_rows else {
+            return search_condition::<E>(backend, &cols, term);
+        };
+        let (on_own, on_all): (Vec<_>, Vec<_>) = cols.into_iter().partition(|c| own.holds(c));
+        let on_all = search_condition::<E>(backend, &on_all, term);
+        let on_own =
+            search_condition::<E>(backend, &on_own, term).map(|found| own.rows().add(found));
+        match (on_all, on_own) {
+            (Some(all), Some(own)) => Some(Condition::any().add(all).add(own)),
+            (all, own) => all.or(own),
         }
     }
 
@@ -494,7 +585,7 @@ impl<E: EntityTrait> ListConfig<E> {
                     )
                 });
             if !one_of.is_empty() {
-                cond = cond.add(one_of);
+                cond = cond.add(one_of).add(self.rows_showing(col));
             }
         }
         (!cond.is_empty()).then_some(cond)
@@ -545,12 +636,24 @@ impl<E: EntityTrait> ListConfig<E> {
     ) -> Select<E> {
         let mut select = self.filtered(backend, scope, query);
         for (col, order) in self.resolve_sort(query.sort_by.as_deref(), query.sort_dir.as_deref()) {
-            select = select.order_by(col, order);
+            select = match &self.own_rows {
+                Some(own) if own.holds(&col) => select.order_by(
+                    Expr::Case(Box::new(Expr::case(
+                        own.rows(),
+                        Expr::col((E::default(), col)),
+                    ))),
+                    order,
+                ),
+                _ => select.order_by(col, order),
+            };
         }
         for key in E::PrimaryKey::iter() {
             select = select.order_by(key.into_column(), Order::Asc);
         }
         let mut select = select.select_only().columns(self.read_columns());
+        if let Some(own) = &self.own_rows {
+            select = select.column_as(own.owner_col, ROW_OWNER);
+        }
         QueryTrait::query(&mut select).expr_window_as(
             Func::count(Expr::col(Asterisk)),
             WindowStatement::new(),

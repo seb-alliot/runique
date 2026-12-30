@@ -16,10 +16,7 @@ fn make_tera() -> Tera {
     let registry: Arc<RwLock<HashMap<String, String>>> = Arc::new(RwLock::new(HashMap::new()));
     register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique-static".to_string(),
-        "/runique-media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique-static", "/runique-media"),
         registry,
     );
     tera
@@ -207,10 +204,7 @@ fn test_static_base_url_trailing_slash_normalise() {
     let registry: Arc<RwLock<HashMap<String, String>>> = Arc::new(RwLock::new(HashMap::new()));
     register_asset_filters(
         &mut tera,
-        "/static/".to_string(), // trailing slash
-        "/media/".to_string(),
-        "/runique-static/".to_string(),
-        "/runique-media/".to_string(),
+        &crate::helpers::tera::urls("/static/", "/media/", "/runique-static/", "/runique-media/"),
         registry,
     );
     tera.add_raw_template("t", "{{ file | static }}").unwrap();

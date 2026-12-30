@@ -2,8 +2,7 @@
 use tower_sessions::Session;
 
 use crate::{
-    auth::{constants::SESSION_USER_ID_KEY, session::is_authenticated},
-    schema::pk_type::Pk,
+    auth::session::get_user_id,
     security::csrf::{CSRF_TOKEN_KEY, CsrfContext, CsrfToken},
 };
 
@@ -20,14 +19,7 @@ pub(crate) async fn stored_csrf_token(session: &Session) -> Option<CsrfToken> {
 /// A new token, bound to the user when someone is logged in, to the session
 /// otherwise. Written nowhere.
 pub(crate) async fn new_csrf_token(session: &Session, secret: &str) -> CsrfToken {
-    if is_authenticated(session).await {
-        let user_id: Pk = session
-            .get::<Pk>(SESSION_USER_ID_KEY)
-            .await
-            .inspect_err(|error| crate::log::middleware::csrf_account_not_read(error))
-            .ok()
-            .flatten()
-            .unwrap_or_default();
+    if let Some(user_id) = get_user_id(session).await {
         CsrfToken::generate_with_context(&CsrfContext::Authenticated { user_id }, secret)
     } else {
         let session_id = session.id().map(|id| id.to_string()).unwrap_or_default();

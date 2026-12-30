@@ -65,3 +65,47 @@ fn workers_and_manifest_are_configurable() {
     );
     assert_eq!(csp.get_policy().manifest_src, vec!["'self'".to_string()]);
 }
+
+/// Each theme writes its own directive, and leaves the nine others as they were.
+#[test]
+fn a_theme_edits_its_directive_only() {
+    const HOST: &str = "https://only.example";
+    type Theme = fn(CspThemes) -> CspThemes;
+    let themes: [(&str, Theme); 10] = [
+        ("script-src", |t| t.scripts(|x| x.from(HOST))),
+        ("style-src", |t| t.styles(|x| x.from(HOST))),
+        ("img-src", |t| t.images(|x| x.from(HOST))),
+        ("font-src", |t| t.fonts(|x| x.from(HOST))),
+        ("media-src", |t| t.media(|x| x.from(HOST))),
+        ("connect-src", |t| t.connections(|x| x.from(HOST))),
+        ("form-action", |t| t.forms(|x| x.from(HOST))),
+        ("object-src", |t| t.objects(|x| x.from(HOST))),
+        ("worker-src", |t| t.workers(|x| x.from(HOST))),
+        ("manifest-src", |t| t.manifest(|x| x.from(HOST))),
+    ];
+    let directives = |policy: &SecurityPolicy| {
+        [
+            ("script-src", policy.script_src.clone()),
+            ("style-src", policy.style_src.clone()),
+            ("img-src", policy.img_src.clone()),
+            ("font-src", policy.font_src.clone()),
+            ("media-src", policy.media_src.clone()),
+            ("connect-src", policy.connect_src.clone()),
+            ("form-action", policy.form_action.clone()),
+            ("object-src", policy.object_src.clone()),
+            ("worker-src", policy.worker_src.clone()),
+            ("manifest-src", policy.manifest_src.clone()),
+        ]
+    };
+    let preset = directives(&SecurityPolicy::strict());
+    for (edited, theme) in themes {
+        let csp = CspConfig::default().strict(theme);
+        for ((name, before), (_, after)) in preset.iter().zip(directives(csp.get_policy())) {
+            if *name == edited {
+                assert!(after.contains(&HOST.to_string()), "{edited}: {after:?}");
+            } else {
+                assert_eq!(*before, after, "{edited} changed {name}");
+            }
+        }
+    }
+}

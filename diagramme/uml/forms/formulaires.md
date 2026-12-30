@@ -22,7 +22,7 @@ classDiagram
         ~StrMap code_values  « add_value hors champ »
         ~Option~u64~ server_upload_cap
         -Option~String~ csp_nonce
-        +field(f) / field_generic(f) / field_choices(name, label, choices)
+        +field(f) / field_boxed(f) / field_choices(name, label, choices)
         -insert_field(f)
         +fields() &FieldsMap
         +field_mut(name) Option~&mut Box~dyn FormField~~
@@ -49,34 +49,17 @@ classDiagram
         +component_name() &str
         +set_label()/set_placeholder()/set_value()/set_error()…
         +set_required/set_readonly/set_disabled / is_locked()
-        +validate() bool [async]
+        +check()* Result « message »
+        +validate() bool [async, fourni : check, puis pose ou efface l'erreur]
         +finalize() [async, défaut no-op]
         +render() / render_template() / base_context() Context
         +is_password() bool
         +model_max_size() / cap_max_size / set_max_size_bounded(size) Result
-        +apply_column_type(type) / column_type() / accepts_column
+        +apply_column_type(type) / column_type() / accepts_column()*
         +publish_uploads / rollback_uploads / complete_uploads [async]
         +to_json_value() / to_json_meta() …
     }
-    class GenericField {
-        +GeneratedField field
-    }
-    class GeneratedField {
-        <<enum>>
-        Text(TextField)
-        Numeric(NumericField)
-        File(FileField)
-        Media(MediaField)
-        Binary(BinaryField)
-        Boolean / Choice / Radio / Checkbox
-        Date / Time / DateTime / Duration
-        Color / Slug / UUID / JSON / IPAddress / Hidden
-    }
-    Forms "1" o-- "*" GenericField : FieldsMap
-    GenericField "1" *-- "1" GeneratedField
-    GenericField ..|> FormField
-    GeneratedField ..> FileField
-    GeneratedField ..> MediaField
+    Forms "1" o-- "*" FormField : FieldsMap « Box~dyn FormField~ »
     FileField ..|> FormField
     MediaField ..|> FormField
     TextField ..|> FormField
@@ -177,7 +160,7 @@ une `code_values` quand son nom est une colonne de l'entité, convertie au type 
 champ. Un champ verrouillé (`readonly` / `disabled`) n'est plus rempli depuis la requête :
 il garde la valeur du code et n'est jamais écrit.
 
-Ajout d'un champ : `field`, `field_generic` et `field_choices` passent par `insert_field`, qui donne
+Ajout d'un champ : `field`, `field_boxed` et `field_choices` passent par `insert_field`, qui donne
 au champ le nom du formulaire, le nonce CSP et la limite d'envoi du serveur, même après
 `request.form`. `field_choices` reprend tout le `FieldConfig` du champ remplacé, sauf son type, son
 composant et son libellé.

@@ -110,12 +110,7 @@ pub(super) fn render_debug_error_from_context(
     context.insert("app_version", &app_version);
 
     let mut response = match tera.render("debug.html", &context) {
-        Ok(html) => (
-            StatusCode::from_u16(error_ctx.status_code)
-                .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-            Html(html),
-        )
-            .into_response(),
+        Ok(html) => (error_ctx.status_code, Html(html)).into_response(),
         Err(e) => {
             crate::log::errors::debug_page_not_rendered(&e);
             critical_error_html(&format!("Tera Rendering Error: {e}"))

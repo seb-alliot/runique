@@ -10,12 +10,12 @@ Modules utilitaires sans flux de données propre, regroupés ici pour la complé
 ```mermaid
 classDiagram
     class ErrorContext {
-        +u16 status_code
+        +StatusCode status_code
         +ErrorType error_type
         +String timestamp / title / message
         +Option~String~ debug_repr / details
         +Option~TemplateInfo~ template_info
-        +Option~RequestInfo~ request_info
+        +Option~RequestSnapshot~ request_info
         +Vec~StackFrame~ stack_trace
         +EnvironmentInfo environment
     }
@@ -27,8 +27,9 @@ classDiagram
         Build(BuildError) / Internal / Forbidden / NotFound
         Validation(String) / Database(String) / Io(String)
         Template « message, Option~usize~ line, Option~String~ template »
-        Custom « message, Option source »
+        Custom « message, Option~Arc~ source »
         +template(&tera::Error) Self
+        +status() StatusCode / error_type() ErrorType
     }
     class StackFrame {
         +usize level
@@ -36,12 +37,12 @@ classDiagram
         +Option~String~ debug_repr / location
     }
     class TemplateInfo { +String name +Option source +Option line_number +Vec available_templates }
-    class RequestInfo { +String method +String path +Option query +StrMap headers }
+    class RequestSnapshot { +String method +String path +Option query +StrMap headers }
     class EnvironmentInfo { +debug_mode +rust_version « build.rs » +runique_version }
     ErrorContext *-- ErrorType
     ErrorContext *-- "*" StackFrame
     ErrorContext *-- "0..1" TemplateInfo
-    ErrorContext *-- "0..1" RequestInfo
+    ErrorContext *-- "0..1" RequestSnapshot
     ErrorContext *-- EnvironmentInfo
 ```
 
@@ -91,10 +92,13 @@ classDiagram
 classDiagram
     class MailerConfig {
         +MailerBackend backend
-        +String host / username / password / from
+        +String from
+        +from_env() Option~Self~
+    }
+    class SmtpConfig {
+        +String host / username / password
         +u16 port
         +bool starttls
-        +from_env() Option~Self~
     }
     class Email {
         -String to / subject
@@ -104,7 +108,8 @@ classDiagram
         +html(body) / text(body)
         +send() async Result
     }
-    class MailerBackend { <<enum>> Smtp / Console }
+    class MailerBackend { <<enum>> Smtp(SmtpConfig) / Console }
+    MailerBackend ..> SmtpConfig
     MailerConfig *-- MailerBackend
     Email ..> MailerConfig : MAILER_CONFIG global
 ```

@@ -4,14 +4,15 @@
 
 use std::net::IpAddr;
 
-use runique::config::server::domains::TrustedProxies;
+use runique::config::server::domains::{Cidr, TrustedProxies};
 
 fn ip(s: &str) -> IpAddr {
     s.parse().unwrap()
 }
 
 fn trusts(cidr: (&str, u8), candidate: &str) -> bool {
-    TrustedProxies::new(Vec::new(), vec![(ip(cidr.0), cidr.1)]).is_trusted(&ip(candidate))
+    let ranges = Cidr::new(ip(cidr.0), cidr.1).into_iter().collect();
+    TrustedProxies::new(Vec::new(), ranges).is_trusted(&ip(candidate))
 }
 
 #[test]
@@ -56,7 +57,7 @@ fn all_trusted_forwarded_hops_fall_back_to_the_direct_peer() {
     use axum::{body::Body, http::Request};
 
     let proxy = ip("10.0.0.1");
-    let trusted = TrustedProxies::new(Vec::new(), vec![(ip("10.0.0.0"), 8)]);
+    let trusted = TrustedProxies::new(Vec::new(), vec!["10.0.0.0/8".parse().unwrap()]);
     let request = Request::builder()
         .header("x-forwarded-for", "10.1.2.3, 10.4.5.6")
         .body(Body::empty())

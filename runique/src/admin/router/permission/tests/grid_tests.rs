@@ -1,30 +1,16 @@
 use super::*;
 use std::sync::Arc;
 
-fn rights_row(key: &str, column: &str, ticked: &[&str]) -> group_rights::Model {
-    let on = |right: &str| ticked.contains(&right);
-    group_rights::Model {
-        id: 1,
-        group_id: None,
-        user_id: None,
-        resource_key: key.into(),
-        column_name: column.into(),
-        can_create: on("create"),
-        can_read: on("read"),
-        can_read_own: on("read_own"),
-        can_update: on("update"),
-        can_update_own: on("update_own"),
-        can_delete: on("delete"),
-        can_delete_own: on("delete_own"),
-    }
+fn rights(ticked: &[&str]) -> CrudAction {
+    CrudAction::from_fn(|right| ticked.contains(&right.name()))
 }
 
 /// Each right reads its own flag, and only it.
 #[test]
 fn each_table_right_reads_its_own_flag_only() {
+    let none = rights(&[]);
     for right in Crud::ALL {
-        let only = rights_row("notes", "", &[right.name()]);
-        let none = rights_row("notes", "", &[]);
+        let only = rights(&[right.name()]);
         assert!(only.has(right), "{right:?}: ticked");
         assert!(!none.has(right), "{right:?}: not ticked");
         for other in Crud::ALL.into_iter().filter(|o| *o != right) {
@@ -33,52 +19,18 @@ fn each_table_right_reads_its_own_flag_only() {
     }
 }
 
-fn grid_table(key: &'static str, columns: &[&'static str]) -> GridTable {
-    let boxed = |name: String| GridBox {
-        name,
-        ticked: false,
-    };
-    GridTable {
-        key,
-        title: key.to_string(),
-        table: Crud::ALL
-            .map(Crud::name)
-            .iter()
-            .map(|right| (right.to_string(), boxed(table_box(key, right))))
-            .collect(),
-        columns: columns
-            .iter()
-            .map(|&column| GridColumn {
-                column,
-                read: Some(boxed(column_box(key, column, "read"))),
-                create: Some(boxed(column_box(key, column, "create"))),
-                update: Some(boxed(column_box(key, column, "update"))),
-            })
-            .collect(),
-    }
-}
-
-fn holder(key: &str, rights: &[&str], columns: &[(&str, bool, bool, bool)]) -> Permission {
-    let on = |right: &str| rights.contains(&right);
+fn holder(key: &str, ticked: &[&str], columns: &[(&str, bool, bool, bool)]) -> Permission {
     Permission {
         resource_key: key.into(),
-        can_create: on("create"),
-        can_read: on("read"),
-        can_read_own: on("read_own"),
-        can_update: on("update"),
-        can_delete: on("delete"),
-        can_update_own: on("update_own"),
-        can_delete_own: on("delete_own"),
+        crud: rights(ticked),
         columns: columns
             .iter()
-            .map(
-                |(name, read, create, update)| crate::auth::permissions::ColumnRight {
-                    column_name: name.to_string(),
-                    can_read: *read,
-                    can_create: *create,
-                    can_update: *update,
-                },
-            )
+            .map(|(name, read, create, update)| ColumnRight {
+                column_name: name.to_string(),
+                can_read: *read,
+                can_create: *create,
+                can_update: *update,
+            })
             .collect(),
     }
 }
@@ -90,90 +42,60 @@ fn kept_rights(tables: &[GridTable], key: &str) -> Option<Vec<String>> {
         .map(|t| t.table.iter().map(|(label, _)| label.clone()).collect())
 }
 
-/// Each right a holder has is offered, nothing else; a full right covers its `_own`.
+/// Each right a giver has is offered, nothing else; a full right covers its `_own`.
 #[test]
 fn an_admin_is_offered_the_rights_he_holds_a_full_right_covering_its_own() {
     for (held, offered) in [
         ("create", vec!["create"]),
-        ("read", vec!["read_own", "read"]),
+        ("read", vec!["read", "read_own"]),
         ("read_own", vec!["read_own"]),
         ("update", vec!["update", "update_own"]),
         ("update_own", vec!["update_own"]),
         ("delete", vec!["delete", "delete_own"]),
         ("delete_own", vec!["delete_own"]),
     ] {
-        let tables = within_holder(
-            vec![grid_table("notes", &[])],
-            &[holder("notes", &[held], &[])],
-        );
-        let mut got = kept_rights(&tables, "notes").unwrap_or_default();
-        let mut want: Vec<String> = offered.iter().map(|s| s.to_string()).collect();
-        got.sort();
-        want.sort();
-        assert_eq!(got, want, "holding {held}");
+        let giver = [holder("notes", &[held], &[])];
+        let offer = GridScope::Group {
+            giver: Some(&giver),
+        }
+        .offer("notes")
+        .expect("notes");
+        let mut got: Vec<&str> = Crud::ALL
+            .into_iter()
+            .filter(|right| offer.table(*right))
+            .map(Crud::name)
+            .collect();
+        got.sort_unstable();
+        assert_eq!(got, offered, "holding {held}");
     }
 }
 
 #[test]
-fn a_table_the_holder_has_no_right_on_is_left_out_by_name() {
-    let tables = within_holder(
-        vec![grid_table("notes", &[]), grid_table("other", &[])],
-        &[holder("notes", &["read"], &[])],
+fn a_column_offers_the_rights_the_giver_has_on_it_alone() {
+    let giver = holder(
+        "notes",
+        &["read"],
+        &[("a", true, false, true), ("b", false, true, false)],
     );
-    assert_eq!(tables.len(), 1);
-    assert_eq!(tables[0].key, "notes");
-    assert!(kept_rights(&tables, "other").is_none());
-
-    // A holder's row with no right at all keeps nothing either.
-    let tables = within_holder(vec![grid_table("notes", &[])], &[holder("notes", &[], &[])]);
-    assert!(tables.is_empty(), "neither table right nor column");
+    let offered = |offer: Offer, column: &str| ColumnRight::RIGHTS.map(offer.column(column));
+    let held = Offer::Held(&giver);
+    assert_eq!(offered(held, "a"), [true, false, true]);
+    assert_eq!(offered(held, "b"), [false, true, false]);
+    assert_eq!(offered(held, "c"), [false; 3], "no right on it");
+    assert_eq!(offered(Offer::All, "c"), [true; 3]);
+    assert_eq!(offered(Offer::GroupFloor, "c"), [true; 3], "tables only");
 }
 
+/// The framework's tables are never a group's, whoever sets it.
 #[test]
-fn a_column_is_kept_by_name_with_the_rights_the_holder_has_on_it() {
-    let tables = within_holder(
-        vec![grid_table("notes", &["a", "b"])],
-        &[holder("notes", &["read"], &[("a", true, false, true)])],
-    );
-    assert_eq!(tables.len(), 1);
-    let columns = &tables[0].columns;
-    assert_eq!(columns.len(), 1, "b: the holder has no right on it");
-    assert_eq!(columns[0].column, "a");
-    assert!(columns[0].read.is_some());
-    assert!(columns[0].create.is_none(), "create not his");
-    assert!(columns[0].update.is_some());
-
-    let tables = within_holder(
-        vec![grid_table("notes", &["a", "b"])],
-        &[holder("notes", &["read"], &[("b", false, true, false)])],
-    );
-    let columns = &tables[0].columns;
-    assert_eq!(columns.len(), 1);
-    assert_eq!(columns[0].column, "b");
-    assert!(columns[0].read.is_none());
-    assert!(columns[0].create.is_some());
-    assert!(columns[0].update.is_none());
-}
-
-/// A table stays while either its rights or its columns do.
-#[test]
-fn a_table_stays_while_either_its_rights_or_its_columns_stay() {
-    let kept = |rights: &[&str], columns: &[(&str, bool, bool, bool)]| {
-        !within_holder(
-            vec![grid_table("notes", &["a"])],
-            &[holder("notes", rights, columns)],
-        )
-        .is_empty()
-    };
-    assert!(kept(&["read"], &[]), "rights only");
-    assert!(kept(&[], &[("a", true, false, false)]), "columns only");
-    assert!(kept(&["read"], &[("a", true, false, false)]), "both");
-    assert!(!kept(&[], &[]), "neither");
-    // A holder's column the grid doesn't have keeps nothing.
-    assert!(
-        !kept(&[], &[("zzz", true, true, true)]),
-        "no column in common"
-    );
+fn a_groups_grid_never_offers_a_framework_table() {
+    for key in FRAMEWORK_KEYS {
+        let giver = [holder(key, &["read", "update"], &[])];
+        for giver in [None, Some(&giver[..])] {
+            assert!(GridScope::Group { giver }.offer(key).is_none(), "{key}");
+        }
+        assert!(GridScope::Admin.offer(key).is_some(), "{key}");
+    }
 }
 
 #[cfg(feature = "sqlite")]
@@ -198,13 +120,22 @@ mod with_a_site {
     #[test]
     fn the_grid_is_ticked_from_the_rows_of_its_own_table_and_column() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
-        let rows = [
-            rights_row("users", "", &["read", "delete"]),
-            rights_row("notes", "", &["create", "update_own"]),
-            rights_row("users", "owner_id", &["read", "create", "update"]),
-            rights_row("notes", "owner_id", &["read", "update"]),
+        let held = [
+            holder(
+                "users",
+                &["read", "delete"],
+                &[("owner_id", true, true, true)],
+            ),
+            holder(
+                "notes",
+                &["create", "update_own"],
+                &[
+                    ("owner_id", true, false, true),
+                    ("body", false, true, false),
+                ],
+            ),
         ];
-        let tables = grid(&site, &rows, false);
+        let tables = grid(&site, &held, GridScope::Admin);
         let notes = tables.iter().find(|t| t.key == "notes").expect("notes");
         assert_eq!(
             ticked_names(notes),
@@ -220,7 +151,7 @@ mod with_a_site {
         let users = tables.iter().find(|t| t.key == "users").expect("users");
         assert_eq!(ticked_names(users), ["t__users__read", "t__users__delete"]);
 
-        let empty = grid(&site, &[], false);
+        let empty = grid(&site, &[], GridScope::Admin);
         let notes = empty.iter().find(|t| t.key == "notes").unwrap();
         assert!(ticked_names(notes).is_empty());
     }
@@ -228,16 +159,95 @@ mod with_a_site {
     #[test]
     fn a_group_is_offered_the_developers_tables_and_an_admin_the_groups_floor_too() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
-        let for_group: Vec<_> = grid(&site, &[], true).iter().map(|t| t.key).collect();
+        let for_group: Vec<_> = grid(&site, &[], GridScope::Group { giver: None })
+            .iter()
+            .map(|t| t.key)
+            .collect();
         assert_eq!(for_group, ["notes"]);
 
-        let for_admin = grid(&site, &[], false);
+        let for_admin = grid(&site, &[], GridScope::Admin);
         let keys: Vec<_> = for_admin.iter().map(|t| t.key).collect();
         assert_eq!(keys, ["users", "groups", "notes"]);
         let groups = kept_rights(&for_admin, "groups").unwrap();
         assert_eq!(groups.len(), 4, "the floor alone: {groups:?}");
         let notes = kept_rights(&for_admin, "notes").unwrap();
         assert_eq!(notes.len(), 7);
+    }
+
+    /// The keys, rights and columns an admin with `giver` sees on a group's grid.
+    fn shown(giver: &[Permission]) -> Vec<(&'static str, usize, Vec<&'static str>)> {
+        let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+        let scope = GridScope::Group { giver: Some(giver) };
+        grid(&site, &[], scope)
+            .into_iter()
+            .map(|t| {
+                let columns = t.columns.iter().map(|c| c.column).collect();
+                (t.key, t.table.len(), columns)
+            })
+            .collect()
+    }
+
+    /// A table stays while either its rights or its columns do, and one the
+    /// giver holds nothing on is left out, name included.
+    #[test]
+    fn a_table_shows_while_the_giver_holds_a_right_or_a_column_on_it() {
+        let owner = ("owner_id", true, false, false);
+        let on_notes = |ticked: &[&str], columns: &[(&str, bool, bool, bool)]| {
+            shown(&[holder("notes", ticked, columns)])
+        };
+        assert_eq!(on_notes(&["create"], &[]), [("notes", 1, vec![])]);
+        assert_eq!(on_notes(&[], &[owner]), [("notes", 0, vec!["owner_id"])]);
+        assert_eq!(
+            on_notes(&["read"], &[owner]),
+            [("notes", 2, vec!["owner_id"])]
+        );
+        assert!(on_notes(&[], &[]).is_empty(), "neither");
+        assert!(
+            on_notes(&[], &[("zzz", true, true, true)]).is_empty(),
+            "no column in common"
+        );
+        assert!(shown(&[holder("other", &["read"], &[])]).is_empty());
+        assert!(shown(&[]).is_empty(), "no right at all");
+    }
+
+    /// What the page shows and what it reads back are the same boxes: one the
+    /// giver doesn't hold refuses the whole save.
+    #[tokio::test]
+    async fn a_box_the_giver_does_not_hold_is_unknown() {
+        let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+        let giver = [holder(
+            "notes",
+            &["read", "update_own"],
+            &[("owner_id", true, false, false)],
+        )];
+        let scope = GridScope::Group {
+            giver: Some(&giver),
+        };
+        for (name, accepted) in [
+            ("t__notes__read", true),
+            ("t__notes__read_own", true),
+            ("t__notes__update_own", true),
+            ("t__notes__update", false),
+            ("t__notes__create", false),
+            ("t__notes__delete_own", false),
+            ("c__notes__owner_id__read", true),
+            ("c__notes__owner_id__create", false),
+            ("c__notes__owner_id__update", false),
+            ("t__users__read", false),
+        ] {
+            let req = request_sending(&[name]).await;
+            assert_eq!(sent_grid(&site, &req, scope).is_some(), accepted, "{name}");
+            let on_page = grid(&site, &[], scope).iter().any(|t| {
+                t.table.iter().any(|(_, b)| b.name == name)
+                    || t.columns.iter().any(|c| {
+                        [&c.read, &c.create, &c.update]
+                            .into_iter()
+                            .flatten()
+                            .any(|b| b.name == name)
+                    })
+            });
+            assert_eq!(on_page, accepted, "{name} on the page");
+        }
     }
 
     async fn request_sending(boxes: &[&str]) -> Request {
@@ -264,6 +274,41 @@ mod with_a_site {
         req
     }
 
+    /// A box counts by its value: unticked when it says no, the whole form
+    /// refused when it says neither.
+    #[tokio::test]
+    async fn a_box_is_ticked_by_its_value() {
+        let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
+        for (value, ticked) in [
+            ("1", Some(true)),
+            ("on", Some(true)),
+            ("true", Some(true)),
+            ("0", Some(false)),
+            ("off", Some(false)),
+            ("false", Some(false)),
+            ("", None),
+            ("banana", None),
+        ] {
+            let mut req = request_sending(&["t__notes__read", "g__1", "g__2"]).await;
+            for name in ["t__notes__read", "g__2"] {
+                req.prisme.data.insert(name.into(), value.into());
+            }
+            let grid = sent_grid(&site, &req, GridScope::Admin);
+            let read = grid.map(|grants| {
+                let notes = grants.iter().find(|g| g.resource_key == "notes");
+                notes.is_some_and(|g| g.crud.can_read)
+            });
+            assert_eq!(read, ticked, "{value:?}");
+
+            let mut groups = crate::admin::ticked_boxes::<i32, Vec<i32>>(&req, "g__");
+            if let Some(ids) = &mut groups {
+                ids.sort_unstable();
+            }
+            let expected = ticked.map(|on| if on { vec![1, 2] } else { vec![1] });
+            assert_eq!(groups, expected, "{value:?}");
+        }
+    }
+
     /// On an admin's grid the groups offer their floor alone: a full right
     /// on them, sent anyway, refuses the whole save before the gate.
     #[tokio::test]
@@ -272,17 +317,18 @@ mod with_a_site {
         for right in ["read", "update", "delete"] {
             let name = table_box(GROUPS, right);
             let req = request_sending(&["t__notes__read", name.as_str()]).await;
-            assert!(sent_grid(&site, &req, false).is_none(), "{right}");
+            assert!(
+                sent_grid(&site, &req, GridScope::Admin).is_none(),
+                "{right}"
+            );
         }
         for right in ["create", "read_own", "update_own", "delete_own"] {
             let name = table_box(GROUPS, right);
             let req = request_sending(&[name.as_str()]).await;
-            let grants = sent_grid(&site, &req, false).unwrap_or_else(|| panic!("{right}"));
+            let grants =
+                sent_grid(&site, &req, GridScope::Admin).unwrap_or_else(|| panic!("{right}"));
             let groups = grants.iter().find(|g| g.resource_key == GROUPS).unwrap();
-            let t = groups.table;
-            let ticked = [t.create, t.read_own, t.update_own, t.delete_own];
-            assert_eq!(ticked.iter().filter(|on| **on).count(), 1, "{right}");
-            assert!(!t.read && !t.update && !t.delete, "{right}");
+            assert_eq!(groups.crud, rights(&[right]));
         }
     }
 
@@ -292,11 +338,11 @@ mod with_a_site {
     async fn the_groups_floor_leaves_the_other_tables_alone() {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
         let req = request_sending(&["t__notes__read", "t__users__delete"]).await;
-        let grants = sent_grid(&site, &req, false).expect("accepted");
+        let grants = sent_grid(&site, &req, GridScope::Admin).expect("accepted");
         let notes = grants.iter().find(|g| g.resource_key == "notes").unwrap();
-        assert!(notes.table.read);
+        assert!(notes.crud.can_read);
         let users = grants.iter().find(|g| g.resource_key == "users").unwrap();
-        assert!(users.table.delete);
+        assert!(users.crud.can_delete);
     }
 
     /// A group's grid has no groups table: the box is unknown there.
@@ -305,8 +351,8 @@ mod with_a_site {
         let site = AdminSite::default().register(ModelAdmin::<Entity>::new());
         let name = table_box(GROUPS, "create");
         let req = request_sending(&[name.as_str()]).await;
-        assert!(sent_grid(&site, &req, true).is_none());
+        assert!(sent_grid(&site, &req, GridScope::Group { giver: None }).is_none());
         let req = request_sending(&["t__notes__read"]).await;
-        assert!(sent_grid(&site, &req, true).is_some());
+        assert!(sent_grid(&site, &req, GridScope::Group { giver: None }).is_some());
     }
 }

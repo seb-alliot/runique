@@ -16,7 +16,7 @@ fn with_route(name: &str, path: &str) -> LinkFunction {
     reg.write()
         .unwrap()
         .insert(name.to_string(), path.to_string());
-    LinkFunction { url_registry: reg }
+    LinkFunction::new(reg)
 }
 
 /// Appelle link() avec les args donnés
@@ -45,9 +45,7 @@ fn test_link_named_route() {
 
 #[test]
 fn test_link_unknown_route_returns_error() {
-    let f = LinkFunction {
-        url_registry: new_registry(),
-    };
+    let f = LinkFunction::new(new_registry());
     assert!(call(&f, [("link", Value::from("ghost"))]).is_err());
 }
 
@@ -173,7 +171,7 @@ fn test_link_multiple_routes_independent() {
         map.insert("index".to_string(), "/".to_string());
         map.insert("profile".to_string(), "/profil/{id}".to_string());
     }
-    let f = LinkFunction { url_registry: reg };
+    let f = LinkFunction::new(reg);
 
     let r1 = call(&f, [("link", Value::from("index"))]).unwrap();
     let r2 = call(

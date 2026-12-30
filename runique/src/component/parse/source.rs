@@ -129,12 +129,13 @@ static CALL: LazyLock<Regex> =
 #[cfg(feature = "admin")]
 pub(crate) fn calls(source: &str) -> Vec<String> {
     MARKUP
-        .find_iter(source)
-        .map(|markup| markup.as_str())
-        .filter(|markup| !markup.starts_with("{#"))
-        .filter(|markup| !tags(markup).any(|tag| tag.word == "component"))
-        .filter(|markup| !markup.starts_with("{%") || tags(markup).next().is_some())
-        .flat_map(|markup| CALL.captures_iter(markup))
+        .captures_iter(source)
+        .filter(|markup| match markup.name("word") {
+            Some(word) => word.as_str() != "component",
+            // Neither a comment nor a `raw` section: an expression.
+            None => markup[0].starts_with("{{"),
+        })
+        .flat_map(|markup| CALL.captures_iter(markup.get_match().as_str()))
         .map(|caps| caps["name"].split_whitespace().collect())
         .collect()
 }

@@ -1,7 +1,17 @@
 //! Trusted proxies configuration passed via closure to the builder.
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use super::TrustedProxies;
+use super::{Cidr, TrustedProxies};
+
+/// Loopback and private networks (RFC 1918, IPv6 unique local).
+const PRIVATE_NETWORKS: [Option<Cidr>; 6] = [
+    Cidr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 0)), 8),
+    Cidr::new(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 0)), 8),
+    Cidr::new(IpAddr::V4(Ipv4Addr::new(172, 16, 0, 0)), 12),
+    Cidr::new(IpAddr::V4(Ipv4Addr::new(192, 168, 0, 0)), 16),
+    Cidr::new(IpAddr::V6(Ipv6Addr::LOCALHOST), 128),
+    Cidr::new(IpAddr::V6(Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 0)), 7),
+];
 
 // ═══════════════════════════════════════════════════════════════
 // TrustedProxiesConfig
@@ -54,7 +64,9 @@ use super::TrustedProxies;
 #[derive(Default)]
 pub struct TrustedProxiesConfig {
     exact: Vec<IpAddr>,
-    cidrs: Vec<(IpAddr, u8)>,
+    cidrs: Vec<Cidr>,
+    /// The values that are neither an address nor a range, told at startup.
+    refused: Vec<String>,
 }
 
 impl TrustedProxiesConfig {
@@ -67,49 +79,41 @@ impl TrustedProxiesConfig {
     /// Covers: `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`,
     /// `192.168.0.0/16`, `::1/128`, `fc00::/7`.
     pub fn private_networks(mut self) -> Self {
-        let private: Vec<(IpAddr, u8)> = vec![
-            ("127.0.0.0".parse().unwrap(), 8),
-            ("10.0.0.0".parse().unwrap(), 8),
-            ("172.16.0.0".parse().unwrap(), 12),
-            ("192.168.0.0".parse().unwrap(), 16),
-            ("::1".parse().unwrap(), 128),
-            ("fc00::".parse().unwrap(), 7),
-        ];
-        for entry in private {
-            if !self.cidrs.contains(&entry) {
-                self.cidrs.push(entry);
-            }
+        for range in PRIVATE_NETWORKS.into_iter().flatten() {
+            self.trust(range);
         }
         self
     }
 
-    /// Trusts a specific IP address as a proxy.
+    /// Trusts a specific IP address as a proxy. A value that isn't one is left
+    /// out, and the start warns about it.
     ///
     /// # Example
     /// ```rust,ignore
     /// t.proxy("203.0.113.5")
     /// ```
     pub fn proxy(mut self, ip: impl AsRef<str>) -> Self {
-        if let Ok(addr) = ip.as_ref().parse::<IpAddr>()
-            && !self.exact.contains(&addr)
-        {
-            self.exact.push(addr);
+        let ip = ip.as_ref();
+        match ip.parse::<IpAddr>() {
+            Ok(address) if self.exact.contains(&address) => {}
+            Ok(address) => self.exact.push(address),
+            Err(_) => self.refused.push(ip.to_string()),
         }
         self
     }
 
-    /// Trusts a CIDR range as a proxy source.
+    /// Trusts a CIDR range as a proxy source. A value that isn't one is left
+    /// out, and the start warns about it.
     ///
     /// # Example
     /// ```rust,ignore
     /// t.cidr("10.0.0.0/8")
     /// ```
     pub fn cidr(mut self, cidr: impl AsRef<str>) -> Self {
-        if let Some((net, prefix)) = parse_cidr(cidr.as_ref()) {
-            let entry = (net, prefix);
-            if !self.cidrs.contains(&entry) {
-                self.cidrs.push(entry);
-            }
+        let cidr = cidr.as_ref();
+        match cidr.parse() {
+            Ok(range) => self.trust(range),
+            Err(_) => self.refused.push(cidr.to_string()),
         }
         self
     }
@@ -118,26 +122,23 @@ impl TrustedProxiesConfig {
     /// nothing. The closure already starts empty, so this only matters to reset
     /// after a `private_networks()`/`cidr`/`proxy` earlier in the same chain.
     pub fn none(self) -> Self {
-        Self {
-            exact: vec![],
-            cidrs: vec![],
-        }
+        Self::default()
     }
 
     // ═══════════════════════════════════════════════════
     // INTERNAL
     // ═══════════════════════════════════════════════════
 
-    pub(crate) fn build(self) -> TrustedProxies {
-        TrustedProxies::new(self.exact, self.cidrs)
+    fn trust(&mut self, range: Cidr) {
+        if !self.cidrs.contains(&range) {
+            self.cidrs.push(range);
+        }
     }
-}
 
-fn parse_cidr(s: &str) -> Option<(IpAddr, u8)> {
-    let (ip_str, prefix_str) = s.split_once('/')?;
-    let ip: IpAddr = ip_str.trim().parse().ok()?;
-    let prefix: u8 = prefix_str.trim().parse().ok()?;
-    Some((ip, prefix))
+    /// The proxies to trust, and the values that name none.
+    pub(crate) fn build(self) -> (TrustedProxies, Vec<String>) {
+        (TrustedProxies::new(self.exact, self.cidrs), self.refused)
+    }
 }
 
 #[cfg(test)]

@@ -1,18 +1,18 @@
 //! The upload mechanism shared by every field taking files: what it accepts, the
 //! staged files waiting to move, the ones moved, and the value they replace.
 mod field_methods;
-mod files_or_answer;
 pub(crate) mod transaction;
 mod upload_failed;
 pub(in crate::forms::fields) use field_methods::{upload_builder, upload_form_field};
-pub(crate) use files_or_answer::files_or_answer;
 pub(crate) use upload_failed::upload_failed;
 mod config;
 mod discard;
 mod path;
 pub(in crate::forms::fields) mod size;
 pub use config::{ACTIVE_CONTENT, AllowedExtensions, FileUploadConfig, UploadPathFn};
-pub(crate) use discard::{cleanup_files, discard_staged_uploads, is_staged_upload};
+#[cfg(test)]
+pub(crate) use discard::cleanup_files;
+pub(crate) use discard::{discard_staged_uploads, is_staged_upload, refuse_files};
 pub use path::IntoUploadPath;
 pub(crate) use path::{checked_upload_relative, ensure_safe_upload_dir, parse_file_list};
 pub use size::FileSize;
@@ -102,19 +102,6 @@ pub struct Upload {
     pub replace: bool,
     pending_uploads: Vec<PendingUpload>,
     published_uploads: Vec<PathBuf>,
-}
-
-/// What [`Upload::check`] found in a field's value.
-pub(crate) enum UploadCheck {
-    /// Required and empty: the message to show.
-    Required(String),
-    /// Nothing sent, and nothing required.
-    Empty,
-    /// Refused (count, extension, size): the staged files are removed, the
-    /// message to show.
-    Refused(String),
-    /// Every file passed: their paths.
-    Files(Vec<String>),
 }
 
 impl Upload {
@@ -262,44 +249,37 @@ impl Upload {
         }
     }
 
-    /// Presence, count, extension and size of the files in `base`'s value.
-    pub(crate) async fn check(&self, base: &FieldConfig) -> UploadCheck {
-        let val = base.value.trim();
-
-        // 1. Presence validation
-        if base.is_required.choice && val.is_empty() {
-            let msg = base.is_required.message.clone().unwrap_or_else(|| {
-                t(runique_i18n::keys::framework::forms::error::FILE_REQUIRED).to_string()
-            });
-            return UploadCheck::Required(msg);
-        }
-
-        if val.is_empty() {
-            return UploadCheck::Empty;
-        }
-
-        let files: Vec<String> = parse_file_list(val)
+    /// The files in `base`'s value, once their presence, count, extension and
+    /// size are checked: none when the field is empty and not required.
+    pub(crate) async fn check(&self, base: &mut FieldConfig) -> Result<Vec<String>, String> {
+        base.check_required(runique_i18n::keys::framework::forms::error::FILE_REQUIRED)?;
+        let files: Vec<String> = parse_file_list(&base.value)
             .into_iter()
-            .map(|s| s.to_string())
+            .map(str::to_string)
             .collect();
+        match self.check_files(&base.name, &files).await {
+            Ok(()) => Ok(files),
+            Err(message) => {
+                refuse_files(base, &files).await;
+                Err(message)
+            }
+        }
+    }
 
-        // 2. File count validation
+    async fn check_files(&self, field: &str, files: &[String]) -> Result<(), String> {
         if let Some(max) = self.max_files
             && files.len() > max
         {
-            cleanup_files(&files).await;
-            return UploadCheck::Refused(tf(
+            return Err(tf(
                 runique_i18n::keys::framework::forms::error::FILE_MAX_COUNT,
                 &[&max],
             ));
         }
 
-        // 3. Extensions + size validation
-        for filename in &files {
+        for filename in files {
             if !self.allowed_extensions.is_allowed(filename) {
                 let exts = self.allowed_extensions.extensions.join(", ");
-                cleanup_files(&files).await;
-                return UploadCheck::Refused(tf(
+                return Err(tf(
                     runique_i18n::keys::framework::forms::error::FILE_EXTENSION_BLOCKED,
                     &[exts.as_str()],
                 ));
@@ -313,25 +293,19 @@ impl Upload {
                 && to_measure
             {
                 // Refused when in doubt: an unreadable size would skip the limit.
-                let file_size = match tokio::fs::metadata(filename).await {
-                    Ok(metadata) => metadata.len(),
-                    Err(e) => {
-                        crate::log::forms::file_field_size_unreadable(&base.name, &e);
-                        cleanup_files(&files).await;
-                        return UploadCheck::Refused(
-                            t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE)
-                                .to_string(),
-                        );
-                    }
-                };
+                let file_size = tokio::fs::metadata(filename)
+                    .await
+                    .map_err(|e| {
+                        crate::log::forms::file_field_size_unreadable(field, &e);
+                        t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).into_owned()
+                    })?
+                    .len();
                 if file_size > max_bytes {
-                    cleanup_files(&files).await;
-                    return UploadCheck::Refused(file_too_large(max_bytes));
+                    return Err(file_too_large(max_bytes));
                 }
             }
         }
-
-        UploadCheck::Files(files)
+        Ok(())
     }
 
     pub(crate) async fn finalize(&mut self, base: &mut FieldConfig) -> Result<(), String> {

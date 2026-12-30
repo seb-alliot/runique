@@ -143,53 +143,64 @@ fn test_runique_error_from_io_error() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RuniqueError — to_error_context (codes HTTP)
+// RuniqueError — status
 // ═══════════════════════════════════════════════════════════════
 
+/// Its status, the response's and the page's are one and the same.
 #[test]
-fn test_to_error_context_not_found_404() {
-    let err = RuniqueError::NotFound;
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 404);
-}
-
-#[test]
-fn test_to_error_context_forbidden_403() {
-    let err = RuniqueError::Forbidden;
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 403);
-}
-
-#[test]
-fn test_to_error_context_validation_400() {
-    let err = RuniqueError::Validation("invalide".to_string());
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 400);
-}
-
-#[test]
-fn test_to_error_context_database_500() {
-    let err = RuniqueError::Database("erreur db".to_string());
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 500);
-}
-
-#[test]
-fn test_to_error_context_internal_500() {
-    let err = RuniqueError::Internal;
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 500);
-}
-
-#[test]
-fn test_to_error_context_template_500() {
-    let err = RuniqueError::Template {
-        message: "erreur template".to_string(),
+fn each_error_has_one_status() {
+    let template = RuniqueError::Template {
+        message: "page".to_string(),
         line: None,
         template: None,
     };
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 500);
+    let custom = RuniqueError::Custom {
+        message: "custom".to_string(),
+        source: None,
+    };
+    for (err, status) in [
+        (RuniqueError::NotFound, 404),
+        (RuniqueError::Forbidden, 403),
+        (RuniqueError::Validation("invalid".to_string()), 400),
+        (RuniqueError::Database("down".to_string()), 500),
+        (RuniqueError::Io("disk".to_string()), 500),
+        (RuniqueError::Internal, 500),
+        (template, 500),
+        (custom, 500),
+    ] {
+        assert_eq!(err.status(), status, "{err:?}");
+        let ctx = ErrorContext::from_runique_error(&err, None, None);
+        assert_eq!(ctx.status_code, status, "{err:?}");
+        assert_eq!(ctx.stack_trace[0].level, 0);
+        assert!(
+            ctx.stack_trace.iter().skip(1).all(|frame| frame.level > 0),
+            "one frame per error: {:?}",
+            ctx.stack_trace
+        );
+        assert_eq!(
+            axum::response::IntoResponse::into_response(err).status(),
+            status
+        );
+    }
+}
+
+/// A cause outlives a clone, down to the frames of the debug page.
+#[test]
+fn a_custom_error_keeps_its_cause() {
+    let err = RuniqueError::Custom {
+        message: "import failed".to_string(),
+        source: Some(std::sync::Arc::new(std::io::Error::other("line 12"))),
+    };
+    let ctx = ErrorContext::from_runique_error(&err.clone(), None, None);
+    let shown: Vec<&str> = ctx.stack_trace.iter().map(|f| f.message.as_str()).collect();
+    assert_eq!(shown, ["import failed", "line 12"]);
+}
+
+/// The page shows the number of the status, not its name.
+#[test]
+fn a_context_is_serialized_with_the_number_of_its_status() {
+    let json = serde_json::to_value(ErrorContext::not_found("/x")).unwrap();
+    assert_eq!(json["status_code"], 404);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -398,55 +409,33 @@ fn test_runique_error_clone_template() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RuniqueError — to_error_context (Io et Custom)
-// ═══════════════════════════════════════════════════════════════
-
-#[test]
-fn test_to_error_context_io_500() {
-    let err = RuniqueError::Io("disk error".to_string());
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 500);
-}
-
-#[test]
-fn test_to_error_context_custom_500() {
-    let err = RuniqueError::Custom {
-        message: "custom".to_string(),
-        source: None,
-    };
-    let ctx = err.to_error_context();
-    assert_eq!(ctx.status_code, 500);
-}
-
-#[test]
-fn test_to_error_context_stack_trace_presente() {
-    let err = RuniqueError::Validation("val".to_string());
-    let ctx = err.to_error_context();
-    assert!(!ctx.stack_trace.is_empty());
-}
-
-// ═══════════════════════════════════════════════════════════════
 // ErrorContext — from_runique_error
 // ═══════════════════════════════════════════════════════════════
 
 #[test]
 fn test_from_runique_error_internal() {
     let err = RuniqueError::Internal;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 500);
 }
 
 #[test]
 fn test_from_runique_error_forbidden() {
     let err = RuniqueError::Forbidden;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 403);
 }
 
 #[test]
 fn test_from_runique_error_not_found_avec_path() {
     let err = RuniqueError::NotFound;
-    let ctx = ErrorContext::from_runique_error(&err, Some("/ma-page"), None, None, None, &[]);
+    let request = RequestSnapshot {
+        method: "GET".to_string(),
+        path: "/ma-page".to_string(),
+        query: None,
+        headers: Default::default(),
+    };
+    let ctx = ErrorContext::from_runique_error(&err, Some(&request), None);
     assert_eq!(ctx.status_code, 404);
     assert!(ctx.message.contains("/ma-page"));
 }
@@ -454,14 +443,14 @@ fn test_from_runique_error_not_found_avec_path() {
 #[test]
 fn test_from_runique_error_not_found_sans_path() {
     let err = RuniqueError::NotFound;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 404);
 }
 
 #[test]
 fn test_from_runique_error_validation() {
     let err = RuniqueError::Validation("champ invalide".to_string());
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 400);
     assert!(ctx.message.contains("champ invalide"));
 }
@@ -469,7 +458,7 @@ fn test_from_runique_error_validation() {
 #[test]
 fn test_from_runique_error_io() {
     let err = RuniqueError::Io("disk full".to_string());
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("disk full"));
 }
@@ -481,7 +470,7 @@ fn test_from_runique_error_template() {
         line: None,
         template: None,
     };
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("rendu.html"));
 }
@@ -492,7 +481,7 @@ fn test_from_runique_error_custom() {
         message: "erreur custom".to_string(),
         source: None,
     };
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert_eq!(ctx.status_code, 500);
     assert!(ctx.message.contains("erreur custom"));
 }
@@ -500,7 +489,7 @@ fn test_from_runique_error_custom() {
 #[test]
 fn test_from_runique_error_a_stack_trace() {
     let err = RuniqueError::Internal;
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, None, &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, None);
     assert!(!ctx.stack_trace.is_empty());
 }
 
@@ -900,17 +889,22 @@ fn test_from_tera_error_montre_le_template_inclus_en_erreur() {
 
 // Written from cargo-mutants survivors (2026-10-02).
 #[test]
-fn test_to_error_context_keeps_the_error_category() {
-    let db = RuniqueError::Database("down".into()).to_error_context();
-    assert!(matches!(db.error_type, ErrorType::Database));
-    let tpl = RuniqueError::Template {
+fn a_context_keeps_the_error_category() {
+    let of = |err: RuniqueError| ErrorContext::from_runique_error(&err, None, None).error_type;
+    assert!(matches!(
+        of(RuniqueError::Database("down".into())),
+        ErrorType::Database
+    ));
+    assert!(matches!(
+        of(RuniqueError::Validation("bad".into())),
+        ErrorType::Validation
+    ));
+    let template = RuniqueError::Template {
         message: "broken".to_string(),
         line: None,
         template: None,
-    }
-    .to_error_context();
-    assert!(matches!(tpl.error_type, ErrorType::Template));
-    assert_ne!(db.title, tpl.title);
+    };
+    assert!(matches!(of(template), ErrorType::Template));
 }
 
 /// Builds a real Tera syntax error (an unterminated expression carries a span),
@@ -972,8 +966,7 @@ fn test_runique_error_template_garde_le_template_en_faute() {
     }
 }
 
-/// `from_runique_error` montre le template en faute porté par la variante,
-/// même sans nom donné par l'appelant (le middleware passe `None`).
+/// `from_runique_error` montre le template en faute porté par la variante.
 #[test]
 fn test_from_runique_error_montre_le_template_en_faute() {
     let dir = crate::helpers::temp::TempDir::new("fre_template");
@@ -986,20 +979,14 @@ fn test_from_runique_error_montre_le_template_en_faute() {
         template: Some("base.html".to_string()),
     };
 
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &dirs);
+    let ctx = ErrorContext::from_runique_error(&err, None, Some((&tera, &dirs)));
     let info = ctx.template_info.expect("template info");
     assert_eq!(info.name, "base.html");
     assert_eq!(info.line_number, Some(2));
     assert_eq!(info.source.as_deref(), Some("base source"));
-
-    // Le template de la variante passe devant celui que nomme l'appelant.
-    let ctx =
-        ErrorContext::from_runique_error(&err, None, None, Some("child.html"), Some(&tera), &dirs);
-    assert_eq!(ctx.template_info.unwrap().name, "base.html");
 }
 
-/// Sans template dans la variante, c'est celui de l'appelant ; sans l'un ni
-/// l'autre, aucun bloc template.
+/// Sans template dans la variante, aucun bloc template.
 #[test]
 fn test_from_runique_error_sans_template_en_faute() {
     let tera = tera::Tera::default();
@@ -1008,11 +995,7 @@ fn test_from_runique_error_sans_template_en_faute() {
         line: None,
         template: None,
     };
-    let ctx =
-        ErrorContext::from_runique_error(&err, None, None, Some("page.html"), Some(&tera), &[]);
-    assert_eq!(ctx.template_info.unwrap().name, "page.html");
-
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, Some((&tera, &[])));
     assert!(ctx.template_info.is_none());
 }
 
@@ -1028,7 +1011,7 @@ fn test_from_runique_error_cache_les_templates_internes() {
         line: None,
         template: Some("home.html".to_string()),
     };
-    let ctx = ErrorContext::from_runique_error(&err, None, None, None, Some(&tera), &[]);
+    let ctx = ErrorContext::from_runique_error(&err, None, Some((&tera, &[])));
     assert_eq!(
         ctx.template_info.unwrap().available_templates,
         ["home.html"]
@@ -1049,10 +1032,10 @@ fn test_from_runique_error_refuse_un_template_hors_du_dossier() {
     let ctx = ErrorContext::from_runique_error(
         &err,
         None,
-        None,
-        None,
-        Some(&tera::Tera::default()),
-        &[root.join("tpl").to_string_lossy().into_owned()],
+        Some((
+            &tera::Tera::default(),
+            &[root.join("tpl").to_string_lossy().into_owned()],
+        )),
     );
     assert!(ctx.template_info.unwrap().source.is_none());
 }

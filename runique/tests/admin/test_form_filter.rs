@@ -213,3 +213,52 @@ fn test_form_filter_unknown_field_returns_error() {
 fn test_form_filter_is_safe() {
     assert!(FormFilter.is_safe());
 }
+
+// ── Ce qui entoure les champs, à sa place exacte ─────────────────────────────
+
+/// `make_form_value`, avec le nom du formulaire et un honeypot.
+fn make_guarded_form() -> Value {
+    Value::from_serializable(&json!({
+        "fields": {
+            "_form": { "name": runique::forms::constants::FORM_NAME_KEY, "index": 0 },
+            "csrf_token": { "name": "csrf_token", "index": 1 },
+            "username": { "name": "username", "index": 2 },
+            "email": { "name": "email", "index": 3 },
+            "password": { "name": "password", "index": 4 },
+        },
+        "rendered_fields": {
+            runique::forms::constants::FORM_NAME_KEY: "[name]",
+            "csrf_token": "[csrf]",
+            "username": "[username]",
+            "email": "[email]",
+            "password": "[password]",
+        },
+        "honeypot_html": "[honeypot]",
+        "rendered_js": "",
+    }))
+}
+
+#[test]
+fn hidden_fields_open_the_first_field_and_the_honeypot_closes_the_last() {
+    let form = make_guarded_form();
+    assert_eq!(
+        render_field(&form, "username"),
+        "[name]\n[csrf]\n[username]"
+    );
+    assert_eq!(render_field(&form, "email"), "[email]");
+    assert_eq!(render_field(&form, "password"), "[password]\n[honeypot]");
+    // Asked for by name, the token comes alone.
+    assert_eq!(render_field(&form, "csrf_token"), "[csrf]");
+}
+
+#[test]
+fn a_form_of_one_field_has_everything_around_it() {
+    let form = Value::from_serializable(&json!({
+        "form": {
+            "fields": { "email": { "name": "email", "index": 1 } },
+            "rendered_fields": { "csrf_token": "[csrf]", "email": "[email]" },
+            "honeypot_html": "[honeypot]",
+        }
+    }));
+    assert_eq!(render_field(&form, "email"), "[csrf]\n[email]\n[honeypot]");
+}

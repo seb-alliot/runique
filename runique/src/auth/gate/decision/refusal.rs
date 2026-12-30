@@ -2,9 +2,8 @@
 //! right", "protected account" look the same from outside, so ids can't be
 //! enumerated; the reason only goes to the logs.
 //!
-//! A delete the database blocks because other rows still point at this one
-//! is the exception (`RefusalReason::LinkedRecords`). The sentence names
-//! neither those rows nor how many, and the caller's rights do not change it.
+//! A few refusals have a sentence of their own ([`Sentence`]): each tells its
+//! reader something they already see, or that the page must say.
 use crate::translation::t;
 
 #[derive(Debug)]
@@ -12,10 +11,28 @@ pub struct Refusal {
     /// Logged when the refusal is made; kept on the value for the tests only.
     #[cfg(test)]
     reason: RefusalReason,
-    /// Set only for [`RefusalReason::LinkedRecords`]. Production keeps this
-    /// flag rather than the reason, so the shown sentence can differ while
-    /// every other refusal stays indistinguishable.
-    linked: bool,
+    /// Production keeps the sentence rather than the reason, so that every
+    /// other refusal stays indistinguishable.
+    sentence: Sentence,
+}
+
+/// What a refusal says to the account that receives it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sentence {
+    /// The one answer of every other reason.
+    NotAllowed,
+    /// Names neither the rows that still point here nor how many; the
+    /// caller's rights do not change it.
+    LinkedRecords,
+    /// The actor manages the account and sees its groups.
+    StillManager,
+    /// The selector offers valid receivers alone: this answers a forged form
+    /// or a race, whatever the cause.
+    #[cfg(feature = "admin")]
+    UnsuitableReceiver,
+    /// A director reads who belongs to the group.
+    #[cfg(feature = "admin")]
+    RankedMembers,
 }
 
 /// Never shown to the user.
@@ -49,16 +66,53 @@ pub(crate) enum RefusalReason {
     /// A gated write handed the handler's transaction: the gate reads and
     /// writes through the connection only.
     InTransaction,
+    /// The account still answers for groups the actor can't take back.
+    StillManager,
+    /// A group handed to an account that can't receive it.
+    #[cfg(feature = "admin")]
+    UnsuitableReceiver,
+    /// A group with ranked members handed to an admin.
+    #[cfg(feature = "admin")]
+    RankedMembers,
+}
+
+impl RefusalReason {
+    const fn sentence(self) -> Sentence {
+        match self {
+            Self::LinkedRecords => Sentence::LinkedRecords,
+            Self::StillManager => Sentence::StillManager,
+            #[cfg(feature = "admin")]
+            Self::UnsuitableReceiver => Sentence::UnsuitableReceiver,
+            #[cfg(feature = "admin")]
+            Self::RankedMembers => Sentence::RankedMembers,
+            Self::NoRight
+            | Self::NotOwner
+            | Self::RankTooLow
+            | Self::RankNotWritable
+            | Self::LookupFailed
+            | Self::StaleRow
+            | Self::UnreadableTarget
+            | Self::WriteFailed
+            | Self::NotFound
+            | Self::NoReadableColumn
+            | Self::InTransaction => Sentence::NotAllowed,
+        }
+    }
 }
 
 impl Refusal {
     #[track_caller]
     pub(crate) fn new(reason: RefusalReason) -> Self {
         crate::log::auth::admin_action_refused(reason);
+        Self::already_logged(reason)
+    }
+
+    /// A refusal whose cause the caller has just logged on a line of its own.
+    pub(crate) const fn already_logged(reason: RefusalReason) -> Self {
         Self {
             #[cfg(test)]
             reason,
-            linked: matches!(reason, RefusalReason::LinkedRecords),
+            sentence: reason.sentence(),
         }
     }
 
@@ -67,14 +121,19 @@ impl Refusal {
         &self.reason
     }
 
-    /// The message shown. Every reason shares one sentence, except a delete
-    /// blocked by rows that still point here.
+    /// The message shown.
     pub fn message(&self) -> String {
-        if self.linked {
-            t(runique_i18n::keys::framework::forms::error::DELETE_LINKED).into_owned()
-        } else {
-            t(runique_i18n::keys::admin::access::error::ACTION_NOT_ALLOWED).into_owned()
-        }
+        use runique_i18n::keys::{admin, framework};
+        t(match self.sentence {
+            Sentence::NotAllowed => admin::access::error::ACTION_NOT_ALLOWED,
+            Sentence::LinkedRecords => framework::forms::error::DELETE_LINKED,
+            Sentence::StillManager => admin::access::error::STILL_MANAGER,
+            #[cfg(feature = "admin")]
+            Sentence::UnsuitableReceiver => admin::transfer::error::UNSUITABLE,
+            #[cfg(feature = "admin")]
+            Sentence::RankedMembers => admin::transfer::error::RANKED_MEMBERS,
+        })
+        .into_owned()
     }
 }
 

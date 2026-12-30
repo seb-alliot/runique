@@ -62,16 +62,10 @@ impl RuniqueLog {
         }
 
         // `DEBUG=true` has to let its channels through in production too.
-        let default = self.subscriber_level.as_deref().unwrap_or_else(|| {
-            if is_dev() || is_debug() {
-                "debug"
-            } else {
-                "warn"
-            }
-        });
-
-        let filter =
-            std::env::var("RUST_LOG").map_or_else(|_| EnvFilter::new(default), EnvFilter::new);
+        let filter = std::env::var("RUST_LOG").map_or_else(
+            |_| EnvFilter::new(self.default_filter(is_dev() || is_debug())),
+            EnvFilter::new,
+        );
 
         // Configured outputs, defaulting to a single stdout. The RUNIQUE_LOG_FILE
         // env var adds a file output at runtime (ops override, no recompile).
@@ -108,6 +102,27 @@ impl RuniqueLog {
             return Vec::new();
         }
         guards
+    }
+
+    /// The filter used without `RUST_LOG`: one level for everything, and the
+    /// one of `session.library` for `tower_sessions`, never louder than the
+    /// first. A `subscriber_level` that names targets is kept as written.
+    pub(super) fn default_filter(&self, verbose: bool) -> String {
+        let general =
+            self.subscriber_level
+                .as_deref()
+                .unwrap_or(if verbose { "debug" } else { "warn" });
+        let Ok(loudest) = general.parse::<LevelFilter>() else {
+            return general.to_owned();
+        };
+        let sessions = self
+            .session
+            .as_ref()
+            .and_then(|session| session.library)
+            .map_or(LevelFilter::WARN, LevelFilter::from_level)
+            .min(loudest);
+        // A target matches by prefix: `tower_sessions_core` is in it too.
+        format!("{general},tower_sessions={sessions}")
     }
 
     /// Builds one `fmt` layer per output plus the matching non-blocking file

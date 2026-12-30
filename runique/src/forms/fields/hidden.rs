@@ -15,6 +15,7 @@ use crate::{
     forms::{
         config::field_config::{FieldConfig, hidden},
         constants::FORM_NAME_KEY,
+        data::column_family::{is_integer, is_text},
         data::column_value::read_field,
         traits::form_field::FormField,
     },
@@ -94,12 +95,17 @@ field_base!(FormNameField);
 
 #[async_trait]
 impl FormField for FormNameField {
+    /// It names the form, it fills no column.
+    fn accepts_column(&self, _column: &sea_orm::sea_query::ColumnType) -> bool {
+        false
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         Ok(None)
     }
 
-    async fn validate(&mut self) -> bool {
-        true
+    async fn check(&mut self) -> Result<(), String> {
+        Ok(())
     }
 
     /// An empty name leaves `field.value` out of the context: the template
@@ -138,13 +144,18 @@ field_base!(HoneypotField);
 
 #[async_trait]
 impl FormField for HoneypotField {
+    /// It catches robots, it fills no column.
+    fn accepts_column(&self, _column: &sea_orm::sea_query::ColumnType) -> bool {
+        false
+    }
+
     /// A trap for bots: never stored.
     fn to_value(&self) -> Result<Option<Value>, String> {
         Ok(None)
     }
 
-    async fn validate(&mut self) -> bool {
-        true
+    async fn check(&mut self) -> Result<(), String> {
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -155,6 +166,14 @@ impl FormField for HoneypotField {
 
 #[async_trait]
 impl FormField for HiddenField {
+    /// Code sets a hidden value, not the user: any column a form can fill.
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        use sea_orm::sea_query::ColumnType as C;
+        is_text(column)
+            || is_integer(column)
+            || matches!(column, C::Uuid | C::Boolean | C::Decimal(_))
+    }
+
     /// Stored only when given a column: the CSRF token, say, never is.
     fn to_value(&self) -> Result<Option<Value>, String> {
         if self.base.column_type.is_none() {
@@ -167,29 +186,25 @@ impl FormField for HiddenField {
         )
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         // For a CSRF field, check that the value matches the expected one
         if self.base.name == "csrf_token"
             && let Some(expected) = &self.expected_value
         {
             if self.base.value.trim().is_empty() {
-                self.set_error(t(runique_i18n::keys::framework::csrf::error::MISSING).to_string());
-                return false;
+                return Err(t(runique_i18n::keys::framework::csrf::error::MISSING).to_string());
             }
 
             // ct_eq: constant-time comparison — prevents an attacker
             // guessing the token byte by byte via response time
             if !bool::from(self.base.value.as_bytes().ct_eq(expected.as_bytes())) {
-                self.set_error(t(runique_i18n::keys::framework::csrf::error::INVALID).to_string());
-                return false;
+                return Err(t(runique_i18n::keys::framework::csrf::error::INVALID).to_string());
             }
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

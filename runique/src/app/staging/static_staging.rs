@@ -5,7 +5,7 @@ use axum::http::HeaderValue;
 
 use crate::{
     config::static_files::resolve_media_root,
-    errors::types::build_error::{BuildError, CheckError, CheckReport},
+    errors::types::build_error::{BuildError, CheckError},
     translation::{t, tf},
 };
 //
@@ -100,42 +100,34 @@ impl StaticStaging {
             ("media_cache", &self.media_cache),
         ] {
             if HeaderValue::from_str(value).is_err() {
-                return Err(BuildError::check({
-                    let mut report = CheckReport::new();
-                    report.add(
-                        CheckError::new(
-                            label,
-                            tf(
-                                runique_i18n::keys::framework::build::error::CACHE_CONTROL_INVALID,
-                                &[&value],
-                            ),
-                        )
-                        .with_suggestion(t(
-                            runique_i18n::keys::framework::build::hint::CACHE_CONTROL_INVALID,
-                        )),
-                    );
-                    report
-                }));
+                return Err(BuildError::check(
+                    CheckError::new(
+                        label,
+                        tf(
+                            runique_i18n::keys::framework::build::error::CACHE_CONTROL_INVALID,
+                            &[&value],
+                        ),
+                    )
+                    .with_suggestion(t(
+                        runique_i18n::keys::framework::build::hint::CACHE_CONTROL_INVALID,
+                    )),
+                ));
             }
         }
         let media_root = resolve_media_root();
         std::fs::create_dir_all(&media_root).map_err(|e| {
-            BuildError::check({
-                let mut report = CheckReport::new();
-                report.add(
-                    CheckError::new(
-                        "MediaRoot",
-                        tf(
-                            runique_i18n::keys::framework::build::error::MEDIA_ROOT_UNUSABLE,
-                            &[media_root.to_string(), e.to_string()],
-                        ),
-                    )
-                    .with_suggestion(t(
-                        runique_i18n::keys::framework::build::hint::MEDIA_ROOT_UNUSABLE,
-                    )),
-                );
-                report
-            })
+            BuildError::check(
+                CheckError::new(
+                    "MediaRoot",
+                    tf(
+                        runique_i18n::keys::framework::build::error::MEDIA_ROOT_UNUSABLE,
+                        &[media_root.to_string(), e.to_string()],
+                    ),
+                )
+                .with_suggestion(t(
+                    runique_i18n::keys::framework::build::hint::MEDIA_ROOT_UNUSABLE,
+                )),
+            )
         })
     }
 

@@ -28,13 +28,23 @@ fn clear() {
 
 fn smtp_config() -> MailerConfig {
     MailerConfig {
-        backend: MailerBackend::Smtp,
-        host: "smtp.example".into(),
-        port: 587,
-        username: "user".into(),
-        password: "hunter2-secret".into(),
         from: "noreply@example.com".into(),
-        starttls: true,
+        backend: MailerBackend::Smtp(SmtpConfig {
+            host: "smtp.example".into(),
+            port: 587,
+            username: "user".into(),
+            password: "hunter2-secret".into(),
+            starttls: true,
+        }),
+    }
+}
+
+/// The SMTP server the environment names.
+fn smtp_from_env() -> (String, SmtpConfig) {
+    let config = MailerConfig::from_env().expect("a complete smtp configuration");
+    match config.backend {
+        MailerBackend::Smtp(smtp) => (config.from, smtp),
+        MailerBackend::Console => panic!("smtp was asked for"),
     }
 }
 
@@ -69,17 +79,18 @@ async fn from_env_reads_each_backend() {
         ("SMTP_USER", Some("user@example.com")),
         ("SMTP_PASS", Some("pw")),
     ]);
-    let smtp = MailerConfig::from_env().expect("smtp");
-    assert!(matches!(smtp.backend, MailerBackend::Smtp));
-    assert_eq!(
-        smtp.from, "user@example.com",
-        "From defaults to the SMTP user"
-    );
+    let (from, smtp) = smtp_from_env();
+    assert_eq!(from, "user@example.com", "From defaults to the SMTP user");
     assert_eq!(smtp.port, 587);
     assert!(smtp.starttls);
 
-    set(&[("SMTP_PORT", Some("465")), ("SMTP_STARTTLS", Some("false"))]);
-    let smtps = MailerConfig::from_env().unwrap();
+    // A backend nobody knows is smtp.
+    set(&[
+        ("EMAIL_BACKEND", Some("pigeon")),
+        ("SMTP_PORT", Some("465")),
+        ("SMTP_STARTTLS", Some("false")),
+    ]);
+    let (_, smtps) = smtp_from_env();
     assert_eq!(smtps.port, 465);
     assert!(!smtps.starttls);
     clear();
@@ -127,26 +138,25 @@ fn a_line_break_in_the_subject_is_refused() {
 
 #[tokio::test]
 async fn smtp_refuses_invalid_addresses_before_connecting() {
+    let MailerBackend::Smtp(smtp) = smtp_config().backend else {
+        unreachable!("smtp_config is an smtp configuration");
+    };
+    let refused = async |from: &str, email: Email| email.send_smtp(from, &smtp).await.unwrap_err();
+    let from = "noreply@example.com";
     let ok = || Email::new().to("ada@example.com").subject("s").text("b");
-    let err = |e: Email| async move { e.send_smtp(&smtp_config()).await.unwrap_err() };
-    assert!(err(ok().to("not an address")).await.contains("recipient"));
-    assert!(err(ok().reply_to("nope")).await.contains("Reply-To"));
-    let mut bad_from = smtp_config();
-    bad_from.from = "nope".into();
     assert!(
-        ok().send_smtp(&bad_from)
+        refused(from, ok().to("not an address"))
             .await
-            .unwrap_err()
-            .contains("sender")
+            .contains("recipient")
     );
+    assert!(
+        refused(from, ok().reply_to("nope"))
+            .await
+            .contains("Reply-To")
+    );
+    assert!(refused("nope", ok()).await.contains("sender"));
     let empty = Email::new().to("ada@example.com").subject("s");
-    assert!(
-        empty
-            .send_smtp(&smtp_config())
-            .await
-            .unwrap_err()
-            .contains("content")
-    );
+    assert!(refused(from, empty).await.contains("content"));
 }
 
 #[tokio::test]

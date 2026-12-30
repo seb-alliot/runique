@@ -3,105 +3,46 @@
 use serde::{Deserialize, Serialize};
 use tera::{Context, Tera};
 
-use crate::component::{Component, ComponentKey, Implicit, keys::component_key::sealed::Sealed};
+use crate::component::{
+    Component, ComponentKey, Implicit,
+    keys::component_key::{component_keys, entry},
+};
 use crate::translation::tf;
 
-/// A form component a project may replace, one per template and not per kind of
-/// field: `Text` also renders emails, passwords and textareas. The replacement
-/// takes the parameters of Runique's, or absorbs the ones it doesn't read with
-/// a last `...rest`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Field {
-    /// `form.component.text`: text, email, password, url, phone, textarea, rich text.
-    Text,
-    /// `form.component.number`: integer, float, decimal, percent, range.
-    Number,
-    /// `form.component.boolean`: a single checkbox.
-    Boolean,
-    /// `form.component.checkbox`: a group of checkboxes.
-    Checkbox,
-    /// `form.component.radio`: a group of radio buttons.
-    Radio,
-    /// `form.component.select`: a list, one or several choices.
-    Select,
-    /// `form.component.datetime`: date, time, date and time, duration.
-    Datetime,
-    /// `form.component.file`: file, media, binary.
-    File,
-    /// `form.component.color`.
-    Color,
-    /// `form.component.special`: slug, UUID, JSON, IP address.
-    Special,
-    /// `form.component.errors`: the errors of the form itself, above its fields.
-    Errors,
-}
-
-/// The file `templates/form/<folder>/<name>.html`, whose path gives the name
-/// `form.<folder>.<name>`; `$file` is the name it had before.
-macro_rules! form_component {
-    ($folder:literal, $name:literal, $key:expr, $file:literal) => {
-        Component {
-            name: concat!("form.", $folder, ".", $name),
-            key: $key,
-            file: Some($file),
-            content: include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/templates/form/",
-                $folder,
-                "/",
-                $name,
-                ".html"
-            )),
-            implicit,
-        }
-    };
+component_keys! {
+    /// A form component a project may replace, one per template and not per kind of
+    /// field: `Text` also renders emails, passwords and textareas. The replacement
+    /// takes the parameters of Runique's, or absorbs the ones it doesn't read with
+    /// a last `...rest`.
+    Field in "form" / "component" {
+        /// text, email, password, url, phone, textarea, rich text.
+        Text => "text" was "base_string.html",
+        /// integer, float, decimal, percent, range.
+        Number => "number" was "base_number.html",
+        /// a single checkbox.
+        Boolean => "boolean" was "base_boolean.html",
+        /// a group of checkboxes.
+        Checkbox => "checkbox" was "base_checkbox.html",
+        /// a group of radio buttons.
+        Radio => "radio" was "base_radio.html",
+        /// a list, one or several choices.
+        Select => "select" was "base_select.html",
+        /// date, time, date and time, duration.
+        Datetime => "datetime" was "base_datetime.html",
+        /// file, media, binary.
+        File => "file" was "base_file.html",
+        /// a color picker.
+        Color => "color" was "base_color.html",
+        /// slug, UUID, JSON, IP address.
+        Special => "special" was "base_special.html",
+        /// the errors of the form itself, above its fields.
+        Errors => "errors" was "form_errors.html",
+    }
 }
 
 /// None: a field is rendered from Rust, every value passed.
 fn implicit(_: &str) -> Option<Implicit> {
     None
-}
-
-/// A component a project may replace, under `Field::$variant`.
-macro_rules! open {
-    ($name:literal, $variant:ident, $file:literal) => {
-        form_component!(
-            "component",
-            $name,
-            Some(concat!(
-                "component::keys::form::Field::",
-                stringify!($variant)
-            )),
-            $file
-        )
-    };
-}
-
-/// A component kept closed.
-macro_rules! closed {
-    ($name:literal, $file:literal) => {
-        form_component!("internal", $name, None, $file)
-    };
-}
-
-impl Sealed for Field {}
-
-impl ComponentKey for Field {
-    fn component(self) -> Component {
-        match self {
-            Field::Text => open!("text", Text, "base_string.html"),
-            Field::Number => open!("number", Number, "base_number.html"),
-            Field::Boolean => open!("boolean", Boolean, "base_boolean.html"),
-            Field::Checkbox => open!("checkbox", Checkbox, "base_checkbox.html"),
-            Field::Radio => open!("radio", Radio, "base_radio.html"),
-            Field::Select => open!("select", Select, "base_select.html"),
-            Field::Datetime => open!("datetime", Datetime, "base_datetime.html"),
-            Field::File => open!("file", File, "base_file.html"),
-            Field::Color => open!("color", Color, "base_color.html"),
-            Field::Special => open!("special", Special, "base_special.html"),
-            Field::Errors => open!("errors", Errors, "form_errors.html"),
-        }
-    }
 }
 
 /// What renders a field: a component a project may replace, one kept closed
@@ -120,30 +61,45 @@ pub(crate) enum FieldKey {
 pub(in crate::component) const CSRF_TEMPLATE: &str = "csrf.html";
 
 impl FieldKey {
-    pub(crate) const ALL: [FieldKey; 15] = [
-        FieldKey::Open(Field::Text),
-        FieldKey::Open(Field::Number),
-        FieldKey::Open(Field::Boolean),
-        FieldKey::Open(Field::Checkbox),
-        FieldKey::Open(Field::Radio),
-        FieldKey::Open(Field::Select),
-        FieldKey::Open(Field::Datetime),
-        FieldKey::Open(Field::File),
-        FieldKey::Open(Field::Color),
-        FieldKey::Open(Field::Special),
-        FieldKey::Open(Field::Errors),
+    const NOT_REPLACEABLE: [FieldKey; 4] = [
         FieldKey::Hidden,
         FieldKey::Honeypot,
         FieldKey::FormName,
         FieldKey::Csrf,
     ];
 
+    pub(crate) fn all() -> impl Iterator<Item = FieldKey> {
+        Field::ALL
+            .iter()
+            .copied()
+            .map(FieldKey::Open)
+            .chain(Self::NOT_REPLACEABLE)
+    }
+
     fn component(self) -> Option<Component> {
         match self {
             FieldKey::Open(field) => Some(field.component()),
-            FieldKey::Hidden => Some(closed!("hidden", "base_hidden.html")),
-            FieldKey::Honeypot => Some(closed!("honeypot", "base_honeypot.html")),
-            FieldKey::FormName => Some(closed!("form_name", "base_form_name.html")),
+            FieldKey::Hidden => Some(entry!(
+                "form",
+                "internal",
+                "hidden",
+                None,
+                Some("base_hidden.html")
+            )),
+            FieldKey::Honeypot => Some(entry!(
+                "form",
+                "internal",
+                "honeypot",
+                None,
+                Some("base_honeypot.html")
+            )),
+            FieldKey::FormName => Some(entry!(
+                "form",
+                "internal",
+                "form_name",
+                None,
+                Some("base_form_name.html")
+            )),
             FieldKey::Csrf => None,
         }
     }
@@ -173,19 +129,16 @@ impl TryFrom<String> for FieldKey {
     type Error = String;
 
     fn try_from(name: String) -> Result<Self, Self::Error> {
-        Self::ALL
-            .into_iter()
-            .find(|key| key.name() == name)
-            .ok_or_else(|| {
-                tf(
-                    runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
-                    &[&name],
-                )
-            })
+        Self::all().find(|key| key.name() == name).ok_or_else(|| {
+            tf(
+                runique_i18n::keys::framework::forms::error::TEMPLATE_MISSING,
+                &[&name],
+            )
+        })
     }
 }
 
 /// Every component of the theme.
 pub(in crate::component) fn components() -> impl Iterator<Item = Component> {
-    FieldKey::ALL.into_iter().filter_map(FieldKey::component)
+    FieldKey::all().filter_map(FieldKey::component)
 }

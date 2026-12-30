@@ -13,26 +13,32 @@ use crate::{
 /// Tera `{% link %}` function: resolves a named route to its URL, substituting
 /// `{param}` placeholders from the given kwargs and appending a `?query` string
 /// built from a `query` kwarg (raw string or object).
+///
+/// On a site of several languages, a `{lang}` left out of the tag is the
+/// language being answered.
 pub struct LinkFunction {
-    pub url_registry: ARlockmap,
+    url_registry: ARlockmap,
+    site: Option<Arc<SiteLangs>>,
+}
+
+impl LinkFunction {
+    /// The links of the routes in `url_registry`.
+    pub fn new(url_registry: ARlockmap) -> Self {
+        Self {
+            url_registry,
+            site: None,
+        }
+    }
+
+    /// The same, for a site of several languages when `site` names them.
+    pub(crate) fn for_site(self, site: Option<Arc<SiteLangs>>) -> Self {
+        Self { site, ..self }
+    }
 }
 
 impl Function<TeraResult<String>> for LinkFunction {
     fn call(&self, kwargs: Kwargs, _: &State) -> TeraResult<String> {
-        link_function(&kwargs, &self.url_registry, None)
-    }
-}
-
-/// [`LinkFunction`] on a site of several languages: a `{lang}` left out of the
-/// tag is the language being answered.
-pub(crate) struct LangLinkFunction {
-    pub url_registry: ARlockmap,
-    pub site: Arc<SiteLangs>,
-}
-
-impl Function<TeraResult<String>> for LangLinkFunction {
-    fn call(&self, kwargs: Kwargs, _: &State) -> TeraResult<String> {
-        link_function(&kwargs, &self.url_registry, Some(&self.site))
+        link_function(&kwargs, &self.url_registry, self.site.as_deref())
     }
 }
 

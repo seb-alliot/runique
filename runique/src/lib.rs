@@ -262,7 +262,6 @@ pub mod prelude {
                 choice::{ChoiceField, ChoiceOption},
                 datetime::DateTimeField,
                 file::FileField,
-                generic::{GeneratedField, GenericField},
                 hidden::HiddenField,
                 media::MediaField,
                 number::NumericField,

@@ -6,7 +6,7 @@ use axum::{
     extract::Extension,
     http::{
         HeaderMap, HeaderValue, Method, Request, StatusCode, Uri,
-        header::{CONTENT_TYPE, HeaderName, RETRY_AFTER},
+        header::{CONTENT_SECURITY_POLICY, CONTENT_TYPE, RETRY_AFTER, STRICT_TRANSPORT_SECURITY},
     },
     middleware::Next,
     response::Response,
@@ -24,7 +24,7 @@ use crate::{
         ErrorContext, ErrorType, FrameworkTooLarge, RequestSnapshot, RuniqueError,
         debug_templates_dirs,
     },
-    security::csrf::CsrfToken,
+    security::{csrf::CsrfToken, headers::fixed_headers::set_common_headers},
     translation::t,
 };
 
@@ -170,7 +170,7 @@ async fn answer(engine: AEngine, request: Request<Body>, next: Next) -> Response
         }
         _ => {
             let error_ctx = build_error_context(
-                &response,
+                &mut response,
                 &snapshot_of(&method, &uri, &headers),
                 &tera,
                 debug_templates_dirs(&config),
@@ -204,55 +204,35 @@ fn is_json(response: &Response) -> bool {
     format == "application/json" || format.ends_with("+json")
 }
 
-/// Builds the `ErrorContext` from the response
+/// What the error page shows: the context or the error the response carries,
+/// else its status alone.
 fn build_error_context(
-    response: &Response,
-    request_snapshot: &RequestSnapshot,
+    response: &mut Response,
+    request: &RequestSnapshot,
     tera: &Tera,
     templates_dirs: &[String],
 ) -> ErrorContext {
-    let error_context_from_app = response.extensions().get::<Arc<ErrorContext>>().cloned();
-    let error_runique = response
-        .extensions()
-        .get::<Arc<RuniqueError>>()
-        .map(|err| (**err).clone());
-
-    if let Some(ctx) = error_context_from_app {
-        crate::log::errors::error_with_context(
-            &request_snapshot.method,
-            &request_snapshot.path,
-            &ctx.error_type,
-        );
-
-        let mut ctx = (*ctx).clone();
-        if ctx.request_info.is_none() {
-            ctx = ctx.with_request_snapshot(request_snapshot);
-        }
-        return ctx;
+    if let Some(ctx) = response.extensions_mut().remove::<Arc<ErrorContext>>() {
+        crate::log::errors::error_with_context(&request.method, &request.path, &ctx.error_type);
+        let ctx = Arc::unwrap_or_clone(ctx);
+        return match ctx.request_info {
+            Some(_) => ctx,
+            None => ctx.with_request_snapshot(request),
+        };
+    }
+    if let Some(err) = response.extensions().get::<Arc<RuniqueError>>() {
+        log_runique_error(err, request);
+        return ErrorContext::from_runique_error(err, Some(request), Some((tera, templates_dirs)));
     }
 
-    if let Some(err) = error_runique {
-        log_runique_error(&err, request_snapshot);
-        return ErrorContext::from_runique_error(
-            &err,
-            Some(&request_snapshot.path),
-            Some(request_snapshot),
-            None,
-            Some(tera),
-            templates_dirs,
-        );
-    }
-
-    // No explicit error, create a basic context
-    if response.status() == StatusCode::NOT_FOUND {
-        ErrorContext::not_found(&request_snapshot.path).with_request_snapshot(request_snapshot)
-    } else {
-        ErrorContext::generic(
-            response.status(),
+    let ctx = match response.status() {
+        StatusCode::NOT_FOUND => ErrorContext::not_found(&request.path),
+        status => ErrorContext::generic(
+            status,
             &t(runique_i18n::keys::framework::app::error::INTERNAL_OCCURRED),
-        )
-        .with_request_snapshot(request_snapshot)
-    }
+        ),
+    };
+    ctx.with_request_snapshot(request)
 }
 
 /// Logs Runique error according to its severity
@@ -280,31 +260,21 @@ pub(super) fn log_runique_error(err: &RuniqueError, request_snapshot: &RequestSn
     }
 }
 
-pub(super) fn inject_security_headers(headers: &mut HeaderMap, config: &RuniqueConfig) {
-    let headers_to_add = [
-        (
-            "content-security-policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
-        ),
-        ("x-content-type-options", "nosniff"),
-        ("x-frame-options", "DENY"),
-        ("referrer-policy", "strict-origin-when-cross-origin"),
-    ];
+/// Policy of an error page: nothing from outside the site, no inline script.
+const ERROR_PAGE_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';";
 
-    for (key, value) in headers_to_add {
-        if let (Ok(name), Ok(val)) = (
-            HeaderName::from_bytes(key.as_bytes()),
-            HeaderValue::from_str(value),
-        ) {
-            headers.insert(name, val);
-        }
-    }
+pub(super) fn inject_security_headers(headers: &mut HeaderMap, config: &RuniqueConfig) {
+    headers.insert(
+        CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(ERROR_PAGE_CSP),
+    );
+    set_common_headers(headers);
 
     // HSTS is gated and configurable (same source as the rest of the framework).
     if let Some(hsts) = config.server.tls.hsts_header_value()
         && let Ok(val) = HeaderValue::from_str(&hsts)
     {
-        headers.insert(HeaderName::from_static("strict-transport-security"), val);
+        headers.insert(STRICT_TRANSPORT_SECURITY, val);
     }
 }
 

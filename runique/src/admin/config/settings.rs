@@ -10,6 +10,7 @@ use crate::{
 /// Configuration for the admin panel: route prefix, branding, page sizes and
 /// the security of its login (rate limiting, login guard). What its pages show
 /// is changed on the builder, by `with_component` and `with_block`.
+#[derive(Clone)]
 pub struct AdminConfig {
     /// Prefix for admin routes (default: "/admin")
     pub prefix: String,
@@ -51,24 +52,6 @@ pub struct AdminConfig {
 
     /// Per-account brute-force protection on admin login (optional).
     pub login_guard: Option<Arc<LoginGuard>>,
-}
-
-impl Clone for AdminConfig {
-    fn clone(&self) -> Self {
-        Self {
-            prefix: self.prefix.clone(),
-            site_title: self.site_title.clone(),
-            view_site_url: self.view_site_url.clone(),
-            enabled: self.enabled,
-            page_size: self.page_size,
-            filter_size: self.filter_size,
-            search_max_len: self.search_max_len,
-            reset_link: self.reset_link.clone(),
-            resource_order: self.resource_order.clone(),
-            rate_limiter: self.rate_limiter.clone(),
-            login_guard: self.login_guard.clone(),
-        }
-    }
 }
 
 impl std::fmt::Debug for AdminConfig {

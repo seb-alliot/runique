@@ -6,7 +6,11 @@ use serde_json::{Value, json};
 use crate::{
     aliases::ATera,
     component::keys::form::Field,
-    forms::{config::field_config::FieldConfig, traits::form_field::FormField},
+    forms::{
+        config::field_config::FieldConfig,
+        data::column_family::{is_integer, is_text},
+        traits::form_field::FormField,
+    },
     translation::{t, tf},
 };
 
@@ -91,8 +95,45 @@ impl ChoiceField {
 options_builder!(ChoiceField);
 field_base!(ChoiceField, label, required);
 
+/// The first of the comma-separated values of `sent` that isn't a choice.
+fn unknown_choice<'v>(choices: &[ChoiceOption], sent: &'v str) -> Option<&'v str> {
+    sent.split(',')
+        .map(str::trim)
+        .find(|value| !choices.iter().any(|c| c.value == *value))
+}
+
+/// Refuses a value that isn't one of `choices`; empty is no choice.
+fn check_one(choices: &[ChoiceOption], sent: &str) -> Result<(), String> {
+    if sent.is_empty() || choices.iter().any(|c| c.value == sent) {
+        return Ok(());
+    }
+    Err(t(runique_i18n::keys::framework::forms::error::CHOICE_INVALID).into_owned())
+}
+
+/// Refuses a list naming a value that isn't one of `choices`.
+fn check_each(choices: &[ChoiceOption], sent: &str) -> Result<(), String> {
+    match unknown_choice(choices, sent) {
+        Some(unknown) if !sent.is_empty() => Err(tf(
+            runique_i18n::keys::framework::forms::error::CHOICE_INVALID_VALUE,
+            &[unknown],
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// An enum's stored value: text, an integer, or a native Postgres enum.
+fn takes_a_choice(column: &sea_orm::sea_query::ColumnType) -> bool {
+    is_text(column)
+        || is_integer(column)
+        || matches!(column, sea_orm::sea_query::ColumnType::Enum { .. })
+}
+
 #[async_trait]
 impl FormField for ChoiceField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        takes_a_choice(column)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
@@ -109,36 +150,14 @@ impl FormField for ChoiceField {
         select_only(&mut self.choices, &selected);
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::SELECT_REQUIRED) {
-            return false;
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::SELECT_REQUIRED)?;
+        let sent = self.base.value.trim();
+        match self.multiple {
+            true => check_each(&self.choices, sent),
+            false => check_one(&self.choices, sent),
         }
-        let val = self.base.value.trim();
-
-        if !val.is_empty() && self.multiple {
-            // Every selected value must be one of the choices, not the joined string.
-            for selected in val.split(',').map(str::trim) {
-                if !self.choices.iter().any(|c| c.value == selected) {
-                    self.set_error(tf(
-                        runique_i18n::keys::framework::forms::error::CHOICE_INVALID_VALUE,
-                        &[selected],
-                    ));
-                    return false;
-                }
-            }
-        } else if !val.is_empty() {
-            // Check that the value exists in the choices
-            let valid = self.choices.iter().any(|c| c.value == val);
-            if !valid {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::CHOICE_INVALID).to_string(),
-                );
-                return false;
-            }
-        }
-
-        self.clear_error();
-        true
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -172,6 +191,10 @@ field_base!(RadioField, label, required);
 
 #[async_trait]
 impl FormField for RadioField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        takes_a_choice(column)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
@@ -181,24 +204,10 @@ impl FormField for RadioField {
         select_only(&mut self.choices, &[value.trim()]);
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::SELECT_REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            let valid = self.choices.iter().any(|c| c.value == val);
-            if !valid {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::CHOICE_INVALID).to_string(),
-                );
-                return false;
-            }
-        }
-
-        self.clear_error();
-        true
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::SELECT_REQUIRED)?;
+        check_one(&self.choices, self.base.value.trim())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -239,6 +248,11 @@ field_base!(CheckboxField, label, required);
 
 #[async_trait]
 impl FormField for CheckboxField {
+    /// A list lives in a table of its own: no column holds one.
+    fn accepts_column(&self, _column: &sea_orm::sea_query::ColumnType) -> bool {
+        false
+    }
+
     /// A list of choices lives in a table of its own, not in a column.
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         Ok(None)
@@ -251,28 +265,10 @@ impl FormField for CheckboxField {
         select_only(&mut self.choices, &selected);
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::CHECKBOX_REQUIRED) {
-            return false;
-        }
-        let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Check that all selected values exist
-            let selected_values: Vec<&str> = val.split(',').map(|s| s.trim()).collect();
-            for sel_val in selected_values {
-                if !self.choices.iter().any(|c| c.value == sel_val) {
-                    self.set_error(tf(
-                        runique_i18n::keys::framework::forms::error::CHOICE_INVALID_VALUE,
-                        &[sel_val],
-                    ));
-                    return false;
-                }
-            }
-        }
-
-        self.set_error("".into());
-        true
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::CHECKBOX_REQUIRED)?;
+        check_each(&self.choices, self.base.value.trim())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

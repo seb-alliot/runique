@@ -1,11 +1,11 @@
 //! The routes of the model pages.
 use std::sync::Arc;
 
-use axum::{Extension, Router, routing::get};
+use axum::{Extension, Router, middleware, routing::get};
 
 use super::{AdminPaths, account, crud, history, permission};
 use crate::{
-    admin::{builder::site::AdminSite, constants::route_names},
+    admin::{builder::site::AdminSite, constants::route_names, error::refused_to_dashboard},
     urlpatterns,
 };
 
@@ -29,6 +29,7 @@ pub(crate) fn refonte_router(paths: &AdminPaths, site: Arc<AdminSite>) -> Router
         &paths.edit => get(crud::edit::edit_view).post(crud::edit::edit_view), name = route_names::EDIT,
     }
     .into_router()
+    .route_layer(middleware::from_fn(refused_to_dashboard))
     .layer(Extension(site))
 }
 

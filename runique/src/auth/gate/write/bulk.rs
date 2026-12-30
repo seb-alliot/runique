@@ -1,21 +1,20 @@
 //! `bulk_as`: one change on several rows, in one transaction with its history.
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DbErr, IntoActiveModel, Iterable, PrimaryKeyToColumn,
-    TransactionTrait, Value,
+    ActiveModelTrait, ColumnTrait, Iterable, PrimaryKeyToColumn, TransactionTrait, Value,
 };
 
 use super::{
     guarded_write,
-    save::{refused, summary, trace_entry},
+    save::{summary, trace_entry},
 };
 use crate::auth::gate::{
+    GateError,
     account::handover::{admins_keep_a_director, deactivates, keeps_manager, may_lose_a_director},
     decision::{
         check::{GateCtx, authorize_row},
-        operation::{AdminOperation, Delete, Update},
+        operation::{Delete, Update, WritesRow},
         proof::Authorized,
-        refusal::{Refusal, RefusalReason},
-        rights::Crud,
+        refusal::RefusalReason,
     },
 };
 use crate::utils::PkOf;
@@ -43,11 +42,7 @@ pub(crate) async fn bulk_as<E: ModelMeta>(
     ids: &[PkOf<E>],
     change: &BulkChange<E>,
     db: &ADb,
-) -> Result<u64, DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<u64, GateError> {
     let gate = GateCtx { db, user };
     let batch = uuid::Uuid::new_v4().to_string();
     // Every proof before the transaction: a proof may read the row on its
@@ -57,6 +52,13 @@ where
         BulkChange::Set(col, value) => {
             may_set_column::<E>(user, col)?;
             let proofs = proofs::<Update, E>(&gate, ids).await?;
+            let rights = user.rights_on(E::KEY);
+            if !proofs
+                .iter()
+                .all(|p| rights.columns_of(p.is_own_row()).can_update(col.json_key()))
+            {
+                return Err(RefusalReason::NoRight.into());
+            }
             set_on_rows(&gate, ids, proofs, (*col, value.clone()), &batch).await?;
         }
         BulkChange::Delete => {
@@ -67,33 +69,29 @@ where
     Ok(ids.len() as u64)
 }
 
-/// The same floor as a form: a secret, the key, a column not ticked for
-/// update, the owner through `_own` alone.
-fn may_set_column<E: ModelMeta>(user: &CurrentUser, col: &E::Column) -> Result<(), DbErr> {
+/// The same floor as a form: a secret, the key, a column no row lets the
+/// account update, the owner through `_own` alone.
+fn may_set_column<E: ModelMeta>(user: &CurrentUser, col: &E::Column) -> Result<(), GateError> {
     let rights = user.rights_on(E::KEY);
     let name = col.json_key();
     if E::SECRET.iter().any(|s| s.json_key() == name)
         || E::PrimaryKey::iter().any(|k| k.into_column().json_key() == name)
-        || !rights.columns.can_update(name)
-        || (!rights.crud.has(Crud::Update) && E::OWNER.is_some_and(|o| o.json_key() == name))
+        || !rights.own_columns.can_update(name)
+        || (!rights.columns.can_update(name) && E::OWNER.is_some_and(|o| o.json_key() == name))
     {
-        return Err(refused(Refusal::new(RefusalReason::NoRight)));
+        return Err(RefusalReason::NoRight.into());
     }
     Ok(())
 }
 
 /// The gate's proof for each row, in the order of `ids`.
-async fn proofs<Op: AdminOperation, E: ModelMeta>(
+async fn proofs<Op: WritesRow, E: ModelMeta>(
     gate: &GateCtx<'_>,
     ids: &[PkOf<E>],
-) -> Result<Vec<Authorized<Op, E>>, DbErr> {
+) -> Result<Vec<Authorized<Op, E>>, GateError> {
     let mut proofs = Vec::with_capacity(ids.len());
     for id in ids {
-        proofs.push(
-            authorize_row::<Op, E>(gate, id.clone())
-                .await
-                .map_err(refused)?,
-        );
+        proofs.push(authorize_row::<Op, E>(gate, id.clone()).await?);
     }
     Ok(proofs)
 }
@@ -104,11 +102,7 @@ async fn set_on_rows<E: ModelMeta>(
     proofs: Vec<Authorized<Update, E>>,
     (col, value): (E::Column, Value),
     batch: &str,
-) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<(), GateError> {
     let GateCtx { db, user } = *gate;
     let mut model = <E::ActiveModel as ActiveModelTrait>::default();
     model.try_set(col, value)?;
@@ -118,20 +112,18 @@ where
     let mut entries = Vec::with_capacity(ids.len());
     for (id, proof) in ids.iter().zip(proofs) {
         let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
-            return Err(refused(Refusal::new(RefusalReason::NotFound)));
+            return Err(RefusalReason::NotFound.into());
         };
         keeps_manager::<E, _>(&txn, user, &old, leaves).await?;
         let summary = summary::<E>(&old, &model, &[]);
-        guarded_write::update(proof, model.clone(), &txn)
-            .await
-            .map_err(refused)?;
+        guarded_write::update(proof, model.clone(), &txn).await?;
         entries.push(trace_entry::<E>(user, &old, "update", summary, Some(batch)));
     }
     insert_rows(&txn, entries).await?;
     if at_risk {
         admins_keep_a_director(&txn).await?;
     }
-    txn.commit().await
+    Ok(txn.commit().await?)
 }
 
 async fn delete_rows<E: ModelMeta>(
@@ -139,26 +131,22 @@ async fn delete_rows<E: ModelMeta>(
     ids: &[PkOf<E>],
     proofs: Vec<Authorized<Delete, E>>,
     batch: &str,
-) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<(), GateError> {
     let GateCtx { db, user } = *gate;
     let txn = db.begin().await?;
     let at_risk = may_lose_a_director::<E, _>(&txn, true).await?;
     let mut entries = Vec::with_capacity(ids.len());
     for (id, proof) in ids.iter().zip(proofs) {
         let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
-            return Err(refused(Refusal::new(RefusalReason::NotFound)));
+            return Err(RefusalReason::NotFound.into());
         };
         keeps_manager::<E, _>(&txn, user, &old, true).await?;
-        guarded_write::delete(proof, &txn).await.map_err(refused)?;
+        guarded_write::delete(proof, &txn).await?;
         entries.push(trace_entry::<E>(user, &old, "delete", None, Some(batch)));
     }
     insert_rows(&txn, entries).await?;
     if at_risk {
         admins_keep_a_director(&txn).await?;
     }
-    txn.commit().await
+    Ok(txn.commit().await?)
 }

@@ -2,7 +2,7 @@
 use image::{ImageFormat, ImageReader};
 use tokio::{fs::File, io::AsyncReadExt};
 
-use super::upload::{AllowedExtensions, Upload, cleanup_files, upload_builder, upload_form_field};
+use super::upload::{AllowedExtensions, Upload, refuse_files, upload_builder, upload_form_field};
 use crate::{
     aliases::ATera,
     component::keys::form::Field,
@@ -178,6 +178,19 @@ impl MediaField {
         }
         Ok(())
     }
+
+    /// Whether the file is what the field takes, read from its bytes.
+    async fn check_content(&self, filename: &str) -> Result<(), String> {
+        let refusal = match self.media_type {
+            MediaType::Image => return self.check_image(filename).await,
+            MediaType::Audio => runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO,
+            MediaType::Video => runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO,
+        };
+        match has_audio_or_video_signature(filename, self.media_type).await {
+            true => Ok(()),
+            false => Err(t(refusal).into_owned()),
+        }
+    }
 }
 
 upload_builder!(MediaField);
@@ -210,39 +223,15 @@ upload_form_field!(
     MediaField,
     crate::log::forms::media_field_value_not_staged,
     {
-        async fn validate(&mut self) -> bool {
-            let check = self.upload.check(&self.base).await;
-            let files = match crate::forms::fields::upload::files_or_answer(self, check) {
-                Ok(files) => files,
-                Err(answer) => return answer,
-            };
-
+        async fn check(&mut self) -> Result<(), String> {
+            let files = self.upload.check(&mut self.base).await?;
             for filename in &files {
-                let refused = match self.media_type {
-                    MediaType::Image => self.check_image(filename).await.err(),
-                    MediaType::Audio => (!has_audio_or_video_signature(filename, MediaType::Audio)
-                        .await)
-                        .then(|| {
-                            t(runique_i18n::keys::framework::forms::error::FILE_INVALID_AUDIO)
-                                .into_owned()
-                        }),
-                    MediaType::Video => (!has_audio_or_video_signature(filename, MediaType::Video)
-                        .await)
-                        .then(|| {
-                            t(runique_i18n::keys::framework::forms::error::FILE_INVALID_VIDEO)
-                                .into_owned()
-                        }),
-                };
-                if let Some(msg) = refused {
-                    cleanup_files(&files).await;
-                    self.base.value.clear();
-                    self.set_error(msg);
-                    return false;
+                if let Err(message) = self.check_content(filename).await {
+                    refuse_files(&mut self.base, &files).await;
+                    return Err(message);
                 }
             }
-
-            self.clear_error();
-            true
+            Ok(())
         }
 
         fn render(&self, tera: &ATera) -> Result<String, String> {

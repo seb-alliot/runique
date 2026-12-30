@@ -39,6 +39,8 @@ fn trace_or_is_never_silent_even_when_category_disabled() {
     assert!(r.trace_or(None, Level::WARN, "floored ctx").is_none());
     assert!(logs_contain("floored ctx"));
     assert!(logs_contain("floor me"));
+    assert!(logs_contain("trace_ext.rs"), "the place of the caller");
+    assert!(!logs_contain("src/log/trace_ext.rs"));
 }
 
 #[traced_test]
@@ -48,6 +50,8 @@ fn trace_or_default_returns_default_and_logs() {
     assert_eq!(r.trace_or_default(Some(Level::INFO), "to default"), 0);
     assert!(logs_contain("to default"));
     assert!(logs_contain("bad value"));
+    assert!(logs_contain("trace_ext.rs"), "the place of the caller");
+    assert!(!logs_contain("src/log/trace_ext.rs"));
 }
 
 #[traced_test]

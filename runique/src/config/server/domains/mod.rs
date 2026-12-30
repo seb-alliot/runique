@@ -2,12 +2,14 @@
 mod domains_config;
 pub use domains_config::DomainsConfig;
 
+pub mod cidr;
 pub mod host_config;
 pub mod host_policy;
 mod linked_hosts;
 pub mod trusted_proxies;
 pub mod trusted_proxies_config;
 
+pub use cidr::Cidr;
 pub use host_config::HostConfig;
 pub use host_policy::HostPolicy;
 pub(crate) use linked_hosts::LinkedHosts;

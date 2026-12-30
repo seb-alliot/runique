@@ -69,8 +69,8 @@ fn violates_primary_key(err: &sea_orm::DbErr) -> bool {
 impl Forms {
     /// Translates a database error into a user-facing form error.
     ///
-    /// A `DbErr::Custom` is a sentence already chosen by the caller (`written`
-    /// shows those as they are): it is stored unchanged. A driver error is
+    /// A `DbErr::Custom` is a sentence the application chose, in a
+    /// `before_save` for instance: it is stored unchanged. A driver error is
     /// classed from SQLx. A unique violation lands on the named field when
     /// the message or the constraint gives the column; every other class is
     /// one global sentence. The engine text is logged, never shown. Without

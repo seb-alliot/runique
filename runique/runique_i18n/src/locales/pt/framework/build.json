@@ -122,6 +122,7 @@
   },
   "log": {
     "debug_in_prod": "DEBUG=true em produção: todos os visitantes veem as páginas de erro detalhadas e todos os canais de log estão ligados: os registos contêm o que os visitantes escrevem nos formulários (exceto palavras-passe). Desligue assim que o problema for encontrado",
+    "proxies_refused": "with_trusted_proxies: estes valores não são nem um endereço IP nem um intervalo (endereço/prefixo), são ignorados",
     "prune_failed": "falha da limpeza de direitos órfãos: podem restar permissões obsoletas",
     "locales_missing": "traduções do projeto, idioma «{}»: {} mensagem(ns) do Runique não traduzida(s) ({}), mostradas no idioma de recurso",
     "locales_unknown": "traduções do projeto, idioma «{}»: chave(s) que o Runique não conhece num dos seus temas, sem efeito: {}",

@@ -8,15 +8,7 @@ macro_rules! impl_form_access {
             <Self as $crate::forms::traits::runique_form::RuniqueForm>::customize(form);
             <Self as $crate::forms::traits::model_form::ModelForm>::enforce_schema_limits(form);
         }
-        fn from_form(form: $crate::forms::Forms) -> Self {
-            Self { form }
-        }
-        fn forms(&self) -> &$crate::forms::Forms {
-            &self.form
-        }
-        fn forms_mut(&mut self) -> &mut $crate::forms::Forms {
-            &mut self.form
-        }
+        $crate::impl_form_access!();
     };
     () => {
         fn from_form(form: $crate::forms::Forms) -> Self {

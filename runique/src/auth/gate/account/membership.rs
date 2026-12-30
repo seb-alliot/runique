@@ -8,7 +8,7 @@ use sea_orm::{
 };
 
 use super::rights_grid::may_set_group;
-use crate::auth::gate::decision::refusal::{Refusal, RefusalReason};
+use crate::auth::gate::{GateError, decision::refusal::RefusalReason};
 use crate::{
     aliases::ADb,
     auth::{
@@ -19,10 +19,6 @@ use crate::{
     },
     schema::pk_type::{Pk, copy_pk},
 };
-
-fn refused(reason: RefusalReason) -> DbErr {
-    DbErr::Custom(Refusal::new(reason).message())
-}
 
 /// The groups `actor` manages, by name: every one for the superuser and a
 /// director, those he answers for and may set for a delegated admin.
@@ -60,19 +56,19 @@ pub(crate) async fn set_memberships(
     target: Pk,
     wanted: &[i32],
     db: &ADb,
-) -> Result<(), DbErr> {
+) -> Result<(), GateError> {
     let txn = db.begin().await?;
     let Some(account) = user::Entity::find_by_id(copy_pk(&target)).one(&txn).await? else {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     };
     if !may_set_memberships(actor, &account) {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     }
     let managed = managed_groups(actor, &txn).await?;
     let managed_ids: HashSet<i32> = managed.iter().map(|g| g.id).collect();
     let wanted: HashSet<i32> = wanted.iter().copied().collect();
     if !wanted.is_subset(&managed_ids) {
-        return Err(refused(RefusalReason::NoRight));
+        return Err(RefusalReason::NoRight.into());
     }
     if Rank::from(&account) != Rank::Member {
         let managers: Vec<Pk> = managed
@@ -87,7 +83,7 @@ pub(crate) async fn set_memberships(
             .await?
             .is_some();
         if admin_answers {
-            return Err(refused(RefusalReason::NoRight));
+            return Err(RefusalReason::NoRight.into());
         }
     }
 
@@ -141,7 +137,7 @@ pub(crate) async fn set_memberships(
         },
     )
     .await?;
-    txn.commit().await
+    Ok(txn.commit().await?)
 }
 
 #[cfg(test)]

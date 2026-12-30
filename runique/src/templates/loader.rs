@@ -120,14 +120,7 @@ impl TemplateLoader {
         }
 
         // 1b. Register custom filters (static, media, form, etc.)
-        assets::register_asset_filters(
-            &mut tera,
-            config.static_files.static_url.clone(),
-            config.static_files.media_url.clone(),
-            config.static_files.static_runique_url.clone(),
-            config.static_files.media_runique.clone(),
-            url_registry.clone(),
-        );
+        assets::register_asset_filters(&mut tera, &config.static_files, url_registry.clone());
 
         if let Some(site) = &config.site_langs {
             assets::register_lang_link(&mut tera, url_registry, site.clone());
@@ -174,12 +167,7 @@ impl TemplateLoader {
             .inspect_err(Self::tell_failure)?;
 
         // One line, for whichever of its two channels is on.
-        let internal_count = SIMPLE_TEMPLATES.len()
-            + ERROR_CORPS.len()
-            + component::all().count()
-            + AUTH_TEMPLATES.len()
-            + LOADED_ADMIN_TEMPLATES.len();
-        crate::log::templates::loaded(internal_count, user_count, internal_count + user_count);
+        crate::log::templates::loaded(internal_loaded, user_count, internal_loaded + user_count);
 
         Ok(tera)
     }

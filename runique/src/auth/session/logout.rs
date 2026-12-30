@@ -6,6 +6,8 @@ use crate::{
     schema::pk_type::Pk,
 };
 
+/// Logs out a user: removes the memory session and the DB entry if provided.
+/// Does nothing when no one is logged in.
 pub async fn logout(
     session: &Session,
     db_store: Option<&RuniqueSessionStore>,

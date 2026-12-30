@@ -1,14 +1,12 @@
 //! `Forms` as the templates read it.
 use std::{borrow::Cow, collections::HashMap};
 
-use serde::{
-    Serialize,
-    ser::{SerializeStruct, Serializer},
-};
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 use super::Forms;
 use crate::{
+    aliases::StrMap,
     forms::{fields::HoneypotField, traits::form_field::FormField},
     security::html::escape::html_escape,
 };
@@ -60,6 +58,20 @@ impl<'a> JsonFieldData<'a> {
     }
 }
 
+/// What a template reads of a form.
+#[derive(Serialize)]
+struct FormContext<'a> {
+    /// Every error, by field name, the form's own under `global`.
+    errors: StrMap,
+    form_errors: &'a [String],
+    js_files: &'a [String],
+    rendered_js: &'a str,
+    html: String,
+    rendered_fields: HashMap<&'a str, String>,
+    fields: HashMap<&'a str, JsonFieldData<'a>>,
+    honeypot_html: String,
+}
+
 impl Forms {
     /// The HTML of each field, in display order; nothing without a renderer.
     fn rendered_pieces(&self) -> Vec<Result<String, String>> {
@@ -104,17 +116,11 @@ impl Serialize for Forms {
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct("Forms", 9)?;
-
-        state.serialize_field("errors", &self.errors())?;
-        state.serialize_field("form_errors", &self.errors)?;
-
         let js_files = self
             .renderer
             .as_ref()
             .map(|r| r.js_files.as_slice())
             .unwrap_or_default();
-        state.serialize_field("js_files", js_files)?;
 
         // Pre-rendered <script> block (real CSP nonce + resolved static URLs) from
         // the canonical `js.html` template. The per-field form filter reuses this
@@ -125,15 +131,13 @@ impl Serialize for Forms {
             Some(Ok(script)) => script.as_str(),
             _ => "",
         };
-        state.serialize_field("rendered_js", rendered_js)?;
 
         // Each field is rendered once, for the full form and for its own tag.
         let pieces = self.rendered_pieces();
-        let rendered_html = self.full_html(&pieces, js.as_ref()).unwrap_or_else(|e| {
+        let html = self.full_html(&pieces, js.as_ref()).unwrap_or_else(|e| {
             crate::log::forms::form_render_failed(&e);
             shown_error(&e)
         });
-        state.serialize_field("html", &rendered_html)?;
 
         // A failed field is shown in its place, like a failed full render:
         // dropped, it would vanish from the page (a missing form name
@@ -150,9 +154,8 @@ impl Serialize for Forms {
                 (name.as_str(), html)
             })
             .collect();
-        state.serialize_field("rendered_fields", &rendered_fields)?;
 
-        let fields_data: HashMap<&str, JsonFieldData<'_>> = self
+        let fields = self
             .fields
             .iter()
             .enumerate()
@@ -163,7 +166,6 @@ impl Serialize for Forms {
                 )
             })
             .collect();
-        state.serialize_field("fields", &fields_data)?;
 
         let honeypot_html = match (&self.honeypot_field_name, &self.renderer) {
             (Some(name), Some(renderer)) => {
@@ -175,8 +177,17 @@ impl Serialize for Forms {
             }
             _ => String::new(),
         };
-        state.serialize_field("honeypot_html", &honeypot_html)?;
 
-        state.end()
+        FormContext {
+            errors: self.errors(),
+            form_errors: &self.errors,
+            js_files,
+            rendered_js,
+            html,
+            rendered_fields,
+            fields,
+            honeypot_html,
+        }
+        .serialize(serializer)
     }
 }

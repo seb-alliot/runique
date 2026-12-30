@@ -1,28 +1,21 @@
 //! `GET/POST {admin}/{resource}/create`: a new row's form, written through the gate.
-use std::sync::Arc;
-
 use axum::{
-    Extension,
     extract::Path,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
 };
 
 use crate::{
     admin::{
-        builder::{registered::FormOutcome, site::AdminSite},
+        builder::registered::FormOutcome,
+        error::AdminResult,
         router::{
             account::reset_password::{AccountLink, send_account_link},
-            context::{
-                CreateContext, Crumb, FormTexts, ResourceRef, insert_page_fields, put_crumbs,
-            },
-            page_context::{failure, insert_shared_context, unknown_resource},
-            routes::AdminState,
+            admin_env::AdminEnv,
+            context::{CreateContext, Crumb, FormTexts, ResourceRef},
         },
         template::Page,
-        translation::insert_admin_messages,
     },
-    aliases::AppResult,
-    auth::user::{BuiltinUserEntity, current_user::CurrentUser},
+    auth::user::BuiltinUserEntity,
     http::request::Request,
     mailer::mailer_configured,
     translation::t,
@@ -30,14 +23,11 @@ use crate::{
 
 pub(crate) async fn create_view(
     Path(resource): Path<String>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
-    mut req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
+    env: AdminEnv,
+    req: Request,
+) -> AdminResult {
+    let AdminEnv { admin, user, .. } = &env;
+    let model = env.model(&resource)?;
     let key = model.key();
     let list = admin.paths.list_of(key);
     // The staff never holds a password: a created account is opened by the
@@ -52,7 +42,7 @@ pub(crate) async fn create_view(
             .await;
         return Ok(Redirect::to(&list).into_response());
     }
-    let form = match model.create(&req, &user).await {
+    let form = match model.create(&req, user).await {
         Ok(FormOutcome::Show(form)) => form,
         Ok(FormOutcome::Saved(account_email)) => {
             req.notices
@@ -63,7 +53,7 @@ pub(crate) async fn create_view(
                 let account = BuiltinUserEntity::find_by_email(&req.engine.db, &email).await;
                 let sent = match account {
                     Some(account) => {
-                        send_account_link(&req, &admin, account.id, AccountLink::Welcome).await
+                        send_account_link(&req, admin, account.id, AccountLink::Welcome).await
                     }
                     None => Err(
                         t(runique_i18n::keys::admin::reset_password::error::UNAVAILABLE)
@@ -81,20 +71,18 @@ pub(crate) async fn create_view(
             }
             return Ok(Redirect::to(&list).into_response());
         }
-        Err(error) => return failure(error, &req, &admin).await,
+        Err(error) => return Err(error),
     };
 
-    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Create);
-    insert_admin_messages(&mut req.context, "create");
-    put_crumbs(
-        &mut req,
-        &[
-            Crumb::link(model.title(), &list),
-            Crumb::here(t(runique_i18n::keys::admin::create::label::BREADCRUMB)),
-        ],
-    );
-    insert_page_fields(
-        &mut req,
+    let crumbs = [
+        Crumb::link(model.title(), &list),
+        Crumb::here(t(runique_i18n::keys::admin::create::label::BREADCRUMB)),
+    ];
+    env.render(
+        req,
+        Page::Create,
+        key,
+        &crumbs,
         &CreateContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
@@ -110,6 +98,5 @@ pub(crate) async fn create_view(
                     .into_owned(),
             },
         },
-    )?;
-    req.render(Page::Create.template())
+    )
 }

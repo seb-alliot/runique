@@ -2,6 +2,7 @@
 pub(crate) mod admin;
 pub(crate) mod auth;
 pub(crate) mod builder;
+pub(in crate::log) mod channels;
 pub(crate) mod db;
 pub(crate) mod errors;
 pub(crate) mod forms;

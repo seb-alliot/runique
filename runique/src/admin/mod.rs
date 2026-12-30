@@ -2,6 +2,7 @@
 pub mod builder;
 pub mod config;
 pub mod constants;
+pub(crate) mod error;
 pub mod middleware;
 pub mod router;
 pub mod template;

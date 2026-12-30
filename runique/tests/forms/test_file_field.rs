@@ -203,8 +203,8 @@ fn test_file_field_max_size() {
     assert_eq!(f.upload.upload_config.max_size, Some(2 * 1024 * 1024));
 }
 
-// Every field of a form goes through `GenericField`: the size override has
-// to reach the file field behind it, within the model's ceiling.
+// The size override reaches the file field the form holds, within the model's
+// ceiling.
 #[test]
 fn a_form_lowers_the_size_of_a_file_field_within_its_ceiling() {
     let mut form = runique::forms::Forms::new("csrf");

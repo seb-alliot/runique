@@ -1,10 +1,13 @@
 //! A field's cleaned text, read into the value its column stores. One reading
 //! for every field type, the same `admin_from_form` makes from the model.
-use chrono::{DateTime, NaiveDateTime, NaiveTime, Timelike, Utc};
+use std::{borrow::Cow, str::FromStr};
+
+use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
 use sea_orm::{
     Value,
     sea_query::{ColumnType, ValueType},
 };
+use serde::de::DeserializeOwned;
 
 use crate::{
     forms::{
@@ -40,118 +43,94 @@ pub fn parse_bool(raw: &str) -> Option<bool> {
 /// `raw` as `column` stores it. `Err` when the text doesn't read as that
 /// column's type, or the column is one no form field writes.
 pub fn column_value(column: &ColumnType, raw: &str) -> Result<Value, String> {
-    let unreadable =
-        || t(runique_i18n::keys::framework::forms::error::VALUE_UNCONVERTIBLE).into_owned();
-    let number = raw.replace(',', ".");
-    let value = match column {
-        ColumnType::String(_) | ColumnType::Text | ColumnType::Char(_) => {
-            Value::from(raw.to_string())
-        }
-        // An enum column takes the variant's stored text: the entity's
-        // `DeriveActiveEnum` reads it back, refusing an unknown one.
-        ColumnType::Enum { .. } => Value::from(raw.to_string()),
-        ColumnType::TinyInteger => Value::from(raw.parse::<i8>().map_err(|_| unreadable())?),
-        ColumnType::SmallInteger => Value::from(raw.parse::<i16>().map_err(|_| unreadable())?),
-        ColumnType::Integer => Value::from(raw.parse::<i32>().map_err(|_| unreadable())?),
-        ColumnType::BigInteger => Value::from(raw.parse::<i64>().map_err(|_| unreadable())?),
-        ColumnType::TinyUnsigned => Value::from(raw.parse::<u8>().map_err(|_| unreadable())?),
-        ColumnType::SmallUnsigned => Value::from(raw.parse::<u16>().map_err(|_| unreadable())?),
-        ColumnType::Unsigned => Value::from(raw.parse::<u32>().map_err(|_| unreadable())?),
-        ColumnType::BigUnsigned => Value::from(raw.parse::<u64>().map_err(|_| unreadable())?),
-        ColumnType::Float => Value::from(
-            number
-                .parse::<f32>()
-                .ok()
-                .filter(|v| v.is_finite())
-                .ok_or_else(unreadable)?,
-        ),
-        ColumnType::Double => Value::from(
-            number
-                .parse::<f64>()
-                .ok()
-                .filter(|v| v.is_finite())
-                .ok_or_else(unreadable)?,
-        ),
-        ColumnType::Decimal(_) => {
-            Value::from(rust_decimal::Decimal::from_str_exact(&number).map_err(|_| unreadable())?)
-        }
-        ColumnType::Boolean => Value::from(parse_bool(raw).ok_or_else(unreadable)?),
-        ColumnType::Date => Value::from(
-            chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| unreadable())?,
-        ),
-        ColumnType::Time => Value::from(parse_time(raw).ok_or_else(unreadable)?),
-        ColumnType::DateTime | ColumnType::Timestamp => {
-            Value::from(parse_datetime_local(raw).ok_or_else(unreadable)?)
-        }
-        ColumnType::TimestampWithTimeZone => {
-            Value::from(parse_utc_datetime(raw).ok_or_else(unreadable)?)
-        }
-        ColumnType::Uuid => Value::from(uuid::Uuid::parse_str(raw).map_err(|_| unreadable())?),
-        ColumnType::Json | ColumnType::JsonBinary => {
-            Value::from(serde_json::from_str::<serde_json::Value>(raw).map_err(|_| unreadable())?)
-        }
-        ColumnType::Binary(_) | ColumnType::VarBinary(_) | ColumnType::Blob => {
-            Value::from(decode_binary(raw).ok_or_else(unreadable)?)
-        }
-        #[cfg(feature = "postgres")]
-        ColumnType::Array(item) => match item.as_ref() {
-            // An enum's stored values: the entity refuses an unknown one.
-            ColumnType::Text | ColumnType::Enum { .. } => {
-                Value::from(serde_json::from_str::<Vec<String>>(raw).map_err(|_| unreadable())?)
-            }
-            ColumnType::Integer => {
-                Value::from(serde_json::from_str::<Vec<i32>>(raw).map_err(|_| unreadable())?)
-            }
-            ColumnType::DateTime => Value::from(
-                serde_json::from_str::<Vec<NaiveDateTime>>(raw).map_err(|_| unreadable())?,
-            ),
-            _ => return Err(unreadable()),
-        },
-        // Native Postgres types, money, other arrays, vectors…: the migration never
-        // creates them from the DSL, and no field knows how to fill one.
-        _ => return Err(unreadable()),
-    };
-    Ok(value)
+    typed_value(column, Some(raw)).ok_or_else(|| {
+        t(runique_i18n::keys::framework::forms::error::VALUE_UNCONVERTIBLE).into_owned()
+    })
 }
 
 /// `column`'s NULL, typed as its values are: what an emptied nullable field
 /// writes. `None` for a column no field fills.
 pub(crate) fn null_value(column: &ColumnType) -> Option<Value> {
-    Some(match column {
+    typed_value(column, None)
+}
+
+/// The `T` that `read` makes of the text, or its NULL without a text. `None`
+/// when the text doesn't read as a `T`.
+fn typed<T>(raw: Option<&str>, read: impl FnOnce(&str) -> Option<T>) -> Option<Value>
+where
+    Option<T>: Into<Value>,
+{
+    match raw {
+        Some(raw) => Some(Some(read(raw)?).into()),
+        None => Some(None::<T>.into()),
+    }
+}
+
+fn parsed<T: FromStr>(raw: &str) -> Option<T> {
+    raw.parse().ok()
+}
+
+fn from_json<T: DeserializeOwned>(raw: &str) -> Option<T> {
+    serde_json::from_str(raw).ok()
+}
+
+/// What `column` stores: the value of the text `raw`, or its NULL without one.
+/// `None` when the text doesn't read as that type, or no field writes it.
+fn typed_value(column: &ColumnType, raw: Option<&str>) -> Option<Value> {
+    match column {
+        // An enum column takes the variant's stored text: the entity's
+        // `DeriveActiveEnum` reads it back, refusing an unknown one.
         ColumnType::String(_)
         | ColumnType::Text
         | ColumnType::Char(_)
-        | ColumnType::Enum { .. } => Value::from(None::<String>),
-        ColumnType::TinyInteger => Value::from(None::<i8>),
-        ColumnType::SmallInteger => Value::from(None::<i16>),
-        ColumnType::Integer => Value::from(None::<i32>),
-        ColumnType::BigInteger => Value::from(None::<i64>),
-        ColumnType::TinyUnsigned => Value::from(None::<u8>),
-        ColumnType::SmallUnsigned => Value::from(None::<u16>),
-        ColumnType::Unsigned => Value::from(None::<u32>),
-        ColumnType::BigUnsigned => Value::from(None::<u64>),
-        ColumnType::Float => Value::from(None::<f32>),
-        ColumnType::Double => Value::from(None::<f64>),
-        ColumnType::Decimal(_) => Value::from(None::<rust_decimal::Decimal>),
-        ColumnType::Boolean => Value::from(None::<bool>),
-        ColumnType::Date => Value::from(None::<chrono::NaiveDate>),
-        ColumnType::Time => Value::from(None::<chrono::NaiveTime>),
-        ColumnType::DateTime | ColumnType::Timestamp => Value::from(None::<chrono::NaiveDateTime>),
-        ColumnType::TimestampWithTimeZone => Value::from(None::<chrono::DateTime<chrono::Utc>>),
-        ColumnType::Uuid => Value::from(None::<uuid::Uuid>),
-        ColumnType::Json | ColumnType::JsonBinary => Value::from(None::<serde_json::Value>),
+        | ColumnType::Enum { .. } => typed(raw, |raw| Some(raw.to_string())),
+        ColumnType::TinyInteger => typed(raw, parsed::<i8>),
+        ColumnType::SmallInteger => typed(raw, parsed::<i16>),
+        ColumnType::Integer => typed(raw, parsed::<i32>),
+        ColumnType::BigInteger => typed(raw, parsed::<i64>),
+        ColumnType::TinyUnsigned => typed(raw, parsed::<u8>),
+        ColumnType::SmallUnsigned => typed(raw, parsed::<u16>),
+        ColumnType::Unsigned => typed(raw, parsed::<u32>),
+        ColumnType::BigUnsigned => typed(raw, parsed::<u64>),
+        ColumnType::Float => typed(raw, |raw| {
+            parsed::<f32>(&with_point(raw)).filter(|v| v.is_finite())
+        }),
+        ColumnType::Double => typed(raw, |raw| {
+            parsed::<f64>(&with_point(raw)).filter(|v| v.is_finite())
+        }),
+        ColumnType::Decimal(_) => typed(raw, |raw| {
+            rust_decimal::Decimal::from_str_exact(&with_point(raw)).ok()
+        }),
+        ColumnType::Boolean => typed(raw, parse_bool),
+        ColumnType::Date => typed(raw, |raw| NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()),
+        ColumnType::Time => typed(raw, parse_time),
+        ColumnType::DateTime | ColumnType::Timestamp => typed(raw, parse_datetime_local),
+        ColumnType::TimestampWithTimeZone => typed(raw, parse_utc_datetime),
+        ColumnType::Uuid => typed(raw, |raw| uuid::Uuid::parse_str(raw).ok()),
+        ColumnType::Json | ColumnType::JsonBinary => typed(raw, from_json::<serde_json::Value>),
         ColumnType::Binary(_) | ColumnType::VarBinary(_) | ColumnType::Blob => {
-            Value::from(None::<Vec<u8>>)
+            typed(raw, decode_binary)
         }
         #[cfg(feature = "postgres")]
         ColumnType::Array(item) => match item.as_ref() {
-            ColumnType::Text | ColumnType::Enum { .. } => Value::from(None::<Vec<String>>),
-            ColumnType::Integer => Value::from(None::<Vec<i32>>),
-            ColumnType::DateTime => Value::from(None::<Vec<NaiveDateTime>>),
-            _ => return None,
+            // An enum's stored values: the entity refuses an unknown one.
+            ColumnType::Text | ColumnType::Enum { .. } => typed(raw, from_json::<Vec<String>>),
+            ColumnType::Integer => typed(raw, from_json::<Vec<i32>>),
+            ColumnType::DateTime => typed(raw, from_json::<Vec<NaiveDateTime>>),
+            _ => None,
         },
-        _ => return None,
-    })
+        // Native Postgres types, money, other arrays, vectors…: the migration never
+        // creates them from the DSL, and no field knows how to fill one.
+        _ => None,
+    }
+}
+
+/// A number typed with a decimal comma, with the point a parser reads.
+fn with_point(number: &str) -> Cow<'_, str> {
+    match number.contains(',') {
+        true => number.replace(',', ".").into(),
+        false => number.into(),
+    }
 }
 
 /// `value` without its fraction of a second, as a time input shows it. `None`

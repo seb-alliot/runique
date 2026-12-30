@@ -14,7 +14,6 @@ pub mod error {
 }
 pub mod log {
     pub const KEEP_TOKEN: &str = "framework.csrf.log.keep_token";
-    pub const READ_ACCOUNT: &str = "framework.csrf.log.read_account";
     pub const READ_TOKEN: &str = "framework.csrf.log.read_token";
     pub const REASON_ADMIN_LOGIN_MISMATCH: &str = "framework.csrf.log.reason_admin_login_mismatch";
     pub const REASON_ADMIN_LOGIN_MISSING: &str = "framework.csrf.log.reason_admin_login_missing";

@@ -1,8 +1,8 @@
 //! Every form `search!` and `search_cond!` accept, run against the database,
 //! with the exact rows each one gives back.
 //!
-//! `both!` writes each condition twice: alone, then among others. The macro
-//! expands these two through separate arms, so one can work and not the other.
+//! `both!` writes each condition twice, alone then among others: both must
+//! find the same rows.
 //!
 //! `cargo test -p demo-app search_macro -- --nocapture --test-threads=1`
 use runique::{
@@ -78,7 +78,7 @@ fn same_rows(what: &str, mut got: Vec<String>, expected: &[&str]) -> Result<(), 
     same(what, got, expected)
 }
 
-/// The condition among others: the arms of `search_munch!`.
+/// The condition among others.
 macro_rules! among {
     ($db:expr, [$($cond:tt)+] => $expected:expr) => {
         same_rows(
@@ -89,7 +89,7 @@ macro_rules! among {
     };
 }
 
-/// The condition alone, the arms of `search!`, then [`among!`].
+/// The condition alone, then [`among!`].
 macro_rules! both {
     ($db:expr, [$($cond:tt)+] => $expected:expr) => {
         same_rows(
@@ -320,7 +320,9 @@ async fn endings() -> Result<(), TestFailure> {
             Some(10),
         )?;
         let missing = nothing().get_or_404(db, &request, "no row").await;
-        let status = missing.err().map(|error| error.context.status_code);
+        let status = missing
+            .err()
+            .map(|error| error.context.status_code.as_u16());
         same("get_or_404, nothing", status, Some(404))?;
         Ok(())
     })

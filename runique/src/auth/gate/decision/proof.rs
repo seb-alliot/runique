@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use sea_orm::{Condition, EntityTrait};
 
 use super::rights::ReadableColumns;
-use crate::utils::PkOf;
+use crate::{schema::pk_type::Pk, utils::PkOf};
 
 /// Permission to perform the operation `O` on one row of `E` (no row for a
 /// create). Built only by the gate; neither `Clone` nor `Copy`, so a write
@@ -30,6 +30,21 @@ pub struct Authorized<O, E: EntityTrait> {
     _op: PhantomData<O>,
     /// This column a read may be return, bayond the key: set by the gate on a list or a view proof, none on any other.
     readable: ReadableColumns,
+    /// On a list of every row, the columns the account's own rows show when
+    /// they show more than the others.
+    readable_on_own: Option<OwnRows>,
+    /// The row belongs to the account: the gate read it, and `conditions`
+    /// hold the write to it.
+    own_row: bool,
+}
+
+/// What a list shows of the rows of `owner` alone.
+#[derive(Debug, Clone)]
+// Read by the admin's list alone.
+#[cfg_attr(not(feature = "admin"), allow(dead_code))]
+pub(crate) struct OwnRows {
+    pub(crate) owner: Pk,
+    pub(crate) readable: ReadableColumns,
 }
 
 impl<O, E: EntityTrait> Authorized<O, E> {
@@ -39,7 +54,29 @@ impl<O, E: EntityTrait> Authorized<O, E> {
             conditions,
             _op: PhantomData,
             readable: ReadableColumns::Only(Vec::new()),
+            readable_on_own: None,
+            own_row: false,
         }
+    }
+
+    pub(in crate::auth::gate) fn with_own_rows(mut self, own: Option<OwnRows>) -> Self {
+        self.readable_on_own = own;
+        self
+    }
+
+    pub(in crate::auth::gate) fn on_own_row(mut self, own_row: bool) -> Self {
+        self.own_row = own_row;
+        self
+    }
+
+    #[cfg(feature = "admin")]
+    pub(crate) fn readable_on_own(&self) -> Option<&OwnRows> {
+        self.readable_on_own.as_ref()
+    }
+
+    /// Whether the row was read as the account's own.
+    pub(crate) fn is_own_row(&self) -> bool {
+        self.own_row
     }
 
     pub fn id(&self) -> Option<&PkOf<E>> {

@@ -29,72 +29,44 @@
 
 #[macro_export]
 macro_rules! success {
-    ($msg:expr => $content:expr) => {
-        let _ = $msg.success($content).await;
-    };
-    ($msg:expr => $first:expr, $($rest:expr),+ $(,)?) => {
-        let _ = $msg.success($first).await;
+    ($msg:expr => $($content:expr),+ $(,)?) => {
         $(
-            let _ = $msg.success($rest).await;
+            let _ = $msg.success($content).await;
         )+
     };
 }
 
 #[macro_export]
 macro_rules! error {
-    ($msg:expr => $content:expr) => {
-        let _ = $msg.error($content).await;
-    };
-    ($msg:expr => $first:expr, $($rest:expr),+ $(,)?) => {
-        let _ = $msg.error($first).await;
+    ($msg:expr => $($content:expr),+ $(,)?) => {
         $(
-            let _ = $msg.error($rest).await;
+            let _ = $msg.error($content).await;
         )+
     };
 }
 
 #[macro_export]
 macro_rules! info {
-    ($msg:expr => $content:expr) => {
-        let _ = $msg.info($content).await;
-    };
-    ($msg:expr => $first:expr, $($rest:expr),+ $(,)?) => {
-        let _ = $msg.info($first).await;
+    ($msg:expr => $($content:expr),+ $(,)?) => {
         $(
-            let _ = $msg.info($rest).await;
+            let _ = $msg.info($content).await;
         )+
     };
 }
 
 #[macro_export]
 macro_rules! warning {
-    ($msg:expr => $content:expr) => {
-        let _ = $msg.warning($content).await;
-    };
-    ($msg:expr => $first:expr, $($rest:expr),+ $(,)?) => {
-        let _ = $msg.warning($first).await;
+    ($msg:expr => $($content:expr),+ $(,)?) => {
         $(
-            let _ = $msg.warning($rest).await;
+            let _ = $msg.warning($content).await;
         )+
     };
 }
 
 #[macro_export]
 macro_rules! flash_now {
-    ($msg_type:ident => $content:expr) => {
-        {
-            let template = vec![$crate::flash::FlashMessage::$msg_type($content)];
-            template
-        }
-    };
-    ($msg_type:ident => $first:expr, $($rest:expr),+ $(,)?) => {
-        {
-            let mut template = vec![$crate::flash::FlashMessage::$msg_type($first)];
-            $(
-                template.push($crate::flash::FlashMessage::$msg_type($rest));
-            )+
-            template
-        }
+    ($msg_type:ident => $($content:expr),+ $(,)?) => {
+        vec![$($crate::flash::FlashMessage::$msg_type($content)),+]
     };
 }
 

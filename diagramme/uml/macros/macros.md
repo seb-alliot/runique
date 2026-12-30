@@ -72,8 +72,6 @@ flowchart TB
       IE[impl_from_error! → From pour AppError]
     end
     subgraph forms
-      EK["define_enum_field! → GeneratedField + From&lt;Field&gt; for GenericField"]
-      DF[delegate_to_field! → dispatch sur la variante]
       IFA["impl_form_access!(model) → register_fields+customize hook"]
     end
     subgraph template

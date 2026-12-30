@@ -13,7 +13,7 @@ use axum::{
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 use super::RuniqueAppBuilder;
-use crate::config::RuniqueConfig;
+use crate::{config::RuniqueConfig, security::headers::fixed_headers::common_headers};
 
 /// Policy of every media response: no script, no plugin, whatever the file
 /// claims to be (an uploaded `.html` or `.xhtml` is otherwise a page of the site).
@@ -46,19 +46,12 @@ impl<P> RuniqueAppBuilder<P> {
         // responses only carry the per-asset headers here — no HSTS to keep
         // config as the single source of truth (never a hardcoded preload).
         let security_headers = || {
+            let [sniffing, framing, referrer] = common_headers()
+                .map(|(name, value)| SetResponseHeaderLayer::if_not_present(name, value));
             tower::ServiceBuilder::new()
-                .layer(SetResponseHeaderLayer::if_not_present(
-                    HeaderName::from_static("x-content-type-options"),
-                    HeaderValue::from_static("nosniff"),
-                ))
-                .layer(SetResponseHeaderLayer::if_not_present(
-                    HeaderName::from_static("x-frame-options"),
-                    HeaderValue::from_static("DENY"),
-                ))
-                .layer(SetResponseHeaderLayer::if_not_present(
-                    HeaderName::from_static("referrer-policy"),
-                    HeaderValue::from_static("strict-origin-when-cross-origin"),
-                ))
+                .layer(sniffing)
+                .layer(framing)
+                .layer(referrer)
         };
 
         // In development the `?v=` token stays the same while a file is edited:

@@ -47,10 +47,7 @@ fn make_renderer_with_error_template() -> runique::forms::form::renderer::FormRe
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         runique::aliases::new_registry(),
     );
     tera.add_raw_template(
@@ -437,10 +434,7 @@ fn test_render_js_vrai_template_interne_ordre_et_nonce() {
     // être enregistrés avant `add_raw_templates`.
     runique::templates::filters::assets::register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/static".to_string(),
-        "/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/static", "/media"),
         std::sync::Arc::new(std::sync::RwLock::new(std::collections::HashMap::new())),
     );
     // `SIMPLE_TEMPLATES` inclut `debug.html`, qui `{% include %}` les partiels
@@ -484,10 +478,7 @@ fn real_js_template(hashes: &[(&str, &str)]) -> runique::forms::form::renderer::
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         runique::aliases::new_registry(),
     );
     let hashes = hashes
@@ -560,10 +551,7 @@ fn text_component_tera() -> Arc<Tera> {
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         runique::aliases::new_registry(),
     );
     tera.add_raw_template(

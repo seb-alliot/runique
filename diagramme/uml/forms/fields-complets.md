@@ -1,6 +1,6 @@
 # UML — Forms : tous les types de champs, options, validator
 
-Complément de [formulaires.md](formulaires.md) (Forms, GenericField, traits). Tous les champs
+Complément de [formulaires.md](formulaires.md) (Forms, traits). Tous les champs
 implémentent `FormField` et portent un `FieldConfig` de base (`base`).
 
 ## Champs concrets (un par fichier de `forms/fields/`)
@@ -181,8 +181,7 @@ Bornes numériques :
 ## Anomalies / flux suspects
 
 ### 🟢 Champs = Strategy par type (audit clean)
-Chaque type implémente `FormField` (validate/render propres). Dispatch unifié via
-`GenericField`/`GeneratedField`. Architecture saine — c'est le bon endroit pour la logique
+Chaque type implémente `FormField` (`check` et `render` propres), appelé par `Box<dyn FormField>`. Architecture saine — c'est le bon endroit pour la logique
 spécifique par champ (cf. discussion GoF). Rien à corriger.
 
 ### 🟡 Rappel — `HoneypotField` / `force_invalid`

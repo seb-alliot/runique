@@ -1,9 +1,9 @@
 //! A write and the files it depends on: both kept, or both undone.
 use std::future::Future;
 
-use sea_orm::{DatabaseTransaction, DbErr};
+use sea_orm::DatabaseTransaction;
 
-use crate::forms::form::Forms;
+use crate::forms::{data::save::WriteError, form::Forms};
 
 /// `write` runs the form's writes in a transaction it hands back uncommitted;
 /// the files move in between, then the commit. A refused write leaves them in
@@ -12,8 +12,8 @@ use crate::forms::form::Forms;
 /// reader meets it before its file is in place.
 pub(crate) async fn write_with_uploads(
     forms: &mut Forms,
-    write: impl Future<Output = Result<DatabaseTransaction, DbErr>>,
-) -> Result<(), DbErr> {
+    write: impl Future<Output = Result<DatabaseTransaction, WriteError>>,
+) -> Result<(), WriteError> {
     write_replacing_uploads(forms, async { Ok((write.await?, ReplacedFiles::new())) }).await
 }
 
@@ -27,8 +27,8 @@ pub(crate) type ReplacedFiles = Vec<(String, String)>;
 /// its form empty and fills it with the upload: the row alone knows.
 pub(crate) async fn write_replacing_uploads(
     forms: &mut Forms,
-    write: impl Future<Output = Result<(DatabaseTransaction, ReplacedFiles), DbErr>>,
-) -> Result<(), DbErr> {
+    write: impl Future<Output = Result<(DatabaseTransaction, ReplacedFiles), WriteError>>,
+) -> Result<(), WriteError> {
     let result = async {
         let (txn, replaced) = write.await?;
         for (name, stored) in &replaced {
@@ -36,8 +36,8 @@ pub(crate) async fn write_replacing_uploads(
                 field.replaced_file(stored);
             }
         }
-        forms.publish_uploads().await.map_err(DbErr::Custom)?;
-        txn.commit().await
+        forms.publish_uploads().await.map_err(WriteError::Failed)?;
+        Ok(txn.commit().await?)
     }
     .await;
     match result {

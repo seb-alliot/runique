@@ -27,7 +27,6 @@
     "token_new": "новый токен CSRF для этой сессии",
     "read_token": "чтение токена CSRF из сессии",
     "keep_token": "сохранение токена CSRF в сессии",
-    "read_account": "чтение вошедшей учётной записи для токена CSRF",
     "write_token": "запись нового токена CSRF в сессию",
     "set_value": "set_value [токен CSRF получен — его проверка в канале middleware.csrf]"
   }

@@ -348,31 +348,21 @@ async fn render_reset_form(
 
 // ─── Builder — auto-registered routes ──────────────────────────────────────
 
-#[derive(Clone)]
-struct ForgotState {
-    config: Arc<PasswordResetConfig>,
-}
-
-#[derive(Clone)]
-struct ResetState {
-    config: Arc<PasswordResetConfig>,
-}
-
 async fn forgot_view(
-    State(state): State<ForgotState>,
+    State(config): State<Arc<PasswordResetConfig>>,
     mut request: Request,
 ) -> AppResult<Response> {
     let form: ForgotPasswordForm = request.form("forgot_password");
-    handle_forgot_password(&mut request, form, &state.config).await
+    handle_forgot_password(&mut request, form, &config).await
 }
 
 async fn reset_view(
-    State(state): State<ResetState>,
+    State(config): State<Arc<PasswordResetConfig>>,
     Path(token): Path<String>,
     mut request: Request,
 ) -> AppResult<Response> {
     let form: PasswordResetForm = request.form("reset_password");
-    handle_password_reset(&mut request, form, token, &state.config).await
+    handle_password_reset(&mut request, form, token, &config).await
 }
 
 /// The rate limiter `config` sets, shared by the routes of one router.
@@ -393,7 +383,7 @@ pub(super) fn reset_route(config: Arc<PasswordResetConfig>, limiter: Arc<RateLim
     let reset_path = format!("{}/{{token}}", config.reset_route.trim_end_matches('/'));
     Router::new()
         .route(&reset_path, any(reset_view))
-        .with_state(ResetState { config })
+        .with_state(config)
         .route_layer(middleware::from_fn_with_state(
             limiter,
             rate_limit_middleware,
@@ -407,12 +397,9 @@ pub fn build_router(config: Arc<PasswordResetConfig>) -> Router {
     use crate::security::abuse::rate_limit::rate_limit_middleware;
 
     let limiter = limiter_of(&config);
-    let forgot_state = ForgotState {
-        config: config.clone(),
-    };
     let forgot_route = Router::new()
-        .route(&forgot_state.config.forgot_route, any(forgot_view))
-        .with_state(forgot_state)
+        .route(&config.forgot_route, any(forgot_view))
+        .with_state(config.clone())
         .route_layer(middleware::from_fn_with_state(
             limiter.clone(),
             rate_limit_middleware,

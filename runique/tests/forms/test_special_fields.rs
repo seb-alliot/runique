@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use runique::forms::{
-    fields::special::{ColorField, IPAddressField, JSONField, SlugField, UUIDField},
+    fields::special::{ColorField, IPAddressField, IpVersion, JSONField, SlugField, UUIDField},
     traits::form_field::FormField,
 };
 use tera::Tera;
@@ -337,8 +337,7 @@ fn test_json_field_label_et_placeholder() {
 fn test_ip_field_new_structure() {
     let field = IPAddressField::new("adresse");
     assert_eq!(field.base.name, "adresse");
-    assert!(!field.ipv4_only);
-    assert!(!field.ipv6_only);
+    assert_eq!(field.version, IpVersion::Any);
 }
 
 #[tokio::test]
@@ -428,17 +427,11 @@ fn test_ip_field_label() {
 }
 
 #[test]
-fn test_ip_field_ipv4_only_mutual_exclusion() {
-    let field = IPAddressField::new("adresse").ipv4_only();
-    assert!(field.ipv4_only);
-    assert!(!field.ipv6_only);
-}
-
-#[test]
-fn test_ip_field_ipv6_only_mutual_exclusion() {
-    let field = IPAddressField::new("adresse").ipv6_only();
-    assert!(field.ipv6_only);
-    assert!(!field.ipv4_only);
+fn the_last_version_asked_of_an_ip_field_is_the_one_kept() {
+    let field = IPAddressField::new("adresse").ipv6_only().ipv4_only();
+    assert_eq!(field.version, IpVersion::V4);
+    let field = IPAddressField::new("adresse").ipv4_only().ipv6_only();
+    assert_eq!(field.version, IpVersion::V6);
 }
 
 #[test]

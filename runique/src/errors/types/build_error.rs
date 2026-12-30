@@ -62,9 +62,9 @@ impl BuildError {
     }
 
     /// Creates a health check error
-    pub fn check(report: CheckReport) -> Self {
+    pub fn check(report: impl Into<CheckReport>) -> Self {
         Self {
-            failure: BuildFailure::CheckFailed(report),
+            failure: BuildFailure::CheckFailed(report.into()),
             context: None,
         }
     }
@@ -111,6 +111,15 @@ impl CheckReport {
     /// Number of errors in the report
     pub fn count(&self) -> usize {
         self.errors.len()
+    }
+}
+
+/// The report of one error alone.
+impl From<CheckError> for CheckReport {
+    fn from(error: CheckError) -> Self {
+        Self {
+            errors: vec![error],
+        }
     }
 }
 

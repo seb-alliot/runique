@@ -27,7 +27,6 @@
     "token_new": "为此会话生成新的 CSRF 令牌",
     "read_token": "从会话读取 CSRF 令牌",
     "keep_token": "在会话中保留 CSRF 令牌",
-    "read_account": "为 CSRF 令牌读取已登录账户",
     "write_token": "向会话写入新的 CSRF 令牌",
     "set_value": "set_value [已收到 CSRF 令牌：其校验见 middleware.csrf 通道]"
   }

@@ -1,5 +1,7 @@
 //! Runique's tags rewritten into Tera before a template is loaded.
-use regex::Captures;
+use std::borrow::Cow;
+
+use regex::{Captures, Regex};
 
 use super::{
     constants::*,
@@ -15,6 +17,18 @@ pub fn preprocess(content: &str) -> String {
     TemplateLoader::process_content(content.to_string(), &Integrity::default())
 }
 
+/// `content` with every match of `tag` replaced by what `written` makes of it,
+/// the lines after it keeping their number.
+fn rewrite(content: String, tag: &Regex, written: impl Fn(&Captures) -> String) -> String {
+    let rewritten = tag.replace_all(&content, |caps: &Captures| {
+        same_line_count(&caps[0], written(caps))
+    });
+    match rewritten {
+        Cow::Owned(rewritten) => rewritten,
+        Cow::Borrowed(_) => content,
+    }
+}
+
 impl TemplateLoader {
     /// Applies all Runique transformations on a template content
     pub(super) fn process_content(mut content: String, integrity_map: &Integrity) -> String {
@@ -28,82 +42,55 @@ impl TemplateLoader {
         // No `| safe` is appended: the `form` filter declares `is_safe()`, so the
         // HTML it returns is emitted unescaped on its own authority. Same for
         // `| markdown` and `| sanitize`, which no longer need a rewrite at all.
-        content = FORM_FIELD_REGEX
-            .replace_all(&content, |caps: &Captures| {
-                same_line_count(
-                    &caps[0],
-                    format!(r"{{{{ {} | form(field='{}') }}}}", &caps[1], &caps[2]),
-                )
-            })
-            .to_string();
+        content = rewrite(content, &FORM_FIELD_REGEX, |caps| {
+            format!("{{{{ {} | form(field='{}') }}}}", &caps[1], &caps[2])
+        });
 
         // Form processing (Full form)
-        content = FORM_FULL_REGEX
-            .replace_all(&content, |caps: &Captures| {
-                same_line_count(&caps[0], format!("{{{{ {} | form }}}}", &caps[1]))
-            })
-            .to_string();
+        content = rewrite(content, &FORM_FULL_REGEX, |caps| {
+            format!("{{{{ {} | form }}}}", &caps[1])
+        });
 
         // Named link processing (link)
-        content = LINK_REGEX
-            .replace_all(&content, |caps: &Captures| {
-                let name = &caps["name"];
-                let params = caps
-                    .name("params")
-                    .map(|m| m.as_str().trim())
-                    .filter(|s| !s.is_empty());
-                let written = match params {
-                    Some(p) => format!(r"{{{{ link(link='{}', {}) }}}}", name, p),
-                    None => format!(r"{{{{ link(link='{}') }}}}", name),
-                };
-                same_line_count(&caps[0], written)
-            })
-            .to_string();
+        content = rewrite(content, &LINK_REGEX, |caps| {
+            let name = &caps["name"];
+            let params = caps
+                .name("params")
+                .map(|m| m.as_str().trim())
+                .filter(|s| !s.is_empty());
+            match params {
+                Some(p) => format!("{{{{ link(link='{name}', {p}) }}}}"),
+                None => format!("{{{{ link(link='{name}') }}}}"),
+            }
+        });
 
         // Admin form HTML ({{ form_fields.html }} → {{ form_fields.html | safe }})
         // form_fields.html is always Runique-generated HTML, never raw user input.
-        content = ADMIN_FORM_HTML_REGEX
-            .replace_all(&content, |caps: &Captures| {
-                same_line_count(&caps[0], "{{ form_fields.html | safe }}".to_string())
-            })
-            .to_string();
+        content = rewrite(content, &ADMIN_FORM_HTML_REGEX, |_| {
+            "{{ form_fields.html | safe }}".to_string()
+        });
 
         // Static/Media processing — literal strings: {% static "path" %} / {% media "path" %}
-        content = BALISE_LINK
-            .replace_all(&content, |caps: &Captures| {
-                let path = &caps["link"];
-                let tag = &caps["tag"];
-                let q = &caps["q"];
-                let url = format!(r#"{{{{ "{}" | {} }}}}"#, path, tag);
-                // Each tag's files are hashed from its own folder.
-                let map = match tag {
-                    "runique_static" => &integrity_map.runique,
-                    _ => &integrity_map.site,
-                };
-                let written = match map.get(path) {
-                    Some(hash) => {
-                        format!(
-                            r#"{}{}{} integrity="{}" crossorigin="anonymous""#,
-                            q, url, q, hash
-                        )
-                    }
-                    None => format!("{}{}{}", q, url, q),
-                };
-                same_line_count(&caps[0], written)
-            })
-            .to_string();
+        content = rewrite(content, &BALISE_LINK, |caps| {
+            let (path, tag, q) = (&caps["link"], &caps["tag"], &caps["q"]);
+            let url = format!(r#"{{{{ "{path}" | {tag} }}}}"#);
+            // Each tag's files are hashed from its own folder.
+            let hashes = match tag {
+                "runique_static" => &integrity_map.runique,
+                _ => &integrity_map.site,
+            };
+            match hashes.get(path) {
+                Some(hash) => {
+                    format!(r#"{q}{url}{q} integrity="{hash}" crossorigin="anonymous""#)
+                }
+                None => format!("{q}{url}{q}"),
+            }
+        });
 
         // Static/Media processing — Tera variables: {% media var %} / {% static var %}
-        content = BALISE_LINK_VAR
-            .replace_all(&content, |caps: &Captures| {
-                same_line_count(
-                    &caps[0],
-                    format!("{{{{ {} | {} }}}}", &caps["var"], &caps["tag"]),
-                )
-            })
-            .to_string();
-
-        content
+        rewrite(content, &BALISE_LINK_VAR, |caps| {
+            format!("{{{{ {} | {} }}}}", &caps["var"], &caps["tag"])
+        })
     }
 }
 

@@ -387,7 +387,7 @@ fn a_field_added_or_replaced_in_a_named_form_renders_like_the_others() {
     form.set_csp_nonce("n1");
 
     form.field(&TextField::text("late"));
-    form.field_generic(ColorField::new("color").into());
+    form.field_boxed(ColorField::new("color").into());
     form.field_choices("country", "Country", vec![("fr".into(), "France".into())]);
 
     form.render().unwrap();
@@ -497,9 +497,33 @@ fn every_component_is_defined_under_its_name_and_only_once() {
     );
 }
 
+/// A template without its key would never be loaded.
+#[test]
+fn every_template_of_a_component_has_its_key() {
+    let known: Vec<&str> = all().map(|c| c.name).collect();
+    let themes: &[&str] = if cfg!(feature = "admin") {
+        &["form", "admin"]
+    } else {
+        &["form"]
+    };
+    for theme in themes {
+        for folder in ["component", "block", "internal"] {
+            let path = format!("{}/templates/{theme}/{folder}", env!("CARGO_MANIFEST_DIR"));
+            let Ok(files) = std::fs::read_dir(path) else {
+                continue;
+            };
+            for file in files {
+                let file = file.unwrap().path();
+                let name = format!("{theme}.{folder}.{}", file.file_stem().unwrap().display());
+                assert!(known.contains(&name.as_str()), "{name} has no key");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_field_key_is_read_back_from_its_name_and_from_no_other() {
-    for key in FieldKey::ALL {
+    for key in FieldKey::all() {
         let name = serde_json::to_value(key).unwrap();
         assert_eq!(name, key.name());
         assert_eq!(serde_json::from_value::<FieldKey>(name).unwrap(), key);
@@ -560,10 +584,8 @@ fn a_replacement_goes_through_runiques_tags() {
 /// Runique's own components, given back as replacements, are all accepted.
 #[test]
 fn runiques_signatures_fit_themselves() {
-    for key in FieldKey::ALL {
-        if let FieldKey::Open(field) = key {
-            check(&[(field, field.component().content)]).unwrap();
-        }
+    for field in Field::ALL.iter().copied() {
+        check(&[(field, field.component().content)]).unwrap();
     }
 }
 
@@ -747,12 +769,16 @@ impl crate::forms::traits::form_field::FieldAccess for Counted {
 
 #[async_trait::async_trait]
 impl FormField for Counted {
+    fn accepts_column(&self, _column: &sea_orm::sea_query::ColumnType) -> bool {
+        false
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         Ok(None)
     }
 
-    async fn validate(&mut self) -> bool {
-        true
+    async fn check(&mut self) -> Result<(), String> {
+        Ok(())
     }
 
     fn render(&self, _tera: &ATera) -> Result<String, String> {

@@ -129,84 +129,106 @@ impl CspThemes {
 
     /// Edits `script-src`.
     #[must_use]
-    pub fn scripts(mut self, f: impl FnOnce(Scripts) -> Scripts) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.script_src));
-        let Scripts(edit) = f(Scripts(edit));
-        self.absorb("scripts", edit, |p, sources| p.script_src = sources)
+    pub fn scripts(self, f: impl FnOnce(Scripts) -> Scripts) -> Self {
+        self.edit(
+            "scripts",
+            |p| &mut p.script_src,
+            Scripts,
+            |Scripts(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `style-src`.
     #[must_use]
-    pub fn styles(mut self, f: impl FnOnce(Styles) -> Styles) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.style_src));
-        let Styles(edit) = f(Styles(edit));
-        self.absorb("styles", edit, |p, sources| p.style_src = sources)
+    pub fn styles(self, f: impl FnOnce(Styles) -> Styles) -> Self {
+        self.edit(
+            "styles",
+            |p| &mut p.style_src,
+            Styles,
+            |Styles(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `img-src`.
     #[must_use]
-    pub fn images(mut self, f: impl FnOnce(Images) -> Images) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.img_src));
-        let Images(edit) = f(Images(edit));
-        self.absorb("images", edit, |p, sources| p.img_src = sources)
+    pub fn images(self, f: impl FnOnce(Images) -> Images) -> Self {
+        self.edit("images", |p| &mut p.img_src, Images, |Images(edit)| edit, f)
     }
 
     /// Edits `font-src`.
     #[must_use]
-    pub fn fonts(mut self, f: impl FnOnce(Fonts) -> Fonts) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.font_src));
-        let Fonts(edit) = f(Fonts(edit));
-        self.absorb("fonts", edit, |p, sources| p.font_src = sources)
+    pub fn fonts(self, f: impl FnOnce(Fonts) -> Fonts) -> Self {
+        self.edit("fonts", |p| &mut p.font_src, Fonts, |Fonts(edit)| edit, f)
     }
 
     /// Edits `media-src` (audio and video).
     #[must_use]
-    pub fn media(mut self, f: impl FnOnce(Media) -> Media) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.media_src));
-        let Media(edit) = f(Media(edit));
-        self.absorb("media", edit, |p, sources| p.media_src = sources)
+    pub fn media(self, f: impl FnOnce(Media) -> Media) -> Self {
+        self.edit("media", |p| &mut p.media_src, Media, |Media(edit)| edit, f)
     }
 
     /// Edits `connect-src` (`fetch`, WebSocket, `EventSource`).
     #[must_use]
-    pub fn connections(mut self, f: impl FnOnce(Connections) -> Connections) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.connect_src));
-        let Connections(edit) = f(Connections(edit));
-        self.absorb("connections", edit, |p, sources| p.connect_src = sources)
+    pub fn connections(self, f: impl FnOnce(Connections) -> Connections) -> Self {
+        self.edit(
+            "connections",
+            |p| &mut p.connect_src,
+            Connections,
+            |Connections(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `form-action` (where this site's forms may be sent).
     #[must_use]
-    pub fn forms(mut self, f: impl FnOnce(Forms) -> Forms) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.form_action));
-        let Forms(edit) = f(Forms(edit));
-        self.absorb("forms", edit, |p, sources| p.form_action = sources)
+    pub fn forms(self, f: impl FnOnce(Forms) -> Forms) -> Self {
+        self.edit(
+            "forms",
+            |p| &mut p.form_action,
+            Forms,
+            |Forms(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `object-src` (plugins, applets).
     #[must_use]
-    pub fn objects(mut self, f: impl FnOnce(Objects) -> Objects) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.object_src));
-        let Objects(edit) = f(Objects(edit));
-        self.absorb("objects", edit, |p, sources| p.object_src = sources)
+    pub fn objects(self, f: impl FnOnce(Objects) -> Objects) -> Self {
+        self.edit(
+            "objects",
+            |p| &mut p.object_src,
+            Objects,
+            |Objects(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `worker-src` (workers and service workers). Left untouched it
     /// stays empty and follows `script-src`.
     #[must_use]
-    pub fn workers(mut self, f: impl FnOnce(Workers) -> Workers) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.worker_src));
-        let Workers(edit) = f(Workers(edit));
-        self.absorb("workers", edit, |p, sources| p.worker_src = sources)
+    pub fn workers(self, f: impl FnOnce(Workers) -> Workers) -> Self {
+        self.edit(
+            "workers",
+            |p| &mut p.worker_src,
+            Workers,
+            |Workers(edit)| edit,
+            f,
+        )
     }
 
     /// Edits `manifest-src` (the web app manifest). Left untouched it stays
     /// empty and follows `default-src`, which blocks it.
     #[must_use]
-    pub fn manifest(mut self, f: impl FnOnce(Manifest) -> Manifest) -> Self {
-        let edit = Edit::new(std::mem::take(&mut self.policy.manifest_src));
-        let Manifest(edit) = f(Manifest(edit));
-        self.absorb("manifest", edit, |p, sources| p.manifest_src = sources)
+    pub fn manifest(self, f: impl FnOnce(Manifest) -> Manifest) -> Self {
+        self.edit(
+            "manifest",
+            |p| &mut p.manifest_src,
+            Manifest,
+            |Manifest(edit)| edit,
+            f,
+        )
     }
 
     /// Edits framing: `frame-src` (pages this site embeds) and
@@ -238,14 +260,20 @@ impl CspThemes {
         self
     }
 
-    fn absorb(
+    /// Runs `f` on the theme of one directive, opened from its sources and
+    /// closed back into them.
+    fn edit<T>(
         mut self,
         theme: &'static str,
-        edit: Edit,
-        write: impl FnOnce(&mut SecurityPolicy, Vec<String>),
+        directive: fn(&mut SecurityPolicy) -> &mut Vec<String>,
+        open: fn(Edit) -> T,
+        close: fn(T) -> Edit,
+        f: impl FnOnce(T) -> T,
     ) -> Self {
+        let edit = Edit::new(std::mem::take(directive(&mut self.policy)));
+        let edit = close(f(open(edit)));
         self.record(theme, &edit.toggles);
-        write(&mut self.policy, edit.sources);
+        *directive(&mut self.policy) = edit.sources;
         self
     }
 
@@ -346,6 +374,14 @@ macro_rules! shared_items {
             self
         }
     };
+    (@allow $(#[$doc:meta])+) => {
+        $(#[$doc])+
+        #[must_use]
+        pub fn allow(mut self, on: bool) -> Self {
+            self.0.toggle("allow", "'self'", on);
+            self
+        }
+    };
     (@from $(#[$doc:meta])+) => {
         $(#[$doc])+
         #[must_use]
@@ -436,60 +472,38 @@ shared_items!(Forms {
 
 /// `object-src`.
 pub struct Objects(Edit);
-impl Objects {
+shared_items!(Objects {
     /// `'self'`: embedded objects from the site itself.
-    #[must_use]
-    pub fn allow(mut self, on: bool) -> Self {
-        self.0.toggle("allow", "'self'", on);
-        self
-    }
+    allow
     /// A named host for an embedded object.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `worker-src`.
 pub struct Workers(Edit);
 impl Workers {
-    /// `'self'`: workers and service workers from the site itself.
-    #[must_use]
-    pub fn allow(mut self, on: bool) -> Self {
-        self.0.toggle("allow", "'self'", on);
-        self
-    }
     /// `blob:`: workers created from a `Blob` URL.
     #[must_use]
     pub fn blob(mut self, on: bool) -> Self {
         self.0.toggle("blob", "blob:", on);
         self
     }
-    /// A named host a worker may be loaded from.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
 }
+shared_items!(Workers {
+    /// `'self'`: workers and service workers from the site itself.
+    allow
+    /// A named host a worker may be loaded from.
+    from
+});
 
 /// `manifest-src`.
 pub struct Manifest(Edit);
-impl Manifest {
+shared_items!(Manifest {
     /// `'self'`: the web app manifest from the site itself.
-    #[must_use]
-    pub fn allow(mut self, on: bool) -> Self {
-        self.0.toggle("allow", "'self'", on);
-        self
-    }
+    allow
     /// A named host the manifest may be loaded from.
-    #[must_use]
-    pub fn from(mut self, host: impl Into<String>) -> Self {
-        self.0.host(host.into());
-        self
-    }
-}
+    from
+});
 
 /// `frame-src` (what this site embeds) and `frame-ancestors` (who may embed
 /// this site).

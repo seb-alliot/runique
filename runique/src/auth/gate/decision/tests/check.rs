@@ -5,7 +5,7 @@ use crate::{
     aliases::ADb,
     auth::gate::{
         decision::{
-            operation::{Delete, ResetPassword, Update, View},
+            operation::{Delete, ResetPassword, Update},
             proof::Guarded,
         },
         test_support::fixtures::{db, note, pk, staff},
@@ -97,6 +97,7 @@ async fn viewing_asks_the_read_right_and_looks_nothing_up() {
         },
         99,
     )
+    .await
     .unwrap();
     assert_eq!(
         proof.id(),
@@ -111,6 +112,7 @@ async fn viewing_asks_the_read_right_and_looks_nothing_up() {
             },
             1,
         )
+        .await
         .is_err()
     );
 }
@@ -241,7 +243,7 @@ async fn an_account_without_rank_writes_no_account_but_reads_them() {
             .is_err()
     );
     assert!(
-        authorize_row::<View, crate::auth::user::Entity>(&ctx, pk(30))
+        authorize_view::<crate::auth::user::Entity>(&ctx, pk(30))
             .await
             .is_err(),
         "a group never opens a framework table, reading included"
@@ -396,7 +398,7 @@ async fn a_read_needs_one_readable_column_beyond_the_key() {
             }
         }
         assert_eq!(
-            authorize_view::<note::Entity>(&ctx, 1).is_ok(),
+            authorize_view::<note::Entity>(&ctx, 1).await.is_ok(),
             readable,
             "{cols:?}"
         );

@@ -7,6 +7,7 @@ use sea_orm::{
 use super::{
     group, group_rights,
     permission::{Permission, assemble},
+    rights_owner::RightsOwner,
     user_groups,
 };
 use crate::{
@@ -201,12 +202,8 @@ pub async fn load_rights<C: ConnectionTrait>(db: &C, user: &mut CurrentUser) {
 /// columns), set by the director. One query, admins only. A database error
 /// grants nothing and is traced, never swallowed.
 pub async fn load_account_rights<C: ConnectionTrait>(db: &C, user_id: Pk) -> Vec<Permission> {
-    match group_rights::Entity::find()
-        .filter(group_rights::Column::UserId.eq(copy_pk(&user_id)))
-        .all(db)
-        .await
-    {
-        Ok(rows) => assemble(&rows),
+    match RightsOwner::Account(copy_pk(&user_id)).grid(db).await {
+        Ok(grid) => grid,
         Err(e) => {
             crate::log::auth::account_rights_not_loaded(&user_id, &e);
             Vec::new()

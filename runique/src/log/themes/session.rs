@@ -1,50 +1,23 @@
 //! Session lifecycle tracing.
 use runique_i18n::keys;
-use tracing::Level;
 
+use super::channels::channels;
 use crate::log::messages::messages;
 
 const TARGET: &str = "runique::log::session";
 
-/// Session lifecycle tracing.
-#[derive(Debug, Clone, Default)]
-pub struct SessionTracing {
-    /// Session store traces: memory watermarks, large records, persistence.
-    pub store: Option<Level>,
-    /// Cleanup pass: anonymous sessions purged under memory pressure.
-    pub cleanup: Option<Level>,
-    /// Other-session invalidation during exclusive login.
-    pub exclusive_login: Option<Level>,
-}
-
-impl SessionTracing {
-    /// Creates a config with all session channels disabled.
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// Sets the level for session-store events (memory watermarks, large records, persistence).
-    #[must_use]
-    pub fn store(mut self, level: Level) -> Self {
-        self.store = Some(level);
-        self
-    }
-    /// Sets the level for the cleanup pass (anonymous sessions purged under memory pressure).
-    #[must_use]
-    pub fn cleanup(mut self, level: Level) -> Self {
-        self.cleanup = Some(level);
-        self
-    }
-    /// Sets the level for other-session invalidation during exclusive login.
-    #[must_use]
-    pub fn exclusive_login(mut self, level: Level) -> Self {
-        self.exclusive_login = Some(level);
-        self
-    }
-    /// Enables every session channel at `Level::DEBUG`.
-    pub fn dev(self) -> Self {
-        self.store(Level::DEBUG)
-            .cleanup(Level::DEBUG)
-            .exclusive_login(Level::DEBUG)
+channels! {
+    /// Session lifecycle tracing.
+    SessionTracing {
+        /// Session store traces: memory watermarks, large records, persistence.
+        store: Useful,
+        /// Cleanup pass: anonymous sessions purged under memory pressure.
+        cleanup: Useful,
+        /// Other-session invalidation during exclusive login.
+        exclusive_login: Useful,
+        /// The lines of `tower_sessions` itself, several per request. Left
+        /// unset, only its warnings and errors show.
+        library: Chatty,
     }
 }
 

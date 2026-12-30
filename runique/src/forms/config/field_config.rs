@@ -109,6 +109,16 @@ impl Serialize for FieldConfig {
 }
 
 impl FieldConfig {
+    /// Refuses an empty value when the field is required, with the field's own
+    /// message, else the translation of `default_key`.
+    pub(crate) fn check_required(&self, default_key: &str) -> Result<(), String> {
+        if !self.is_required.choice || !self.value.trim().is_empty() {
+            return Ok(());
+        }
+        let own = self.is_required.message.clone();
+        Err(own.unwrap_or_else(|| crate::translation::t(default_key).into_owned()))
+    }
+
     /// Creates a config with the given name, semantic `type_field` (e.g. `"text"`,
     /// `"password"`), and the `component` that renders it. `is_password` is derived from
     /// `type_field` here, so a `"password"` type is always protected from the start.
@@ -179,19 +189,19 @@ pub enum NumericConfig {
         max: Option<i64>,
     },
     Float {
-        value: Option<MinMax>,
+        value: MinMax,
     },
     Decimal {
-        value: Option<MinMax>,
+        value: MinMax,
     },
     /// Bounded `0.0..=100.0` by default (see [`NumericField::percent`](crate::forms::fields::NumericField::percent)).
     Percent {
-        value: MinMax,
+        value: SliderBounds,
     },
     /// Backs an `<input type="range">`; `default` is the initial value and
     /// `step` the increment.
     Range {
-        value: MinMax,
+        value: SliderBounds,
         default: f64,
         step: f64,
     },
@@ -213,25 +223,19 @@ pub struct FieldBounds {
     pub max_integer_digits: Option<usize>,
 }
 
-/// An inclusive `min..=max` bound used by [`NumericConfig`] variants.
-/// Serialized, a bound nobody declared is `null`: no `min`/`max` to render.
-#[derive(Clone, Serialize, Debug)]
+/// The bounds given to a float or a decimal, both included; `None` is no bound
+/// on that side, and no attribute in the page.
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Debug)]
 pub struct MinMax {
-    #[serde(serialize_with = "declared_bound")]
-    pub min: f64,
-    #[serde(serialize_with = "declared_bound")]
-    pub max: f64,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
 }
 
-/// The limits of `f64` (one bound given, not the other) and of `f32` (its
-/// column's width) stand for "no bound".
-fn declared_bound<S: Serializer>(bound: &f64, serializer: S) -> Result<S::Ok, S::Error> {
-    let limit = bound.abs();
-    if limit == f64::MAX || limit == f64::from(f32::MAX) {
-        serializer.serialize_none()
-    } else {
-        serializer.serialize_f64(*bound)
-    }
+/// The two ends of a slider or a percentage, both included and always set.
+#[derive(Clone, Copy, PartialEq, Serialize, Debug)]
+pub struct SliderBounds {
+    pub min: f64,
+    pub max: f64,
 }
 
 #[cfg(test)]

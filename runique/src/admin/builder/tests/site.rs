@@ -1,6 +1,9 @@
 use super::AdminSite;
 use crate::{
-    admin::builder::{list::ListQuery, model_admin::ModelAdmin, registered::AdminError},
+    admin::{
+        builder::{list::ListQuery, model_admin::ModelAdmin},
+        error::AdminError,
+    },
     auth::{
         gate::test_support::fixtures::{
             db,

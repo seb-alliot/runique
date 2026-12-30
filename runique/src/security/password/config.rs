@@ -56,7 +56,7 @@ pub enum External {
 type PreHashHook = dyn Fn(&str) -> Result<(), String> + Send + Sync;
 
 /// Settings for [`PasswordConfig::Auto`] mode.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct AutoConfig {
     /// Algorithm used to hash password fields automatically.
     pub algorithm: Manual,
@@ -68,7 +68,7 @@ pub struct AutoConfig {
     pub pre_hash_hook: Option<Arc<PreHashHook>>,
 }
 
-// Manual implementation of Debug and Clone for AutoConfig
+// The hook is a function: `Debug` only says whether there is one.
 impl std::fmt::Debug for AutoConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AutoConfig")
@@ -78,15 +78,6 @@ impl std::fmt::Debug for AutoConfig {
                 &self.pre_hash_hook.as_ref().map(|_| "Some(Fn)"),
             )
             .finish()
-    }
-}
-
-impl Clone for AutoConfig {
-    fn clone(&self) -> Self {
-        Self {
-            algorithm: self.algorithm.clone(),
-            pre_hash_hook: self.pre_hash_hook.clone(),
-        }
     }
 }
 

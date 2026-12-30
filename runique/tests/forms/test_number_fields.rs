@@ -506,6 +506,41 @@ async fn a_double_column_is_not_narrowed_to_f32() {
     assert!(field.validate().await);
 }
 
+/// The column's width is no bound of the developer's: neither in the page nor
+/// in what the field says it accepts.
+#[test]
+fn an_f32_column_shows_no_bound_nobody_gave() {
+    use runique::sea_orm::sea_query::ColumnType;
+    let mut field = NumericField::float("w").min(1.5, "");
+    field.apply_column_type(&ColumnType::Float);
+    let bounds = field.bounds();
+    assert_eq!((bounds.min_float, bounds.max_float), (Some(1.5), None));
+    assert_eq!(
+        serde_json::to_value(&field.config).unwrap(),
+        serde_json::json!({"Float": {"value": {"min": 1.5, "max": null}}})
+    );
+}
+
+/// A bound no `Decimal` holds still bounds: it refuses what is past it, and
+/// that alone.
+#[tokio::test]
+async fn a_decimal_bound_beyond_what_a_decimal_holds_is_still_compared() {
+    for (field, value, valid) in [
+        (NumericField::decimal("m").max(1e30, ""), "12.5", true),
+        (NumericField::decimal("m").max(f64::MAX, ""), "12.5", true),
+        (NumericField::decimal("m").min(1e30, ""), "12.5", false),
+        (NumericField::decimal("m").min(-1e30, ""), "-12.5", true),
+        (NumericField::decimal("m").max(-1e30, ""), "-12.5", false),
+        (NumericField::decimal("m").min(1e-30, ""), "0", false),
+        (NumericField::decimal("m").min(1e-30, ""), "0.01", true),
+    ] {
+        let mut field = field;
+        field.set_value(value);
+        let bounds = field.bounds();
+        assert_eq!(field.validate().await, valid, "{value} within {bounds:?}");
+    }
+}
+
 #[tokio::test]
 async fn an_integer_bound_past_two_to_the_53_stays_exact() {
     let mut field = NumericField::integer("n").min_i64(9_007_199_254_740_993, "");

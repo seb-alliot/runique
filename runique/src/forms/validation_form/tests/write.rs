@@ -37,6 +37,16 @@ async fn note_ids(db: &ADb) -> Vec<i32> {
     ids
 }
 
+/// The gate's write of `form`, with what it leaves on the form.
+async fn gated_write<F: RuniqueForm + FormEntity>(
+    mut form: F,
+    action: SaveAction,
+    db: &impl DbWrite,
+) -> Result<F, F> {
+    let result = super::gated_write::<F>(form.forms_mut(), action, db).await;
+    written(form, result).await
+}
+
 /// The gate decides on what it reads through the connection: inside a
 /// transaction it would judge what the handler hasn't committed yet.
 #[tokio::test]
@@ -160,9 +170,9 @@ fn delegate(ticked: &[(&str, bool, bool)]) -> crate::auth::user::current_user::C
     };
 
     let mut right = Permission::zeroed("gate_shelves".to_string());
-    right.can_create = true;
-    right.can_read = true;
-    right.can_update = true;
+    right.crud.can_create = true;
+    right.crud.can_read = true;
+    right.crud.can_update = true;
     right.columns = ticked
         .iter()
         .map(|(name, create, update)| ColumnRight {
@@ -625,8 +635,8 @@ async fn a_right_on_a_field_opens_its_column_only() {
 
     let db = guild_db().await;
     let mut right = Permission::zeroed("gate_guilds".to_string());
-    right.can_create = true;
-    right.can_read = true;
+    right.crud.can_create = true;
+    right.crud.can_read = true;
     right.columns = vec![ColumnRight {
         column_name: "access_type".to_string(),
         can_read: true,
@@ -906,8 +916,8 @@ async fn a_given_key_is_written_through_the_gate_with_its_right() {
     let (db, [first, _]) = covers_db().await;
     let user = |ticked: &[&str]| {
         let mut right = Permission::zeroed("gate_notebook_covers".to_string());
-        right.can_create = true;
-        right.can_read = true;
+        right.crud.can_create = true;
+        right.crud.can_read = true;
         right.columns = ticked
             .iter()
             .map(|name| ColumnRight {

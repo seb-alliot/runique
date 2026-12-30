@@ -21,6 +21,12 @@ use crate::{
 
 dyn_clone::clone_trait_object!(FormField);
 
+impl<T: FormField + 'static> From<T> for Box<dyn FormField> {
+    fn from(field: T) -> Self {
+        Box::new(field)
+    }
+}
+
 /// Common logic for all `cleaned_*`: the value of a declared field, nothing
 /// else. The URL is never read here: a value that didn't go through the
 /// field's rules must not come out of something called "cleaned"

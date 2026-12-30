@@ -33,7 +33,7 @@ fn secret_form() -> Forms {
     );
 
     let mut form = Forms::new("csrf");
-    form.field_generic(column.to_form_field().expect("form field"));
+    form.field_boxed(column.to_form_field().expect("form field"));
     form
 }
 

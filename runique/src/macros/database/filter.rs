@@ -55,14 +55,20 @@ macro_rules! search_apply_op {
     ($col:expr, iexact,     $val:expr) => {
         $crate::db::sql_dialect::eq_ci($col, &$val.to_string())
     };
+    ($col:expr, $op:ident, $val:expr) => {
+        compile_error!(concat!(
+            "`search!`: unknown operator `",
+            stringify!($op),
+            "`"
+        ))
+    };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // search_munch! — TT muncher: iterates through conditions separated by ','
 //
-// Normalization: the input always receives a final comma added by
-// the multi-condition arm of `search!`. Each arm consumes an item + ',' and
-// recursively calls itself on the rest.
+// `search!` adds a final comma to what it receives. Each arm takes one item
+// and its comma, then calls the macro again on the rest.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[macro_export]
@@ -286,193 +292,69 @@ macro_rules! search_munch {
     };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// search! — SeaORM filtering DSL, Django syntax
-//
-// Available operators (Col op val) :
-//   eq, exact, ne, gt, lt, gte, lte
-//   like, ilike, not_like, not_ilike
-//   contains, icontains, startswith, endswith, iexact
-//
-// Special forms :
-//   Col isnull           → IS NULL
-//   Col not_null         → IS NOT NULL
-//   Col in [v1, v2]       → IN (literal)
-//   Col in (expr)         → IN (dynamic)
-//   ?Col in (expr)        → IN (dynamic, skipped if empty)
-//   Col not_in [v1, v2]  → NOT IN (literal)
-//   Col not_in (expr)     → NOT IN (dynamic)
-//   ?Col not_in (expr)    → NOT IN (dynamic, skipped if empty)
-//   Col range (a, b)     → BETWEEN a AND b
-//   Col not_range (a, b) → NOT BETWEEN
-//   or(C1 op v, C2 op v) → multi-column OR
-//   List has v           → list field (`checkbox`/`multichoice`) contains v
-//   List has_any [v, w]  → contains at least one of them
-//   List has_all [v, w]  → contains all of them
-//   ! Col op val         → exclusion (NOT)
-//   search!(Entity)      → fetch all without filter
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Filters and sorts the rows of an entity, in the style of Django.
+///
+/// Gives back a [`RuniqueQueryBuilder`](crate::macros::database::query::RuniqueQueryBuilder).
+/// The items are separated by commas, and every condition must hold.
+///
+/// | Item | Meaning |
+/// |---|---|
+/// | `Col eq v`, `exact`, `ne`, `gt`, `lt`, `gte`, `lte` | comparison |
+/// | `Col like v`, `ilike`, `not_like`, `not_ilike` | pattern, with its own `%` and `_` |
+/// | `Col contains v`, `icontains`, `startswith`, `endswith`, `iexact` | plain text |
+/// | `Col isnull`, `Col not_null` | `IS NULL`, `IS NOT NULL` |
+/// | `Col in [a, b]`, `Col not_in [a, b]` | written list |
+/// | `Col in (list)`, `Col not_in (list)` | computed list |
+/// | `?Col in (list)`, `?Col not_in (list)` | the same, skipped when the list is empty |
+/// | `Col range (a, b)`, `Col not_range (a, b)` | between `a` and `b`, both included, or outside |
+/// | `or(A op v, B op v)` | at least one of them |
+/// | `!Col op v` | exclusion |
+/// | `List has v`, `List has_any [v, w]`, `List has_all [v, w]` | `checkbox` or `multichoice` field |
+/// | `!List has v`, `!List has_any [v, w]` | the rows whose list doesn't hold them |
+/// | `join Rel`, `left_join Rel` | join through a variant of `Relation` |
+/// | `module::Col op v` | condition on a joined table |
+/// | `asc Col`, `desc Col` | sorting, in the order written |
+///
+/// `search!(Entity)` reads every row. `search!(@Form => ...)` takes the entity
+/// of a form.
+///
+/// ```rust,ignore
+/// let posts = search!(post::Entity =>
+///     Title icontains "rust",
+///     ?CategoryId in (categories),
+///     desc CreatedAt,
+/// )
+/// .limit(20)
+/// .all(&request.db())
+/// .await?;
+/// ```
 #[macro_export]
 macro_rules! search {
-    // ── @Form => ... (delegates to the associated Entity type via FormEntity) ──────────
-    (@ $form:ty => $($tt:tt)+) => {{
+    (@ $form:ty => $($tt:tt)+) => {
         $crate::search!(<$form as $crate::forms::FormEntity>::Entity => $($tt)+)
-    }};
-
-    // ── Fetch all ─────────────────────────────────────────────────────────────
-    ($entity:ty) => {{
+    };
+    ($entity:ty) => {
         $crate::macros::database::objects::Objects::<$entity>::new().all()
-    }};
-
-    // ── list field alone — `has*` is handled by the muncher ─────────────────
-    ($entity:ty => ! $col:ident has $val:expr) => {{
-        let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
-        $crate::search_munch!(b, $entity; ! $col has $val ,);
-        b
-    }};
-    ($entity:ty => ! $col:ident has_any $vals:expr) => {{
-        let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
-        $crate::search_munch!(b, $entity; ! $col has_any $vals ,);
-        b
-    }};
-    ($entity:ty => $col:ident has $val:expr) => {{
-        let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
-        $crate::search_munch!(b, $entity; $col has $val ,);
-        b
-    }};
-    ($entity:ty => $col:ident has_any $vals:expr) => {{
-        let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
-        $crate::search_munch!(b, $entity; $col has_any $vals ,);
-        b
-    }};
-    ($entity:ty => $col:ident has_all $vals:expr) => {{
-        let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
-        $crate::search_munch!(b, $entity; $col has_all $vals ,);
-        b
-    }};
-
-    // ── Col isnull ────────────────────────────────────────────────────────────
-    ($entity:ty => $col:ident isnull) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_null())
-    }};
-
-    // ── Col not_null ──────────────────────────────────────────────────────────
-    ($entity:ty => $col:ident not_null) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_not_null())
-    }};
-
-    // ── Col in [v1, v2] — Literal IN ────────────────────────────────────────
-    ($entity:ty => $col:ident in [$($val:expr),+ $(,)?]) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_in(vec![$($val),+]))
-    }};
-
-    // ── Col not_in [v1, v2] — Literal NOT IN ────────────────────────────────
-    ($entity:ty => $col:ident not_in [$($val:expr),+ $(,)?]) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_not_in(vec![$($val),+]))
-    }};
-
-    // ── Col in (expr) — Dynamic IN ─────────────────────────────────────────
-    ($entity:ty => $col:ident in ($val:expr)) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_in(__vals))
-    }};
-
-    // ── Col not_in (expr) — Dynamic NOT IN ─────────────────────────────────
-    ($entity:ty => $col:ident not_in ($val:expr)) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        let __vals: ::std::vec::Vec<_> = (&$val).into_iter().cloned().collect();
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(<$entity as EntityTrait>::Column::$col.is_not_in(__vals))
-    }};
-
-    // ── Col range (a, b) — BETWEEN ───────────────────────────────────────────
-    ($entity:ty => $col:ident range ($start:expr, $end:expr)) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(
-                Condition::all()
-                    .add(<$entity as EntityTrait>::Column::$col.gte($start))
-                    .add(<$entity as EntityTrait>::Column::$col.lte($end))
-            )
-    }};
-
-    // ── Col not_range (a, b) — NOT BETWEEN ───────────────────────────────────
-    ($entity:ty => $col:ident not_range ($start:expr, $end:expr)) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter(
-                Condition::any()
-                    .add(<$entity as EntityTrait>::Column::$col.lt($start))
-                    .add(<$entity as EntityTrait>::Column::$col.gt($end))
-            )
-    }};
-
-    // ── or(Col1 op val, Col2 op val) — multi-column OR ─────────────────────
-    ($entity:ty => or($($col:ident $op:ident $val:expr),+ $(,)?)) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait, Condition};
-        let mut cond = Condition::any();
-        $(
-            cond = cond.add(
-                $crate::search_apply_op!(<$entity as EntityTrait>::Column::$col, $op, $val)
-            );
-        )+
-        $crate::macros::database::objects::Objects::<$entity>::new().filter(cond)
-    }};
-
-    // ── ! Col op val — exclusion ──────────────────────────────────────────────
-    ($entity:ty => ! $col:ident $op:ident $val:expr) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .exclude($crate::search_apply_op!(<$entity as EntityTrait>::Column::$col, $op, $val))
-    }};
-
-    // ── Col op val — single condition ─────────────────────────────────────────
-    ($entity:ty => $col:ident $op:ident $val:expr) => {{
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
-        $crate::macros::database::objects::Objects::<$entity>::new()
-            .filter($crate::search_apply_op!(<$entity as EntityTrait>::Column::$col, $op, $val))
-    }};
-
-    // ── Multi-conditions (TT muncher) ─────────────────────────────────────────
-    // Captures all the rest. Adds a final comma to normalize the muncher.
+    };
     ($entity:ty => $($tt:tt)+) => {{
-        // Unused when every item is an ordering (`desc Col`).
-        #[allow(unused_imports)]
-        use $crate::sea_orm::{EntityTrait, ColumnTrait};
         let mut b = $crate::macros::database::objects::Objects::<$entity>::new().all();
         $crate::search_munch!(b, $entity; $($tt)+ ,);
         b
     }};
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// search_cond! — returns a sea_orm::Condition for use in existing query builders
-//
-// Unlike `search!` which wraps an Objects query builder, `search_cond!` returns
-// a raw Condition to merge into an already-in-progress query.
-//
-// Every arm takes the live `&DatabaseConnection` as its first argument, even the
-// two IN/NOT_IN arms that don't need it — a mixed signature (some arms with db,
-// some without) makes the macro ambiguous to the parser, since a bare `$entity:ty`
-// leading token cannot be told apart from a `$db:expr` one before the second `=>`.
-//
-//   db => all_columns icontains val      → OR ILIKE across all columns
-//   db => or("col" icontains val, ...)   → OR ILIKE across named columns
-//   db => ?Col in (expr)                 → IN (dynamic, no-op Condition if empty)
-//   db => ?Col not_in (expr)             → NOT IN (dynamic, no-op Condition if empty)
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Builds a `sea_orm::Condition` to add to a query already under way, where
+/// [`search!`] builds the query itself.
+///
+/// The connection always comes first: without it, the parser couldn't tell the
+/// forms apart.
+///
+/// | Form | Meaning |
+/// |---|---|
+/// | `db => Entity => all_columns icontains v` | `v` in at least one column, all of them read as text |
+/// | `db => Entity => or("a" icontains v, "b" icontains w)` | the same on the named columns |
+/// | `db => Entity => ?Col in (list)` | no condition when the list is empty |
+/// | `db => Entity => ?Col not_in (list)` | no condition when the list is empty |
 #[macro_export]
 macro_rules! search_cond {
     // ── all_columns icontains val — runtime LIKE across every column ──────────
@@ -546,3 +428,7 @@ macro_rules! search_cond {
         }
     }};
 }
+
+#[cfg(test)]
+#[path = "tests/search.rs"]
+mod tests;

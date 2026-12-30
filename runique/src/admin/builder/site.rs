@@ -1,7 +1,7 @@
 //! Every registered `ModelAdmin`, whatever its model.
 use std::{collections::HashMap, sync::Arc};
 
-use sea_orm::{DbErr, IntoActiveModel};
+use sea_orm::DbErr;
 
 use super::{
     model_admin::ModelAdmin,
@@ -121,8 +121,6 @@ impl AdminSite {
     where
         E: ModelMeta,
         F: RuniqueForm + FormEntity<Entity = E> + 'static,
-        E::ActiveModel: Send,
-        E::Model: IntoActiveModel<E::ActiveModel>,
     {
         self.models.push(Box::new(admin.with_default_display()));
         self
@@ -135,8 +133,6 @@ impl AdminSite {
     where
         E: ModelMeta,
         F: RuniqueForm + FormEntity<Entity = E> + 'static,
-        E::ActiveModel: Send,
-        E::Model: IntoActiveModel<E::ActiveModel>,
     {
         self.accounts = Box::new(admin.with_default_display());
         self
@@ -260,10 +256,8 @@ impl AdminSite {
     }
 
     /// The models whose history `user` may read, accounts included.
-    pub(crate) fn history_scopes(&self, db: &ADb, user: &CurrentUser) -> Vec<HistoryScope> {
-        self.all()
-            .filter_map(|m| m.history_scope(db, user))
-            .collect()
+    pub(crate) fn history_scopes(&self, user: &CurrentUser) -> Vec<HistoryScope> {
+        self.all().filter_map(|m| m.history_scope(user)).collect()
     }
 
     /// The registered model behind a URL's resource key, if any: an unknown

@@ -148,3 +148,18 @@ fn a_negated_case_insensitive_like_is_not_like() {
         assert!(sql.contains(" NOT LIKE '%abc%'"), "{sql}");
     }
 }
+
+/// Past what a signed 64-bit offset holds, the offset stops there.
+#[cfg(feature = "admin")]
+#[test]
+fn a_page_offset_never_leaves_the_databases_range() {
+    use super::page_offset;
+    assert_eq!(
+        [0, 1, 2, 3].map(|page| page_offset(page, 25)),
+        [0, 0, 25, 50]
+    );
+    let last = i64::MAX.unsigned_abs();
+    assert_eq!(page_offset(u64::MAX, 25), last);
+    assert_eq!(page_offset(u64::MAX, 1), last);
+    assert_eq!(page_offset(last, 2), last);
+}

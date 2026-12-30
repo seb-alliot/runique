@@ -1,23 +1,12 @@
 //! `POST {admin}/{resource}/bulk`: a grouped action on the list's checked
 //! rows, then back to the same list page.
-use std::sync::Arc;
-
 use axum::{
-    Extension,
     extract::Path,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
 };
 
 use crate::{
-    admin::{
-        builder::{registered::BulkOutcome, site::AdminSite},
-        router::{
-            page_context::{failure, unknown_resource},
-            routes::AdminState,
-        },
-    },
-    aliases::AppResult,
-    auth::user::current_user::CurrentUser,
+    admin::{builder::registered::BulkOutcome, error::AdminResult, router::admin_env::AdminEnv},
     http::request::Request,
     translation::t,
 };
@@ -35,15 +24,12 @@ fn return_query(req: &Request) -> Option<&str> {
 
 pub(crate) async fn bulk_view(
     Path(resource): Path<String>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
-    match model.bulk(&req, &user, admin.config.page_size).await {
+) -> AdminResult {
+    let AdminEnv { admin, user, .. } = &env;
+    let model = env.model(&resource)?;
+    match model.bulk(&req, user, admin.config.page_size).await {
         Ok(BulkOutcome::Updated(n)) => {
             req.notices
                 .success(format!(
@@ -61,7 +47,7 @@ pub(crate) async fn bulk_view(
                 .await;
         }
         Ok(BulkOutcome::Refused(message)) => req.notices.error(message).await,
-        Err(error) => return failure(error, &req, &admin).await,
+        Err(error) => return Err(error),
     }
     let list = admin.paths.list_of(model.key());
     let back = match return_query(&req) {

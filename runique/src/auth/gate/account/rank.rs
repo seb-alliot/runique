@@ -1,11 +1,12 @@
 //! A change of rank: never a form field, only this operation. The superuser
 //! names directors, a director names admins; nobody touches their own rank
 //! or one equal to theirs, and the admin keeps a director above them.
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter, TransactionTrait, sea_query::Expr};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, TransactionTrait, sea_query::Expr};
 
 use crate::auth::gate::{
+    GateError,
     account::handover::{admins_keep_a_director, lock_active_directors, take_back},
-    decision::refusal::{Refusal, RefusalReason},
+    decision::refusal::RefusalReason,
 };
 use crate::{
     aliases::ADb,
@@ -17,10 +18,6 @@ use crate::{
     },
     schema::pk_type::{Pk, copy_pk},
 };
-
-fn refused(reason: RefusalReason) -> DbErr {
-    DbErr::Custom(Refusal::new(reason).message())
-}
 
 /// The three flags of `rank`.
 fn flags(rank: Rank) -> (bool, bool, bool) {
@@ -43,15 +40,15 @@ pub(crate) async fn set_rank(
     ids: &[Pk],
     to: Rank,
     db: &ADb,
-) -> Result<u64, DbErr> {
+) -> Result<u64, GateError> {
     if actor.rank < Rank::Director || to >= actor.rank {
-        return Err(refused(RefusalReason::RankTooLow));
+        return Err(RefusalReason::RankTooLow.into());
     }
     if ids.is_empty() || ids.contains(&actor.id) {
-        return Err(refused(RefusalReason::NoRight));
+        return Err(RefusalReason::NoRight.into());
     }
     let Some(reach) = actor.rank.manageable_accounts() else {
-        return Err(refused(RefusalReason::RankTooLow));
+        return Err(RefusalReason::RankTooLow.into());
     };
 
     let txn = db.begin().await?;
@@ -63,7 +60,7 @@ pub(crate) async fn set_rank(
         .all(&txn)
         .await?;
     if targets.len() != ids.len() {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     }
 
     // Any loss of rank caps a manager's groups by the lower rank: the
@@ -91,7 +88,7 @@ pub(crate) async fn set_rank(
         .exec(&txn)
         .await?;
     if written.rows_affected != given {
-        return Err(refused(RefusalReason::StaleRow));
+        return Err(RefusalReason::StaleRow.into());
     }
     admins_keep_a_director(&txn).await?;
     // Leaving the admin rank drops the account's own rights: a later
@@ -131,7 +128,7 @@ mod tests;
 
 #[cfg(all(test, any(feature = "postgres", feature = "mysql")))]
 #[path = "../../../../tests/helpers/db_isolation.rs"]
-mod db_isolation;
+pub(in crate::auth::gate) mod db_isolation;
 
 /// Two changes at once, on the engines that run them side by side. Each test
 /// has its own database, next to the one `tests/` uses: nothing is shared.

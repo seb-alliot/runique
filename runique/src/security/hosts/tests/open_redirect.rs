@@ -44,4 +44,17 @@ fn test_is_local_host() {
 
     assert!(!is_local_host("evil.com"));
     assert!(!is_local_host("[::2]"));
+
+    // Addresses that only start like a mapped loopback.
+    for other in [
+        "[::ffff:7f0:1]",
+        "[::ffff:7ff:ffff]",
+        "[::ffff:7f:1]",
+        "[::ffff:127.evil.com]",
+        "[::ffff:128.0.0.1]",
+        "[]",
+        "[",
+    ] {
+        assert!(!is_local_host(other), "{other}");
+    }
 }

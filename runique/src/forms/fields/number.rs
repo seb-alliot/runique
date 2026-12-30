@@ -1,8 +1,9 @@
 //! Numeric fields: `NumericField` (integer, decimal) with min/max validation and precision.
-use std::fmt::Display;
+use std::{cmp::Ordering, fmt::Display};
 
 use async_trait::async_trait;
 use runique_i18n::keys::framework::forms::error;
+use rust_decimal::{Decimal, prelude::ToPrimitive};
 use sea_orm::Value;
 use serde::Serialize;
 
@@ -96,12 +97,24 @@ impl NumericField {
 
     /// Floating-point input (`f64`). Accepts `,` as decimal separator.
     pub fn float(name: &str) -> Self {
-        Self::create(name, "number", NumericConfig::Float { value: None })
+        Self::create(
+            name,
+            "number",
+            NumericConfig::Float {
+                value: MinMax::default(),
+            },
+        )
     }
 
     /// Decimal input (arbitrary precision via `rust_decimal`). Accepts `,` as decimal separator.
     pub fn decimal(name: &str) -> Self {
-        Self::create(name, "number", NumericConfig::Decimal { value: None })
+        Self::create(
+            name,
+            "number",
+            NumericConfig::Decimal {
+                value: MinMax::default(),
+            },
+        )
     }
 
     /// Percentage input. Valid range: `0.0–100.0`.
@@ -110,7 +123,7 @@ impl NumericField {
             name,
             "number",
             NumericConfig::Percent {
-                value: MinMax {
+                value: SliderBounds {
                     min: 0.0,
                     max: 100.0,
                 },
@@ -124,7 +137,7 @@ impl NumericField {
             name,
             "range",
             NumericConfig::Range {
-                value: MinMax { min, max },
+                value: SliderBounds { min, max },
                 default,
                 step: 1.0,
             },
@@ -137,15 +150,8 @@ impl NumericField {
     pub fn min(mut self, val: f64, msg: &str) -> Self {
         match &mut self.config {
             NumericConfig::Integer { min, .. } => *min = Some(val as i64),
-            NumericConfig::Float { value } | NumericConfig::Decimal { value, .. } => {
-                if let Some(f) = value {
-                    f.min = val;
-                } else {
-                    *value = Some(MinMax {
-                        min: val,
-                        max: f64::MAX,
-                    });
-                }
+            NumericConfig::Float { value } | NumericConfig::Decimal { value } => {
+                value.min = Some(val);
             }
             NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
                 value.min = val;
@@ -161,15 +167,8 @@ impl NumericField {
     pub fn max(mut self, val: f64, msg: &str) -> Self {
         match &mut self.config {
             NumericConfig::Integer { max, .. } => *max = Some(val as i64),
-            NumericConfig::Float { value } | NumericConfig::Decimal { value, .. } => {
-                if let Some(f) = value {
-                    f.max = val;
-                } else {
-                    *value = Some(MinMax {
-                        min: f64::MIN,
-                        max: val,
-                    });
-                }
+            NumericConfig::Float { value } | NumericConfig::Decimal { value } => {
+                value.max = Some(val);
             }
             NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
                 value.max = val;
@@ -215,25 +214,24 @@ impl NumericField {
         custom.clone().unwrap_or_else(default)
     }
 
-    /// The message of the bound `value` crosses. Each bound comes with the way
-    /// it is shown; `None` is no bound on that side.
-    fn crossed_bound<T: PartialOrd, Shown: Display>(
+    /// Refuses a value under `min` or over `max`, with that bound's message.
+    /// `order` places the value against a bound.
+    fn check_between<T: Display>(
         &self,
-        value: T,
-        (min, shown_min): (Option<T>, Shown),
-        (max, shown_max): (Option<T>, Shown),
-    ) -> Option<String> {
-        if min.is_some_and(|min| value < min) {
-            return Some(Self::bound_message(&self.min_message, || {
-                tf(error::MIN_VALUE, &[shown_min])
-            }));
+        min: Option<T>,
+        max: Option<T>,
+        order: impl Fn(&T) -> Option<Ordering>,
+    ) -> Result<(), String> {
+        let refusal = |custom, key, bound| Self::bound_message(custom, || tf(key, &[bound]));
+        match (min, max) {
+            (Some(min), _) if order(&min) == Some(Ordering::Less) => {
+                Err(refusal(&self.min_message, error::MIN_VALUE, min))
+            }
+            (_, Some(max)) if order(&max) == Some(Ordering::Greater) => {
+                Err(refusal(&self.max_message, error::MAX_VALUE, max))
+            }
+            _ => Ok(()),
         }
-        if max.is_some_and(|max| value > max) {
-            return Some(Self::bound_message(&self.max_message, || {
-                tf(error::MAX_VALUE, &[shown_max])
-            }));
-        }
-        None
     }
 
     /// `value` as it is saved, once its digits and its bounds are checked; the
@@ -243,11 +241,11 @@ impl NumericField {
         match &self.config {
             NumericConfig::Integer { min, max } => self.checked_integer(&value, *min, *max),
             NumericConfig::Decimal { value: range } => {
-                self.check_decimal(&value, range.as_ref())?;
+                self.check_decimal(&value, range)?;
                 Ok(value)
             }
             NumericConfig::Float { value: range } => {
-                self.check_float(&value, range.as_ref())?;
+                self.check_float(&value, range)?;
                 Ok(value)
             }
             NumericConfig::Percent { value: range } | NumericConfig::Range { value: range, .. } => {
@@ -292,45 +290,42 @@ impl NumericField {
         let (lo, hi) = self.int_range.unwrap_or((i64::MIN.into(), i64::MAX.into()));
         let lo = min.map_or(lo, |m| lo.max(m.into()));
         let hi = max.map_or(hi, |m| hi.min(m.into()));
-        match self.crossed_bound(v, (Some(lo), lo), (Some(hi), hi)) {
-            Some(message) => Err(message),
-            None => Ok(v.to_string()),
-        }
+        self.check_between(Some(lo), Some(hi), |bound| Some(v.cmp(bound)))?;
+        Ok(v.to_string())
     }
 
     /// A decimal is read the way it's saved (`Decimal`, exact, no exponent),
     /// not as an `f64` that would accept `1e5` and round.
-    fn check_decimal(&self, value: &str, range: Option<&MinMax>) -> Result<(), String> {
-        let read = |written: &str| {
-            rust_decimal::Decimal::from_str_exact(written).map_err(|_| Self::not_a_number())
-        };
-        let v = read(value)?;
-        let Some(range) = range else { return Ok(()) };
-        // `min` alone leaves `max` at `f64::MAX` (and the reverse), which no
-        // `Decimal` holds: an unset bound is no bound, never a value to convert.
-        let bound = |b: f64, unset: f64| (b != unset).then(|| read(&b.to_string())).transpose();
-        let (min, max) = (bound(range.min, f64::MIN)?, bound(range.max, f64::MAX)?);
-        self.crossed_bound(v, (min, range.min), (max, range.max))
-            .map_or(Ok(()), Err)
+    fn check_decimal(&self, value: &str, range: &MinMax) -> Result<(), String> {
+        let v = Decimal::from_str_exact(value).map_err(|_| Self::not_a_number())?;
+        self.check_between(range.min, range.max, |bound| {
+            match Decimal::from_str_exact(&bound.to_string()) {
+                Ok(bound) => Some(v.cmp(&bound)),
+                // Too large or too fine for a `Decimal`: placed as an `f64`.
+                Err(_) => v.to_f64()?.partial_cmp(bound),
+            }
+        })
     }
 
-    fn check_float(&self, value: &str, range: Option<&MinMax>) -> Result<(), String> {
+    fn check_float(&self, value: &str, range: &MinMax) -> Result<(), String> {
         let v = value
             .parse::<f64>()
             .ok()
             .filter(|v| v.is_finite())
             .ok_or_else(Self::not_a_number)?;
-        let Some(range) = range else { return Ok(()) };
-        self.crossed_bound(
-            v,
-            (Some(range.min), range.min),
-            (Some(range.max), range.max),
-        )
-        .map_or(Ok(()), Err)
+        let mut range = *range;
+        // An `f32` column turns anything past `f32::MAX` into an infinity it
+        // refuses: the field says so instead of the write failing.
+        if let Some(sea_orm::sea_query::ColumnType::Float) = self.base.column_type {
+            let limit = f64::from(f32::MAX);
+            range.min = Some(range.min.map_or(-limit, |min| min.max(-limit)));
+            range.max = Some(range.max.map_or(limit, |max| max.min(limit)));
+        }
+        self.check_between(range.min, range.max, |bound| v.partial_cmp(bound))
     }
 
     /// A percentage or a slider: both bounds are always set.
-    fn check_slider(&self, value: &str, range: &MinMax) -> Result<(), String> {
+    fn check_slider(&self, value: &str, range: &SliderBounds) -> Result<(), String> {
         match value.parse::<f64>() {
             Ok(v) if v >= range.min && v <= range.max => Ok(()),
             Ok(v) if v.is_finite() => {
@@ -353,6 +348,17 @@ impl NumericField {
 // --- Trait Implementation ---
 #[async_trait]
 impl FormField for NumericField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        use sea_orm::sea_query::ColumnType as C;
+        match self.config {
+            NumericConfig::Integer { .. } => crate::forms::data::column_family::is_integer(column),
+            NumericConfig::Decimal { .. } => matches!(column, C::Decimal(_)),
+            NumericConfig::Float { .. }
+            | NumericConfig::Percent { .. }
+            | NumericConfig::Range { .. } => matches!(column, C::Float | C::Double),
+        }
+    }
+
     /// An integer column bounds the field to its width, a decimal one to its
     /// precision and scale; never above what the field already allowed.
     fn apply_column_type(&mut self, column: &sea_orm::sea_query::ColumnType) {
@@ -376,19 +382,6 @@ impl FormField for NumericField {
         }
         if let C::Decimal(Some((max_digits, decimal_places))) = column {
             self.tighten_decimal_len(*max_digits, *decimal_places);
-        }
-        // An `f32` column turns anything past `f32::MAX` into an infinity it
-        // refuses: bounded here, the field says so instead of the write failing.
-        if let C::Float = column
-            && let NumericConfig::Float { value } = &mut self.config
-        {
-            let limit = f64::from(f32::MAX);
-            let range = value.get_or_insert(MinMax {
-                min: f64::MIN,
-                max: f64::MAX,
-            });
-            range.min = range.min.max(-limit);
-            range.max = range.max.min(limit);
         }
         self.base.column_type = Some(column.clone());
     }
@@ -414,8 +407,8 @@ impl FormField for NumericField {
                 ..Default::default()
             },
             NumericConfig::Float { value } | NumericConfig::Decimal { value } => FieldBounds {
-                min_float: value.as_ref().map(|r| r.min),
-                max_float: value.as_ref().map(|r| r.max),
+                min_float: value.min,
+                max_float: value.max,
                 max_decimal_places: self.max_digits,
                 max_integer_digits: self.max_integer_digits,
                 ..Default::default()
@@ -436,28 +429,16 @@ impl FormField for NumericField {
         true
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(error::NUMBER_REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base.check_required(error::NUMBER_REQUIRED)?;
         let val = self.base.value.trim();
         if val.is_empty() {
-            return true;
+            return Ok(());
         }
-
         // What gets saved is the value that was checked: the conversion after
         // validation parses this string again, without the `,` → `.` or the trim.
-        match self.checked_value(val.replace(',', ".")) {
-            Ok(canonical) => {
-                self.base.value = canonical;
-                self.clear_error();
-                true
-            }
-            Err(message) => {
-                self.set_error(message);
-                false
-            }
-        }
+        self.base.value = self.checked_value(val.replace(',', "."))?;
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

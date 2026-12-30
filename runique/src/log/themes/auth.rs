@@ -1,50 +1,20 @@
 //! Auth tracing: session lifecycle + password events.
 use runique_i18n::keys;
-use tracing::Level;
 
+use super::channels::channels;
 use crate::log::messages::messages;
 
 const TARGET: &str = "runique::log::auth";
 
-/// Auth tracing.
-#[derive(Debug, Clone, Default)]
-pub struct AuthTracing {
-    /// User login: session creation, group loading, DB persistence, exclusive flag.
-    pub login: Option<Level>,
-    /// Password reset flow: token generated, email sent, token validated/consumed, password updated.
-    pub reset: Option<Level>,
-    /// Warns if `password_init()` is called multiple times.
-    pub password_init: Option<Level>,
-}
-
-impl AuthTracing {
-    /// Creates a config with all auth channels disabled.
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// Sets the level for login events (session creation, group loading, DB persistence, exclusive flag).
-    #[must_use]
-    pub fn login(mut self, level: Level) -> Self {
-        self.login = Some(level);
-        self
-    }
-    /// Sets the level for password-reset flow events (token generated/sent, validated/consumed, password updated).
-    #[must_use]
-    pub fn reset(mut self, level: Level) -> Self {
-        self.reset = Some(level);
-        self
-    }
-    /// Sets the level for the "`password_init()` called multiple times" warning.
-    #[must_use]
-    pub fn password_init(mut self, level: Level) -> Self {
-        self.password_init = Some(level);
-        self
-    }
-    /// Enables every auth channel at `Level::DEBUG`.
-    pub fn dev(self) -> Self {
-        self.login(Level::DEBUG)
-            .reset(Level::DEBUG)
-            .password_init(Level::DEBUG)
+channels! {
+    /// Auth tracing.
+    AuthTracing {
+        /// User login: session creation, group loading, DB persistence, exclusive flag.
+        login: Useful,
+        /// Password reset flow: token generated, email sent, token validated/consumed, password updated.
+        reset: Useful,
+        /// Warns if `password_init()` is called multiple times.
+        password_init: Useful,
     }
 }
 

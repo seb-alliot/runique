@@ -4,14 +4,14 @@ use std::marker::PhantomData;
 use futures_util::future::try_join_all;
 use runique_i18n::keys::framework::build::error;
 use sea_orm::{
-    ColumnTrait, DbErr, FromQueryResult, Iterable, PaginatorTrait, PrimaryKeyToColumn, QueryFilter,
-    QueryResult, QuerySelect,
+    ColumnTrait, Condition, DbErr, FromQueryResult, Iterable, PaginatorTrait, PrimaryKeyToColumn,
+    QueryFilter, QueryResult, QuerySelect,
 };
 use serde_json::Value;
 
 use super::{
     form::FormConfig,
-    list::{ListConfig, ListQuery, TOTAL},
+    list::{ListConfig, ListQuery, ROW_OWNER, TOTAL},
 };
 use crate::{
     aliases::ADb,
@@ -22,8 +22,9 @@ use crate::{
         permissions::rights::ColumnRights,
     },
     component::{BlockEntry, BlockKey, ComponentKey, Part, Replacements},
+    db::sql_dialect::page_offset,
     forms::{FormEntity, RuniqueForm, constants::FORM_NAME_KEY, form::Forms},
-    schema::{ColumnDef, ModelSchema},
+    schema::{ColumnDef, ModelSchema, pk_type::Pk},
     security::csrf::CSRF_TOKEN_KEY,
     translation::tf,
     utils::{by_field_name, has_several_keys, key_fields, with_primary_key},
@@ -53,7 +54,7 @@ fn one_page(values: &[String], page: u64, size: u64) -> Vec<String> {
     let count = |n: u64| usize::try_from(n).unwrap_or(usize::MAX);
     values
         .iter()
-        .skip(count(page.saturating_sub(1).saturating_mul(size)))
+        .skip(count(page_offset(page, size)))
         .take(count(size.saturating_add(1)))
         .cloned()
         .collect()
@@ -117,6 +118,8 @@ pub(crate) struct ListPage {
 struct ListRow {
     fields: Value,
     total: i64,
+    /// Its owner, when the list asks for it.
+    owner: Option<Pk>,
 }
 
 impl FromQueryResult for ListRow {
@@ -124,6 +127,8 @@ impl FromQueryResult for ListRow {
         Ok(Self {
             fields: Value::from_query_result(res, pre)?,
             total: res.try_get(pre, TOTAL)?,
+            // Not asked, or not read: nobody's row, which shows the least.
+            owner: res.try_get(pre, ROW_OWNER).ok(),
         })
     }
 }
@@ -413,13 +418,13 @@ where
         site_filter_size: u64,
     ) -> Result<ListPage, DbErr> {
         let backend = db.get_database_backend();
-        let list = self.list.readable_only(proof.readable());
+        let list = self.list.for_viewer(proof);
         let page_size = list.page_size(query, site_page_size);
         let page = query.page.max(1);
         let rows: Vec<ListRow> = list
             .select(backend, proof.conditions(), query)
             .limit(page_size)
-            .offset((page - 1).saturating_mul(page_size))
+            .offset(page_offset(page, page_size))
             .into_model::<ListRow>()
             .all(&**db)
             .await?;
@@ -439,8 +444,11 @@ where
             .map(|mut row| {
                 if let Some(fields) = row.fields.as_object_mut() {
                     fields.remove(TOTAL);
+                    fields.remove(ROW_OWNER);
                 }
-                by_field_name::<E>(row.fields)
+                let mut fields = by_field_name::<E>(row.fields);
+                list.hide_from_others(&mut fields, row.owner.as_ref());
+                fields
             })
             .collect();
 
@@ -464,11 +472,10 @@ where
             .collect();
         let size = list.filter_page_size(query, site_filter_size);
         let schema = E::schema();
-        let filters = try_join_all(
-            list.filter_columns()
-                .iter()
-                .map(|col| Self::filter_group(db, proof, query, schema, *col, size)),
-        )
+        let filters = try_join_all(list.filter_columns().iter().map(|col| {
+            let scope = proof.conditions().add(list.rows_showing(col));
+            Self::filter_group(db, scope, query, schema, *col, size)
+        }))
         .await?;
         Ok(ListPage {
             columns,
@@ -483,10 +490,10 @@ where
     }
 
     /// One filter group of the list: the values the model declares for `col`,
-    /// or without any those of the rows in the proof's scope, `size` a page.
+    /// or without any those of the rows in `scope`, `size` a page.
     async fn filter_group(
         db: &ADb,
-        proof: &Authorized<List, E>,
+        scope: Condition,
         query: &ListQuery,
         schema: &ModelSchema,
         col: E::Column,
@@ -497,7 +504,7 @@ where
         let fetch = async |page: u64| match &declared {
             Some(values) => Ok(one_page(values, page, size)),
             None => {
-                ListConfig::<E>::filter_values(backend, proof.conditions(), col, page, size)
+                ListConfig::<E>::filter_values(backend, scope.clone(), col, page, size)
                     .into_tuple::<String>()
                     .all(&**db)
                     .await

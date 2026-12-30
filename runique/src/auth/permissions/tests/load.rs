@@ -1,7 +1,17 @@
 use super::*;
 use crate::auth::permissions::permission::ColumnRight;
 #[cfg(feature = "admin")]
-use crate::auth::permissions::permission::group_rows_within;
+use crate::auth::permissions::permission::grid_within;
+
+/// The rows written back for group `id`, its `rows` cut to `holder`'s.
+#[cfg(feature = "admin")]
+fn group_rows_within(
+    id: i32,
+    rows: &[group_rights::Model],
+    holder: &[group_rights::Model],
+) -> Vec<group_rights::ActiveModel> {
+    RightsOwner::Group(id).rows_of(&grid_within(&assemble(rows), &assemble(holder)))
+}
 
 fn perm(set: impl FnOnce(&mut Permission)) -> Permission {
     let mut p = Permission::zeroed("articles".into());
@@ -21,72 +31,80 @@ fn col(name: &str, read: bool, create: bool, update: bool) -> ColumnRight {
 #[test]
 fn a_full_right_stays_only_if_the_holder_has_it() {
     let group = perm(|p| {
-        p.can_create = true;
-        p.can_read = true;
-        p.can_update = true;
-        p.can_delete = true;
+        p.crud.can_create = true;
+        p.crud.can_read = true;
+        p.crud.can_update = true;
+        p.crud.can_delete = true;
     });
     let all = group.within(&group.clone());
-    assert!(all.can_create && all.can_read && all.can_update && all.can_delete);
+    assert!(all.crud.can_create && all.crud.can_read && all.crud.can_update && all.crud.can_delete);
 
     let none = group.within(&Permission::zeroed("articles".into()));
-    assert!(!none.can_create && !none.can_read && !none.can_update && !none.can_delete);
+    assert!(
+        !none.crud.can_create
+            && !none.crud.can_read
+            && !none.crud.can_update
+            && !none.crud.can_delete
+    );
 }
 
 #[test]
 fn a_full_right_the_holder_lacks_never_becomes_its_own() {
     let group = perm(|p| {
-        p.can_read = true;
-        p.can_update = true;
-        p.can_delete = true;
+        p.crud.can_read = true;
+        p.crud.can_update = true;
+        p.crud.can_delete = true;
     });
     let holder = perm(|p| {
-        p.can_read_own = true;
-        p.can_update_own = true;
-        p.can_delete_own = true;
+        p.crud.can_read_own = true;
+        p.crud.can_update_own = true;
+        p.crud.can_delete_own = true;
     });
     let got = group.within(&holder);
-    assert!(!got.can_read && !got.can_update && !got.can_delete);
-    assert!(!got.can_read_own && !got.can_update_own && !got.can_delete_own);
+    assert!(!got.crud.can_read && !got.crud.can_update && !got.crud.can_delete);
+    assert!(!got.crud.can_read_own && !got.crud.can_update_own && !got.crud.can_delete_own);
 }
 
 #[test]
 fn an_own_right_is_covered_by_the_holders_own_or_full_right() {
     let group = perm(|p| {
-        p.can_read_own = true;
-        p.can_update_own = true;
-        p.can_delete_own = true;
+        p.crud.can_read_own = true;
+        p.crud.can_update_own = true;
+        p.crud.can_delete_own = true;
     });
     let own = group.within(&group.clone());
-    assert!(own.can_read_own && own.can_update_own && own.can_delete_own);
+    assert!(own.crud.can_read_own && own.crud.can_update_own && own.crud.can_delete_own);
 
     let full = group.within(&perm(|p| {
-        p.can_read = true;
-        p.can_update = true;
-        p.can_delete = true;
+        p.crud.can_read = true;
+        p.crud.can_update = true;
+        p.crud.can_delete = true;
     }));
-    assert!(full.can_read_own && full.can_update_own && full.can_delete_own);
-    assert!(!full.can_read && !full.can_update && !full.can_delete);
+    assert!(full.crud.can_read_own && full.crud.can_update_own && full.crud.can_delete_own);
+    assert!(!full.crud.can_read && !full.crud.can_update && !full.crud.can_delete);
 
     let none = group.within(&Permission::zeroed("articles".into()));
-    assert!(!none.can_read_own && !none.can_update_own && !none.can_delete_own);
+    assert!(!none.crud.can_read_own && !none.crud.can_update_own && !none.crud.can_delete_own);
 }
 
 #[test]
 fn each_own_right_is_covered_by_its_own_full_right_only() {
     let group = perm(|p| {
-        p.can_read_own = true;
-        p.can_update_own = true;
-        p.can_delete_own = true;
+        p.crud.can_read_own = true;
+        p.crud.can_update_own = true;
+        p.crud.can_delete_own = true;
     });
-    let only_delete = group.within(&perm(|p| p.can_delete = true));
-    assert!(only_delete.can_delete_own);
-    assert!(!only_delete.can_update_own, "delete never covers update");
-    assert!(!only_delete.can_read_own, "delete never covers read");
+    let only_delete = group.within(&perm(|p| p.crud.can_delete = true));
+    assert!(only_delete.crud.can_delete_own);
+    assert!(
+        !only_delete.crud.can_update_own,
+        "delete never covers update"
+    );
+    assert!(!only_delete.crud.can_read_own, "delete never covers read");
 
-    let only_update = group.within(&perm(|p| p.can_update = true));
-    assert!(only_update.can_update_own);
-    assert!(!only_update.can_delete_own && !only_update.can_read_own);
+    let only_update = group.within(&perm(|p| p.crud.can_update = true));
+    assert!(only_update.crud.can_update_own);
+    assert!(!only_update.crud.can_delete_own && !only_update.crud.can_read_own);
 }
 
 #[test]

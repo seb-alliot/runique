@@ -1,33 +1,21 @@
 //! `POST {admin}/{resource}/rank`: gives accounts a rank, through the gate's
 //! own operation. A rank is never a form field.
-use std::sync::Arc;
-
 use axum::{
-    Extension,
     extract::Path,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
 };
-use sea_orm::DbErr;
 
 use crate::{
     admin::{
-        builder::{
-            bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
-            registered::AdminError,
-            site::AdminSite,
-        },
+        builder::bulk_form::{BULK_ACTION, BULK_IDS, BulkForm},
         constants::form_names,
-        router::{
-            account::summary::rank_label,
-            page_context::{failure, unknown_resource},
-            routes::AdminState,
-        },
+        error::AdminResult,
+        router::{account::summary::rank_label, admin_env::AdminEnv},
     },
-    aliases::AppResult,
     auth::{
-        gate::{Refusal, account::rank::set_rank, decision::refusal::RefusalReason},
+        gate::{GateError, account::rank::set_rank, decision::refusal::RefusalReason},
         permissions::rank::Rank,
-        user::{self, current_user::CurrentUser},
+        user,
     },
     forms::{traits::runique_form::FormAccess, validation_form::ValidationForm},
     http::request::Request,
@@ -63,17 +51,13 @@ pub(crate) fn rank_choices(actor: Rank) -> Vec<(&'static str, String)> {
 
 pub(crate) async fn rank_view(
     Path(resource): Path<String>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
     if !model.is_account_table() {
-        let not_found = AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        return failure(not_found, &req, &admin).await;
+        return Err(RefusalReason::NotFound.into());
     }
     let form = req.form::<BulkForm<user::Entity>>(form_names::RANK);
     let form = ValidationForm::try_form(form, &req).await;
@@ -94,14 +78,12 @@ pub(crate) async fn rank_view(
     let to = parse_rank(&value(BULK_ACTION));
 
     let back = match ids.as_deref() {
-        Some([one]) => admin.paths.detail_of(&site, model.key(), &one.to_string()),
+        Some([one]) => admin.paths.detail_of(site, model.key(), &one.to_string()),
         _ => admin.paths.list_of(model.key()),
     };
     let outcome = match (form.is_ok(), ids, to) {
-        (true, Some(ids), Some(to)) => set_rank(&user, &ids, to, &req.engine.db).await,
-        _ => Err(DbErr::Custom(
-            Refusal::new(RefusalReason::NoRight).message(),
-        )),
+        (true, Some(ids), Some(to)) => set_rank(user, &ids, to, &req.engine.db).await,
+        _ => Err(RefusalReason::NoRight.into()),
     };
     match outcome {
         Ok(n) => {
@@ -109,8 +91,8 @@ pub(crate) async fn rank_view(
                 .success(tf(runique_i18n::keys::admin::rank::info::SUCCESS, &[n]))
                 .await
         }
-        Err(DbErr::Custom(message)) => req.notices.error(message).await,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
+        Err(GateError::Refused(refusal)) => req.notices.error(refusal.message()).await,
+        Err(e) => return Err(e.into()),
     }
     Ok(Redirect::to(&back).into_response())
 }

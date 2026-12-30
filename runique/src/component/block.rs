@@ -10,7 +10,7 @@ use tera::{ComponentArg, ComponentArgType, ComponentInfo, Tera, Value};
 use super::{
     Component, ComponentKey, Replacements, key_of,
     parse::source::{definitions, tags},
-    signature::{defines, names, not_defined},
+    signature::{check_type, defines, names, not_defined, type_name},
     takes,
 };
 use crate::translation::tf;
@@ -309,10 +309,6 @@ fn given(frame: &ComponentInfo, name: &str) -> Option<Option<ComponentArgType>> 
     Some(arg.arg_type().filter(|_| !nullable))
 }
 
-fn type_name(typ: Option<ComponentArgType>) -> &'static str {
-    typ.map_or("any", |typ| typ.as_str())
-}
-
 /// The call of `part` in the frame: what the frame has under the names of its
 /// parameters. An implicit one is found by Tera, never passed.
 fn call(block: &BlockEntry, frame: &ComponentInfo, part: &ComponentInfo) -> Result<String, String> {
@@ -369,13 +365,8 @@ fn check_implicits(
             continue;
         }
         let passed = found.or(page.map(|implicit| implicit.arg_type));
-        if let (Some(typ), Some(passed)) = (arg.arg_type(), passed)
-            && !takes(typ, passed)
-        {
-            return Err(tf(
-                error::COMPONENT_PARAM_TYPE,
-                &[part.name(), arg.name(), typ.as_str(), type_name(passed)],
-            ));
+        if let Some(passed) = passed {
+            check_type(part.name(), arg, passed)?;
         }
     }
     if not_found.is_empty() {

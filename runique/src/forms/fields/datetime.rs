@@ -10,11 +10,11 @@ use crate::{
     aliases::ATera,
     component::keys::form::Field,
     forms::{
-        config::{Limit, field_config::FieldConfig},
+        config::{Limit, check_bounds, field_config::FieldConfig},
         data::column_value::read_field,
         traits::form_field::{FormField, refuses_staged_path},
     },
-    translation::{t, tf},
+    translation::t,
 };
 
 /// The methods of a field that tells a value sent by the browser from one set by
@@ -39,27 +39,6 @@ macro_rules! remembers_who_set_the_value {
     };
 }
 
-/// The message of the bound `value` crosses, among the lowest and the highest
-/// accepted: the bound's own, else the one of its key in `defaults`.
-fn crossed_bound<T: PartialOrd + Display>(
-    value: &T,
-    [min, max]: [&Option<Limit<T>>; 2],
-    defaults: [&str; 2],
-) -> Option<String> {
-    let message = |bound: &Limit<T>, key: &str| bound.message_or(|| tf(key, &[&bound.value]));
-    if let Some(min) = min
-        && *value < min.value
-    {
-        return Some(message(min, defaults[0]));
-    }
-    if let Some(max) = max
-        && *value > max.value
-    {
-        return Some(message(max, defaults[1]));
-    }
-    None
-}
-
 /// The message keys of a field with two bounds: a value that can't be read, one
 /// under the lowest, one over the highest.
 struct Messages<'a> {
@@ -67,31 +46,21 @@ struct Messages<'a> {
     bounds: [&'a str; 2],
 }
 
-/// Validates a field whose value is read by `read` and held between the two
-/// `bounds`: present when required, readable, within them.
-fn validate_within<F: FormField, T: PartialOrd + Display>(
-    field: &mut F,
+/// Checks a value read by `read` and held between two `bounds`: present when
+/// required, readable, within them.
+fn check_within<T: PartialOrd + Display>(
+    base: &FieldConfig,
     read: impl Fn(&str) -> Option<T>,
-    bounds: impl Fn(&F) -> [&Option<Limit<T>>; 2],
+    bounds: [&Option<Limit<T>>; 2],
     messages: Messages<'_>,
-) -> bool {
-    if field.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-        return false;
-    }
-    let value = field.value().trim();
+) -> Result<(), String> {
+    base.check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
+    let value = base.value.trim();
     if value.is_empty() {
-        return true;
+        return Ok(());
     }
-    let refused = match read(value) {
-        Some(value) => crossed_bound(&value, bounds(field), messages.bounds),
-        None => Some(t(messages.invalid).into_owned()),
-    };
-    if let Some(message) = refused {
-        field.set_error(message);
-        return false;
-    }
-    field.clear_error();
-    true
+    let value = read(value).ok_or_else(|| t(messages.invalid).into_owned())?;
+    check_bounds(&value, bounds, messages.bounds)
 }
 
 /// Date input (`<input type="date">`). Validates `YYYY-MM-DD` format with optional min/max bounds.
@@ -129,15 +98,19 @@ field_base!(DateField, label, required, placeholder);
 
 #[async_trait]
 impl FormField for DateField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        matches!(column, sea_orm::sea_query::ColumnType::Date)
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::Date)
     }
 
-    async fn validate(&mut self) -> bool {
-        validate_within(
-            self,
+    async fn check(&mut self) -> Result<(), String> {
+        check_within(
+            &self.base,
             |value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok(),
-            |field| [&field.min_date, &field.max_date],
+            [&self.min_date, &self.max_date],
             Messages {
                 invalid: runique_i18n::keys::framework::forms::error::DATE_INVALID,
                 bounds: [
@@ -200,17 +173,21 @@ impl TimeField {
 field_base!(TimeField, label, required);
 #[async_trait]
 impl FormField for TimeField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        matches!(column, sea_orm::sea_query::ColumnType::Time)
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::Time)
     }
 
     remembers_who_set_the_value!();
 
-    async fn validate(&mut self) -> bool {
-        validate_within(
-            self,
+    async fn check(&mut self) -> Result<(), String> {
+        check_within(
+            &self.base,
             parse_time,
-            |field| [&field.min_time, &field.max_time],
+            [&self.min_time, &self.max_time],
             Messages {
                 invalid: runique_i18n::keys::framework::forms::error::TIME_INVALID,
                 bounds: [
@@ -278,17 +255,25 @@ field_base!(DateTimeField, label, required);
 
 #[async_trait]
 impl FormField for DateTimeField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        use sea_orm::sea_query::ColumnType as C;
+        matches!(
+            column,
+            C::DateTime | C::Timestamp | C::TimestampWithTimeZone
+        )
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::DateTime)
     }
 
     remembers_who_set_the_value!();
 
-    async fn validate(&mut self) -> bool {
-        validate_within(
-            self,
+    async fn check(&mut self) -> Result<(), String> {
+        check_within(
+            &self.base,
             parse_datetime_local,
-            |field| [&field.min_datetime, &field.max_datetime],
+            [&self.min_datetime, &self.max_datetime],
             Messages {
                 invalid: runique_i18n::keys::framework::forms::error::DATE_INVALID,
                 bounds: [
@@ -361,15 +346,19 @@ field_base!(DurationField, label, required);
 
 #[async_trait]
 impl FormField for DurationField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        crate::forms::data::column_family::is_text(column)
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
 
-    async fn validate(&mut self) -> bool {
-        validate_within(
-            self,
+    async fn check(&mut self) -> Result<(), String> {
+        check_within(
+            &self.base,
             |value| value.parse::<u64>().ok(),
-            |field| [&field.min_seconds, &field.max_seconds],
+            [&self.min_seconds, &self.max_seconds],
             Messages {
                 invalid: runique_i18n::keys::framework::forms::error::DURATION_INVALID,
                 bounds: [

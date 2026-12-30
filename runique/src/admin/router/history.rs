@@ -1,40 +1,27 @@
 //! `GET {admin}/history` and `GET {admin}/history/{id}`: the writes the admin
 //! traced, for the models the account fully reads, each diff cut to the
 //! columns it reads.
-use std::sync::Arc;
-
-use axum::{
-    Extension,
-    extract::{Path, Query},
-    response::Response,
+use axum::extract::{Path, Query};
+use sea_orm::{
+    ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect,
 };
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
 use serde_json::{Map, Value};
 
 use super::{
     AdminPaths,
     context::{
         Crumb, HistoryChange, HistoryContext, HistoryEntryContext, HistoryFilters, HistoryLinks,
-        HistoryResource, HistoryRow, Pager, insert_page_fields, put_crumbs,
+        HistoryResource, HistoryRow, Pager,
     },
-    page_context::{failure, insert_shared_context},
 };
 use crate::{
     admin::{
-        builder::{
-            registered::{AdminError, HistoryScope},
-            site::AdminSite,
-        },
-        router::routes::AdminState,
+        builder::registered::HistoryScope, error::AdminResult, router::admin_env::AdminEnv,
         template::Page,
-        translation::insert_admin_messages,
     },
-    aliases::{ADb, AppResult, StrMap},
-    auth::{
-        gate::{Refusal, decision::refusal::RefusalReason},
-        history,
-        user::current_user::CurrentUser,
-    },
+    aliases::{ADb, StrMap},
+    auth::{gate::decision::refusal::RefusalReason, history},
+    db::sql_dialect::page_offset,
     http::request::Request,
     templates::display_datetime,
     translation::t,
@@ -146,24 +133,25 @@ impl Asked {
                 query = query.filter(column.eq(value.as_str()));
             }
         }
-        let pages = query
+        let total = query.clone().paginate(db, PAGE_SIZE).num_pages().await?;
+        let entries = query
             .order_by_desc(history::Column::Id)
-            .paginate(db, PAGE_SIZE);
-        let total = pages.num_pages().await?;
-        let entries = pages.fetch_page(page - 1).await?;
+            .offset(page_offset(page, PAGE_SIZE))
+            .limit(PAGE_SIZE)
+            .all(db)
+            .await?;
         Ok((entries, total.max(1)))
     }
 }
 
 pub(crate) async fn history_view(
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     Query(params): Query<StrMap>,
-    mut req: Request,
-) -> AppResult<Response> {
+    req: Request,
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
     let db = req.engine.db.clone();
-    let scopes = site.history_scopes(&db, &user);
+    let scopes = site.history_scopes(user);
     let param = |key: &str| params.get(key).cloned().unwrap_or_default();
     let asked = Asked {
         resource: param("resource"),
@@ -177,10 +165,7 @@ pub(crate) async fn history_view(
         .unwrap_or(1)
         .max(1);
 
-    let (entries, total_pages) = match asked.entries(&db, &scopes, page).await {
-        Ok(found) => found,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-    };
+    let (entries, total_pages) = asked.entries(&db, &scopes, page).await?;
     let entries = entries
         .iter()
         .filter_map(|entry| {
@@ -189,14 +174,9 @@ pub(crate) async fn history_view(
         })
         .collect();
 
-    insert_shared_context(&mut req, &admin, &site, &user, "", Page::History);
-    insert_admin_messages(&mut req.context, "history");
-    put_crumbs(
-        &mut req,
-        &[Crumb::here(t(
-            runique_i18n::keys::admin::base::label::HISTORY,
-        ))],
-    );
+    let crumbs = [Crumb::here(t(
+        runique_i18n::keys::admin::base::label::HISTORY,
+    ))];
     let history_resources: Vec<HistoryResource> = scopes
         .iter()
         .map(|s| HistoryResource {
@@ -235,8 +215,11 @@ pub(crate) async fn history_view(
         page < total_pages,
         PAGE_SIZE,
     );
-    insert_page_fields(
-        &mut req,
+    env.render(
+        req,
+        Page::History,
+        "",
+        &crumbs,
         &HistoryContext {
             current_page: "history",
             history_url: admin.paths.history.clone(),
@@ -244,53 +227,46 @@ pub(crate) async fn history_view(
             filters,
             pager,
         },
-    )?;
-    req.render(Page::History.template())
+    )
 }
 
 pub(crate) async fn history_entry_view(
     Path(id): Path<i64>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
-    mut req: Request,
-) -> AppResult<Response> {
+    env: AdminEnv,
+    req: Request,
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
     let db = req.engine.db.clone();
-    let not_found = AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-    let entry = match history::Entity::find_by_id(id).one(&db).await {
-        Ok(Some(entry)) => entry,
-        Ok(None) => return failure(not_found, &req, &admin).await,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-    };
+    let entry = history::Entity::find_by_id(id)
+        .one(&db)
+        .await?
+        .ok_or(RefusalReason::NotFound)?;
     // An entry of a model this account doesn't fully read is refused like a
     // missing one: its existence tells nothing either.
-    let scopes = site.history_scopes(&db, &user);
+    let scopes = site.history_scopes(user);
     let Some(scope) = scopes.iter().find(|s| s.key == entry.resource_key) else {
-        return failure(not_found, &req, &admin).await;
+        return Err(RefusalReason::NotFound.into());
     };
 
-    insert_shared_context(&mut req, &admin, &site, &user, "", Page::HistoryDiff);
-    insert_admin_messages(&mut req.context, "history");
-    put_crumbs(
-        &mut req,
-        &[
-            Crumb::link(
-                t(runique_i18n::keys::admin::base::label::HISTORY),
-                &admin.paths.history,
-            ),
-            Crumb::here(format!("#{}", entry.id)),
-        ],
-    );
-    insert_page_fields(
-        &mut req,
+    let crumbs = [
+        Crumb::link(
+            t(runique_i18n::keys::admin::base::label::HISTORY),
+            &admin.paths.history,
+        ),
+        Crumb::here(format!("#{}", entry.id)),
+    ];
+    env.render(
+        req,
+        Page::HistoryDiff,
+        "",
+        &crumbs,
         &HistoryEntryContext {
             current_page: "history",
             history_url: admin.paths.history.clone(),
             entry: row(&entry, scope, &admin.paths),
             changes: changes(&entry, scope),
         },
-    )?;
-    req.render(Page::HistoryDiff.template())
+    )
 }
 
 #[cfg(test)]

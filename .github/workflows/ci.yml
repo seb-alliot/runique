@@ -67,7 +67,7 @@ jobs:
         run: cargo clippy --all-targets --features "pk-uuid,$ALL_FEATURES" -- -D warnings
         working-directory: runique
 
-  # One job per key type, with every feature, and one without the admin. Each
+  # One job per key type, with every feature, and one without any option. Each
   # runs its tests on the four databases, on its own runner: no table left by
   # one key type (int, bigint, uuid) in the way of the next.
   test:
@@ -87,9 +87,10 @@ jobs:
             key_feature: big-pk,
           - name: pk-uuid
             key_feature: pk-uuid,
-          # The admin is an opt-in feature: the framework must build and pass its
-          # tests without it too (admin tests are `#[cfg(feature = "admin")]`).
-          - name: without-admin
+          # The engines and nothing else, as a project without any option gets
+          # it: the code and the tests under `cfg(not(feature = "admin"))`, the
+          # same for `acme` and `test-utils`, only run here.
+          - name: minimal
             features: all-databases
     services:
       mysql:

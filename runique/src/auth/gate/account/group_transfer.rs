@@ -6,37 +6,37 @@
 use std::collections::HashMap;
 
 use sea_orm::{
-    ActiveValue, ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, QueryFilter,
-    QueryOrder, QuerySelect, TransactionTrait,
+    ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder,
+    QuerySelect, TransactionTrait,
     sea_query::{Expr, Query},
 };
 
-use super::rights_grid::{describe, from_rows};
-use crate::auth::gate::decision::refusal::{Refusal, RefusalReason};
+use super::rights_grid::{ADMIN_GROUP_RIGHTS, describe, log_rights_change};
+use crate::auth::gate::{
+    GateError,
+    decision::refusal::{Refusal, RefusalReason},
+};
 use crate::{
     aliases::ADb,
     auth::{
         constants::resource_key,
-        history::{ActionLog, insert_rows, log_action},
+        history::{ActionLog, log_action},
         permissions::{
-            group, group_rights, group_rows_within, rank::Rank, rights::Crud, user_groups,
+            ColumnRight, Permission, RightsOwner, grid_within, group,
+            rank::Rank,
+            rights::{Crud, CrudAction},
+            user_groups,
         },
         user::{self, current_user::CurrentUser},
     },
     schema::pk_type::{Pk, copy_pk},
-    translation::t,
 };
 
-fn refused(reason: RefusalReason) -> DbErr {
-    DbErr::Custom(Refusal::new(reason).message())
-}
-
-/// The refusal of a receiver that doesn't qualify. One message whatever the
-/// cause: the selector offers only valid receivers, so this answers a forged
-/// form or a race, and the cause goes to the logs.
-fn unsuitable(cause: &str) -> DbErr {
+/// The refusal of a receiver that doesn't qualify, its cause for the logs
+/// alone.
+fn unsuitable(cause: &str) -> GateError {
     crate::log::auth::group_transfer_refused_receiver(cause);
-    DbErr::Custom(t(runique_i18n::keys::admin::transfer::error::UNSUITABLE).into_owned())
+    Refusal::already_logged(RefusalReason::UnsuitableReceiver).into()
 }
 
 /// The accounts that may receive a group: active, of rank admin or above.
@@ -119,80 +119,42 @@ pub(crate) struct Plan {
     pub lines: Vec<Line>,
     /// The same lines as the gate compares them: the page sends it back.
     pub losses: String,
-    rows: Vec<group_rights::Model>,
+    group_grid: Vec<Permission>,
     /// The receiver's own grid, when he is an admin.
-    grid: Option<Vec<group_rights::Model>>,
+    receiver_grid: Option<Vec<Permission>>,
 }
 
-/// The rows of `kept` as stored rows, for the history's description.
-fn as_rows(kept: &[group_rights::ActiveModel]) -> Vec<group_rights::Model> {
-    let flag = |v: &ActiveValue<bool>| v.clone().take().unwrap_or(false);
-    kept.iter()
-        .map(|a| group_rights::Model {
-            id: 0,
-            group_id: a.group_id.clone().take().flatten(),
-            user_id: a.user_id.clone().take().flatten(),
-            resource_key: a.resource_key.clone().take().unwrap_or_default(),
-            column_name: a.column_name.clone().take().unwrap_or_default(),
-            can_create: flag(&a.can_create),
-            can_read: flag(&a.can_read),
-            can_read_own: flag(&a.can_read_own),
-            can_update: flag(&a.can_update),
-            can_update_own: flag(&a.can_update_own),
-            can_delete: flag(&a.can_delete),
-            can_delete_own: flag(&a.can_delete_own),
-        })
-        .collect()
-}
-
-/// `row` as a new row to insert.
-fn fresh(row: &group_rights::Model) -> group_rights::ActiveModel {
-    use sea_orm::Set;
-    group_rights::ActiveModel {
-        group_id: Set(row.group_id),
-        user_id: Set(row.user_id.as_ref().map(copy_pk)),
-        resource_key: Set(row.resource_key.clone()),
-        column_name: Set(row.column_name.clone()),
-        can_create: Set(row.can_create),
-        can_read: Set(row.can_read),
-        can_read_own: Set(row.can_read_own),
-        can_update: Set(row.can_update),
-        can_update_own: Set(row.can_update_own),
-        can_delete: Set(row.can_delete),
-        can_delete_own: Set(row.can_delete_own),
-        ..Default::default()
-    }
-}
-
-/// Each right `rows` grant that `kept` no longer does, in the grid's order.
-fn lines(rows: &[group_rights::Model], kept: &[group_rights::Model]) -> Vec<Line> {
-    const COLUMN: [Crud; 3] = [Crud::Read, Crud::Create, Crud::Update];
-    let mut sorted: Vec<&group_rights::Model> = rows.iter().collect();
-    sorted
-        .sort_by(|a, b| (&a.resource_key, &a.column_name).cmp(&(&b.resource_key, &b.column_name)));
+/// Each right of `grid` that `kept` no longer has, in the grid's order.
+fn lines(grid: &[Permission], kept: &[Permission]) -> Vec<Line> {
+    let mut tables: Vec<&Permission> = grid.iter().collect();
+    tables.sort_by_key(|table| &table.resource_key);
     let mut out = Vec::new();
-    for row in sorted {
-        let after = kept
-            .iter()
-            .find(|k| k.resource_key == row.resource_key && k.column_name == row.column_name);
-        let rights: &[Crud] = if row.column_name.is_empty() {
-            &Crud::ALL
-        } else {
-            &COLUMN
+    for table in tables {
+        let key = &table.resource_key;
+        let after = kept.iter().find(|k| &k.resource_key == key);
+        let mut lose = |column_name: &str, right: Crud, keepable: bool| {
+            out.push(Line {
+                resource_key: key.clone(),
+                column_name: column_name.to_string(),
+                right,
+                keepable,
+            });
         };
-        for &right in rights {
-            let had = row.has(right);
-            let keeps = after.is_some_and(|k| k.has(right));
-            if had && !keeps {
-                let full_on_groups = row.resource_key == resource_key::GROUPS
-                    && row.column_name.is_empty()
-                    && matches!(right, Crud::Read | Crud::Update | Crud::Delete);
-                out.push(Line {
-                    resource_key: row.resource_key.clone(),
-                    column_name: row.column_name.clone(),
-                    right,
-                    keepable: !full_on_groups,
-                });
+        for right in Crud::ALL {
+            if table.crud.has(right) && !after.is_some_and(|k| k.crud.has(right)) {
+                let full_on_groups =
+                    key == resource_key::GROUPS && !ADMIN_GROUP_RIGHTS.contains(&right);
+                lose("", right, !full_on_groups);
+            }
+        }
+        let mut columns: Vec<&ColumnRight> = table.columns.iter().collect();
+        columns.sort_by_key(|column| &column.column_name);
+        for column in columns {
+            let after = after.and_then(|k| k.column(&column.column_name));
+            for right in ColumnRight::RIGHTS {
+                if column.has(right) && !after.is_some_and(|k| k.has(right)) {
+                    lose(&column.column_name, right, true);
+                }
             }
         }
     }
@@ -209,33 +171,24 @@ fn shown_of(lines: &[Line]) -> String {
 }
 
 /// `grid`, the receiver's, with the rights of `keep` added.
-fn widened(grid: &[group_rights::Model], to: &Pk, keep: &[Line]) -> Vec<group_rights::Model> {
+fn widened(grid: &[Permission], keep: &[Line]) -> Vec<Permission> {
     let mut grid = grid.to_vec();
     for line in keep {
-        let at = match grid
-            .iter()
-            .position(|r| r.resource_key == line.resource_key && r.column_name == line.column_name)
+        let mut added = Permission::zeroed(line.resource_key.clone());
+        if line.column_name.is_empty() {
+            added.crud = CrudAction::from_fn(|right| right == line.right);
+        } else {
+            added.columns = vec![ColumnRight::from_fn(&line.column_name, |right| {
+                right == line.right
+            })];
+        }
+        match grid
+            .iter_mut()
+            .find(|table| table.resource_key == line.resource_key)
         {
-            Some(at) => at,
-            None => {
-                grid.push(group_rights::Model {
-                    id: 0,
-                    group_id: None,
-                    user_id: Some(copy_pk(to)),
-                    resource_key: line.resource_key.clone(),
-                    column_name: line.column_name.clone(),
-                    can_create: false,
-                    can_read: false,
-                    can_read_own: false,
-                    can_update: false,
-                    can_update_own: false,
-                    can_delete: false,
-                    can_delete_own: false,
-                });
-                grid.len() - 1
-            }
-        };
-        grid[at].tick(line.right);
+            Some(table) => table.merge_from(&added),
+            None => grid.push(added),
+        }
     }
     grid
 }
@@ -250,12 +203,12 @@ pub(crate) async fn plan<C: ConnectionTrait>(
     group_id: i32,
     to: Pk,
     db: &C,
-) -> Result<Plan, DbErr> {
+) -> Result<Plan, GateError> {
     if actor.rank < Rank::Director {
-        return Err(refused(RefusalReason::RankTooLow));
+        return Err(RefusalReason::RankTooLow.into());
     }
     let Some(group) = group::Entity::find_by_id(group_id).one(db).await? else {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     };
     if to == group.manager_id {
         return Err(unsuitable("already the manager"));
@@ -272,10 +225,7 @@ pub(crate) async fn plan<C: ConnectionTrait>(
         .await?
         .map(|u| u.username)
         .unwrap_or_default();
-    let rows = group_rights::Entity::find()
-        .filter(group_rights::Column::GroupId.eq(group_id))
-        .all(db)
-        .await?;
+    let group_grid = RightsOwner::Group(group_id).grid(db).await?;
     if Rank::from(&receiver) != Rank::Admin {
         let losses = String::new();
         return Ok(Plan {
@@ -284,8 +234,8 @@ pub(crate) async fn plan<C: ConnectionTrait>(
             to: receiver,
             lines: Vec::new(),
             losses,
-            rows,
-            grid: None,
+            group_grid,
+            receiver_grid: None,
         });
     }
 
@@ -308,16 +258,10 @@ pub(crate) async fn plan<C: ConnectionTrait>(
         .await?;
     if ranked.is_some() {
         crate::log::auth::group_transfer_refused_members();
-        return Err(DbErr::Custom(
-            t(runique_i18n::keys::admin::transfer::error::RANKED_MEMBERS).into_owned(),
-        ));
+        return Err(Refusal::already_logged(RefusalReason::RankedMembers).into());
     }
-    let grid = group_rights::Entity::find()
-        .filter(group_rights::Column::UserId.eq(to))
-        .all(db)
-        .await?;
-    let kept = as_rows(&group_rows_within(group_id, &rows, &grid));
-    let lines = lines(&rows, &kept);
+    let receiver_grid = RightsOwner::Account(to).grid(db).await?;
+    let lines = lines(&group_grid, &grid_within(&group_grid, &receiver_grid));
     let losses = shown_of(&lines);
     Ok(Plan {
         group,
@@ -325,8 +269,8 @@ pub(crate) async fn plan<C: ConnectionTrait>(
         to: receiver,
         lines,
         losses,
-        rows,
-        grid: Some(grid),
+        group_grid,
+        receiver_grid: Some(receiver_grid),
     })
 }
 
@@ -352,7 +296,7 @@ pub(crate) async fn transfer_group(
     shown: &str,
     keep: &std::collections::HashSet<usize>,
     db: &ADb,
-) -> Result<Transfer, DbErr> {
+) -> Result<Transfer, GateError> {
     let txn = db.begin().await?;
     let plan = plan(actor, group_id, copy_pk(&to), &txn).await?;
     if plan.losses != shown {
@@ -362,7 +306,7 @@ pub(crate) async fn transfer_group(
         .iter()
         .any(|&i| plan.lines.get(i).is_none_or(|l| !l.keepable))
     {
-        return Err(refused(RefusalReason::NoRight));
+        return Err(RefusalReason::NoRight.into());
     }
     let keep: Vec<Line> = keep.iter().map(|&i| plan.lines[i].clone()).collect();
 
@@ -388,13 +332,33 @@ pub(crate) async fn transfer_group(
     let mut summary = serde_json::json!({
         "manager": { "old": plan.from, "new": plan.to.username }
     });
-    if let Some(grid) = &plan.grid {
-        let grid_after = widened(grid, &to, &keep);
+    if let Some(before) = &plan.receiver_grid {
+        let after = widened(before, &keep);
         if !keep.is_empty() {
-            replace_grid(&txn, actor, &plan.to, grid, &grid_after).await?;
+            RightsOwner::Account(copy_pk(&to))
+                .replace_grid(&txn, &after)
+                .await?;
+            let receiver = &plan.to;
+            log_rights_change(
+                &txn,
+                actor,
+                (
+                    resource_key::USERS,
+                    &receiver.id.to_string(),
+                    &receiver.username,
+                ),
+                before,
+                &after,
+            )
+            .await?;
         }
-        if let Some(rights) = keep_covered(&txn, group_id, &plan.rows, &grid_after).await? {
-            summary["rights"] = rights;
+        let kept = grid_within(&plan.group_grid, &after);
+        RightsOwner::Group(group_id)
+            .replace_grid(&txn, &kept)
+            .await?;
+        let (old, new) = (describe(&plan.group_grid), describe(&kept));
+        if new != old {
+            summary["rights"] = serde_json::json!({ "old": old, "new": new });
         }
     }
     log_action(
@@ -413,61 +377,6 @@ pub(crate) async fn transfer_group(
     .await?;
     txn.commit().await?;
     Ok(Transfer::Done)
-}
-
-/// Writes the receiver's grid, widened with the rights the director kept,
-/// and its history row.
-async fn replace_grid<C: ConnectionTrait>(
-    txn: &C,
-    actor: &CurrentUser,
-    to: &user::Model,
-    before: &[group_rights::Model],
-    after: &[group_rights::Model],
-) -> Result<(), DbErr> {
-    group_rights::Entity::delete_many()
-        .filter(group_rights::Column::UserId.eq(copy_pk(&to.id)))
-        .exec(txn)
-        .await?;
-    insert_rows(txn, after.iter().map(fresh).collect()).await?;
-    let rights = serde_json::json!({
-        "rights": {
-            "old": describe(&from_rows(before)),
-            "new": describe(&from_rows(after)),
-        }
-    });
-    log_action(
-        txn,
-        ActionLog {
-            user_id: copy_pk(&actor.id),
-            username: &actor.username,
-            resource_key: resource_key::USERS,
-            object_pk: &to.id.to_string(),
-            object_repr: &to.username,
-            action: "rights",
-            summary: Some(rights.to_string()),
-            batch_id: None,
-        },
-    )
-    .await
-}
-
-/// Cuts the group's stored rights to what `grid` covers. What changed, for the
-/// history; `None` when nothing did.
-async fn keep_covered<C: ConnectionTrait>(
-    txn: &C,
-    group_id: i32,
-    rows: &[group_rights::Model],
-    grid: &[group_rights::Model],
-) -> Result<Option<serde_json::Value>, DbErr> {
-    let kept = group_rows_within(group_id, rows, grid);
-    let before = describe(&from_rows(rows));
-    let after = describe(&from_rows(&as_rows(&kept)));
-    group_rights::Entity::delete_many()
-        .filter(group_rights::Column::GroupId.eq(group_id))
-        .exec(txn)
-        .await?;
-    insert_rows(txn, kept).await?;
-    Ok((after != before).then(|| serde_json::json!({ "old": before, "new": after })))
 }
 
 #[cfg(all(test, feature = "sqlite"))]

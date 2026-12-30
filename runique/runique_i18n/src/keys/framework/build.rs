@@ -145,6 +145,7 @@ pub mod label {
 }
 pub mod log {
     pub const DEBUG_IN_PROD: &str = "framework.build.log.debug_in_prod";
+    pub const PROXIES_REFUSED: &str = "framework.build.log.proxies_refused";
     pub const HSTS_PRELOAD_SET_BUT_COMBO_INVALID: &str =
         "framework.build.log.hsts_preload_set_but_combo_invalid";
     pub const LOCALES_MISSING: &str = "framework.build.log.locales_missing";

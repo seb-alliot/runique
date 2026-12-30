@@ -14,6 +14,14 @@ pub trait AdminOperation {
     const PROTECTS_RANK: bool;
 }
 
+/// An operation that writes one existing row, the only kind `authorize_row`
+/// opens. A read goes through `authorize_view`, which also checks the columns;
+/// a create has no row yet.
+pub trait WritesRow: AdminOperation {}
+impl WritesRow for Update {}
+impl WritesRow for Delete {}
+impl WritesRow for ResetPassword {}
+
 pub struct List;
 pub struct View;
 pub struct Create;

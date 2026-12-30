@@ -66,6 +66,11 @@ macro_rules! upload_form_field {
     ($field:ident, $not_staged:path, { $($own:tt)* }) => {
         #[async_trait::async_trait]
         impl $crate::forms::traits::form_field::FormField for $field {
+            /// A file is stored as its path.
+            fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+                $crate::forms::data::column_family::is_text(column)
+            }
+
             fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
                 $crate::forms::fields::upload::Upload::value_of(&self.base)
             }

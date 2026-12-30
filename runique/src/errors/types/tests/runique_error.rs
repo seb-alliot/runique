@@ -38,7 +38,7 @@ async fn each_kind_is_logged_at_its_level_with_its_message() {
         .log();
         RuniqueError::Custom {
             message: "msg".into(),
-            source: Some("cause".into()),
+            source: Some(std::sync::Arc::new(std::io::Error::other("cause"))),
         }
         .log();
     })

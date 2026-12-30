@@ -64,14 +64,8 @@ pub(super) fn check_signature(
         let passed = arg(expected, param)
             .map(ComponentArg::arg_type)
             .or_else(|| on_page(param).map(|implicit| implicit.arg_type));
-        if let (Some(typ), Some(passed)) = (param.arg_type(), passed)
-            && !takes(typ, passed)
-        {
-            let passed = passed.map_or("any", |typ| typ.as_str());
-            return Err(tf(
-                error::COMPONENT_PARAM_TYPE,
-                &[key, param.name(), typ.as_str(), passed],
-            ));
+        if let Some(passed) = passed {
+            check_type(key, param, passed)?;
         }
     }
     Ok(())
@@ -86,6 +80,26 @@ pub(super) fn names<'a>(args: impl Iterator<Item = &'a ComponentArg>) -> String 
     args.map(|a| format!("`{}`", a.name()))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// Refuses what `component` is given for `param` when its declared type can't
+/// take it; `passed` is `None` for a value of any type.
+pub(super) fn check_type(
+    component: &str,
+    param: &ComponentArg,
+    passed: Option<ComponentArgType>,
+) -> Result<(), String> {
+    match param.arg_type() {
+        Some(typ) if !takes(typ, passed) => Err(tf(
+            error::COMPONENT_PARAM_TYPE,
+            &[component, param.name(), typ.as_str(), type_name(passed)],
+        )),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn type_name(typ: Option<ComponentArgType>) -> &'static str {
+    typ.map_or("any", |typ| typ.as_str())
 }
 
 /// Whether a parameter of type `typ` takes every value of type `passed`.

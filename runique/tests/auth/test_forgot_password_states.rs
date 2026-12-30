@@ -131,11 +131,6 @@ async fn only_pending_and_active_accounts_get_a_link_and_the_page_never_tells() 
     runique::mailer::mailer_init(runique::mailer::MailerConfig {
         backend: runique::mailer::MailerBackend::Console,
         from: "test@runique.rs".to_string(),
-        host: String::new(),
-        port: 0,
-        username: String::new(),
-        password: String::new(),
-        starttls: false,
     });
     let (base, db) = spawn().await;
     let mut answers = Vec::new();

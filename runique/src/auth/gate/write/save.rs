@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use sea_orm::ActiveModelTrait;
 use sea_orm::{
-    ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, IntoActiveModel, Iterable,
-    ModelTrait, PrimaryKeyToColumn, TransactionTrait, Value, sea_query::sea_value_to_json_value,
+    ActiveValue, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, Iterable, ModelTrait,
+    PrimaryKeyToColumn, TransactionTrait, Value, sea_query::sea_value_to_json_value,
 };
 use serde_json::Map;
 
@@ -20,7 +20,6 @@ use crate::auth::gate::{
         check::{GateCtx, authorize_create, authorize_row},
         operation::{Delete, Update},
         refusal::{Refusal, RefusalReason},
-        rights::Crud,
     },
 };
 use crate::{
@@ -32,7 +31,7 @@ use crate::{
         user::current_user::CurrentUser,
     },
     forms::{
-        data::save::{SaveAction, on_fields, url_key},
+        data::save::{SaveAction, WriteError, on_fields, url_key},
         fields::upload::transaction::{write_replacing_uploads, write_with_uploads},
         form::{Forms, SaveMode},
     },
@@ -40,10 +39,6 @@ use crate::{
     translation::t,
     utils::PkOf,
 };
-
-pub(in crate::auth::gate) fn refused(refusal: Refusal) -> DbErr {
-    DbErr::Custom(refusal.message())
-}
 
 /// The list fields of `E` the form writes, with their values as the form
 /// holds them: in the form, not locked, ticked for this kind of write (the
@@ -122,22 +117,18 @@ pub(crate) async fn save_as<E: ModelMeta>(
     form: &mut Forms,
     action: SaveAction,
     db: &ADb,
-) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<(), WriteError> {
     let SaveMode::Gated { user } = &form.save_mode else {
-        return Err(refused(Refusal::new(RefusalReason::NoRight)));
+        return Err(Refusal::new(RefusalReason::NoRight).into());
     };
     let user = user.clone();
-    let target = url_key::<E>(form).map_err(|()| refused(Refusal::new(RefusalReason::NotFound)))?;
+    let target = url_key::<E>(form).map_err(|()| Refusal::new(RefusalReason::NotFound))?;
 
     match (action, target) {
         (SaveAction::Save, None) => create_row::<E>(form, &user, db).await,
         (SaveAction::Save, Some(id)) => update_row::<E>(form, id, &user, db).await,
         (SaveAction::Delete, Some(id)) => delete_row::<E>(id, &user, db).await,
-        (SaveAction::Delete, None) => Err(refused(Refusal::new(RefusalReason::NotFound))),
+        (SaveAction::Delete, None) => Err(Refusal::new(RefusalReason::NotFound).into()),
     }
 }
 
@@ -145,13 +136,9 @@ async fn create_row<E: ModelMeta>(
     form: &mut Forms,
     user: &CurrentUser,
     db: &ADb,
-) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<(), WriteError> {
     let rights = user.rights_on(E::KEY);
-    let proof = authorize_create::<E>(&GateCtx { db, user }).map_err(refused)?;
+    let proof = authorize_create::<E>(&GateCtx { db, user })?;
     let mut model = changes::<E>(form, &rights.columns, RowWrite::Create, Secrets::Skip)
         .map_err(|e| on_fields(form, e))?;
     // Whoever creates the row owns it, whatever the form sent.
@@ -168,9 +155,7 @@ where
     let lists = list_changes::<E>(form, &rights.columns, RowWrite::Create);
     write_with_uploads(form, async {
         let txn = db.begin().await?;
-        let row = guarded_write::insert::<E, E::ActiveModel, _>(proof, model, &txn)
-            .await
-            .map_err(refused)?;
+        let row = guarded_write::insert::<E, E::ActiveModel, _>(proof, model, &txn).await?;
         E::save_lists(&row, &txn, &lists).await?;
         trace::<E, _>(&txn, user, &row, "create", None).await?;
         Ok(txn)
@@ -183,25 +168,20 @@ async fn update_row<E: ModelMeta>(
     id: PkOf<E>,
     user: &CurrentUser,
     db: &ADb,
-) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
+) -> Result<(), WriteError> {
     let rights = user.rights_on(E::KEY);
-    let proof = authorize_row::<Update, E>(&GateCtx { db, user }, id.clone())
-        .await
-        .map_err(refused)?;
-    let mut model = changes::<E>(form, &rights.columns, RowWrite::Update, Secrets::Skip)
+    let proof = authorize_row::<Update, E>(&GateCtx { db, user }, id.clone()).await?;
+    let columns = rights.columns_of(proof.is_own_row());
+    let mut model = changes::<E>(form, columns, RowWrite::Update, Secrets::Skip)
         .map_err(|e| on_fields(form, e))?;
     // Through `_own` alone, the owner column is what grants the
     // right: writing it would hand the row over, or take another's.
-    if !rights.crud.has(Crud::Update)
-        && let Some(owner) = E::OWNER
+    if let Some(owner) = E::OWNER
+        && !rights.columns.can_update(owner.json_key())
     {
         model.not_set(owner);
     }
-    let lists = list_changes::<E>(form, &rights.columns, RowWrite::Update);
+    let lists = list_changes::<E>(form, columns, RowWrite::Update);
     if !model.is_changed() && lists.is_empty() {
         return Ok(());
     }
@@ -213,7 +193,7 @@ where
         // The row as it was, read in the write's transaction: the trace
         // compares against what the update replaces.
         let Some(old) = E::find_by_id(id.clone()).one(&txn).await? else {
-            return Err(refused(Refusal::new(RefusalReason::StaleRow)));
+            return Err(Refusal::new(RefusalReason::StaleRow).into());
         };
         super::change::keep_fractions::<E>(&old, &mut model, &times);
         // The files the columns written held: a field declared with
@@ -238,15 +218,11 @@ where
         keeps_manager::<E, _>(&txn, user, &old, leaves).await?;
         let summary = summary::<E>(&old, &model, &changed);
         if model.is_changed() {
-            guarded_write::update(proof, model, &txn)
-                .await
-                .map_err(refused)?;
+            guarded_write::update(proof, model, &txn).await?;
         } else {
             // Only a list changes: no column to write, the proof is
             // still replayed on the row.
-            guarded_write::still_granted(proof, &txn)
-                .await
-                .map_err(refused)?;
+            guarded_write::still_granted(proof, &txn).await?;
         }
         if at_risk {
             admins_keep_a_director(&txn).await?;
@@ -258,26 +234,24 @@ where
     .await
 }
 
-async fn delete_row<E: ModelMeta>(id: PkOf<E>, user: &CurrentUser, db: &ADb) -> Result<(), DbErr>
-where
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
-{
-    let proof = authorize_row::<Delete, E>(&GateCtx { db, user }, id.clone())
-        .await
-        .map_err(refused)?;
+async fn delete_row<E: ModelMeta>(
+    id: PkOf<E>,
+    user: &CurrentUser,
+    db: &ADb,
+) -> Result<(), WriteError> {
+    let proof = authorize_row::<Delete, E>(&GateCtx { db, user }, id.clone()).await?;
     let txn = db.begin().await?;
     let at_risk = may_lose_a_director::<E, _>(&txn, true).await?;
     let Some(old) = E::find_by_id(id).one(&txn).await? else {
-        return Err(refused(Refusal::new(RefusalReason::StaleRow)));
+        return Err(Refusal::new(RefusalReason::StaleRow).into());
     };
     keeps_manager::<E, _>(&txn, user, &old, true).await?;
-    guarded_write::delete(proof, &txn).await.map_err(refused)?;
+    guarded_write::delete(proof, &txn).await?;
     if at_risk {
         admins_keep_a_director(&txn).await?;
     }
     trace::<E, _>(&txn, user, &old, "delete", None).await?;
-    txn.commit().await
+    Ok(txn.commit().await?)
 }
 
 /// A new account gets passwords nobody knows: its owner chooses them, the
@@ -285,14 +259,14 @@ where
 /// password, and each one `extend!{}` added that can't be left empty.
 pub(in crate::auth::gate) fn set_unknown_passwords<E: ModelMeta>(
     model: &mut E::ActiveModel,
-) -> Result<(), DbErr> {
+) -> Result<(), WriteError> {
     let schema = E::schema();
     for column in E::Column::iter() {
         let name = column.json_key();
         let added = E::SECRET.iter().any(|s| s.json_key() == name) && is_required(schema, name);
         if name == "password" || added {
             let unknown = format!("{}{}", uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
-            let hash = crate::security::password::hash(&unknown).map_err(DbErr::Custom)?;
+            let hash = crate::security::password::hash(&unknown).map_err(WriteError::Failed)?;
             model.try_set(column, Value::from(hash))?;
         }
     }

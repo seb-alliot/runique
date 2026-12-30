@@ -4,7 +4,10 @@ use super::*;
 use sea_orm::ActiveModelTrait;
 
 #[cfg(feature = "admin")]
-use crate::auth::gate::write::bulk::{BulkChange, bulk_as};
+use crate::auth::gate::{
+    GateError,
+    write::bulk::{BulkChange, bulk_as},
+};
 #[cfg(not(feature = "pk-uuid"))]
 use crate::forms::fields::NumericField;
 #[cfg(feature = "pk-uuid")]
@@ -245,7 +248,7 @@ fn gated(user: &CurrentUser, target: Option<&str>, values: &[(&str, &str)]) -> F
     form_for::<ticket::Entity>(Some(user.clone()), target, values)
 }
 
-async fn run(form: &mut Forms, action: SaveAction, db: &ADb) -> Result<(), DbErr> {
+async fn run(form: &mut Forms, action: SaveAction, db: &ADb) -> Result<(), WriteError> {
     save_as::<ticket::Entity>(form, action, db).await
 }
 
@@ -265,16 +268,16 @@ fn refusal_message() -> String {
     Refusal::new(RefusalReason::NoRight).message()
 }
 
-fn assert_refused(result: Result<(), DbErr>) {
-    match result {
-        Err(DbErr::Custom(message)) => assert_eq!(message, refusal_message()),
+fn assert_refused(result: Result<(), impl Into<WriteError>>) {
+    match result.map_err(Into::into) {
+        Err(WriteError::Refused(refusal)) => assert_eq!(refusal.message(), refusal_message()),
         other => panic!("expected the gate's refusal, got {other:?}"),
     }
 }
 
-fn assert_fields_refused(result: Result<(), DbErr>) {
+fn assert_fields_refused(result: Result<(), WriteError>) {
     match result {
-        Err(DbErr::Custom(message)) => assert!(message.contains("fields refused"), "{message}"),
+        Err(WriteError::Fields) => {}
         other => panic!("expected the fields' refusal, got {other:?}"),
     }
 }
@@ -700,7 +703,7 @@ async fn an_admin_writes_with_the_box_ticked_and_is_refused_without() {
 async fn an_admin_rights_come_from_his_account_not_from_a_group() {
     let db = setup().await;
     let mut admin = ranked(member(pk(33), NOTHING), Rank::Admin);
-    admin.groups[0].permissions[0].can_create = true;
+    admin.groups[0].permissions[0].crud.can_create = true;
     let mut form = gated(&admin, None, &[("title", "t")]);
     assert_refused(run(&mut form, SaveAction::Save, &db).await);
     assert_eq!(tickets(&db).await.len(), 2);
@@ -904,9 +907,8 @@ async fn run_on<E: ModelMeta>(
     values: &[(&str, &str)],
     action: SaveAction,
     db: &ADb,
-) -> Result<(), DbErr>
+) -> Result<(), WriteError>
 where
-    E::ActiveModel: Send,
     E::Model: sea_orm::IntoActiveModel<E::ActiveModel>,
 {
     let mut form = form_for::<E>(Some(user.clone()), target, values);
@@ -947,24 +949,30 @@ fn assert_trace(
 
 #[test]
 fn assert_refused_accepts_only_the_gates_refusal() {
-    assert_refused(Err(DbErr::Custom(refusal_message())));
+    assert_refused(Err(Refusal::new(RefusalReason::NotFound)));
 }
 
 #[test]
 #[should_panic(expected = "expected the gate's refusal")]
 fn assert_refused_panics_on_success() {
-    assert_refused(Ok(()));
+    assert_refused(Ok::<_, WriteError>(()));
 }
 
 #[test]
 #[should_panic]
 fn assert_refused_panics_on_another_message() {
-    assert_refused(Err(DbErr::Custom("something else".into())));
+    assert_refused(Err(Refusal::new(RefusalReason::LinkedRecords)));
+}
+
+#[test]
+#[should_panic(expected = "expected the gate's refusal")]
+fn assert_refused_panics_on_a_database_failure() {
+    assert_refused(Err(DbErr::Custom(refusal_message())));
 }
 
 #[test]
 fn assert_fields_refused_accepts_only_the_fields_refusal() {
-    assert_fields_refused(Err(DbErr::Custom("fields refused: title".into())));
+    assert_fields_refused(Err(WriteError::Fields));
 }
 
 #[test]
@@ -976,7 +984,7 @@ fn assert_fields_refused_panics_on_success() {
 #[test]
 #[should_panic]
 fn assert_fields_refused_panics_on_another_message() {
-    assert_fields_refused(Err(DbErr::Custom("something else".into())));
+    assert_fields_refused(Err(WriteError::NotFound));
 }
 
 fn trace_row(user: &CurrentUser) -> crate::auth::history::Model {
@@ -1339,10 +1347,7 @@ async fn a_create_whose_trace_fails_is_rolled_back() {
     let creator = member(pk(10), CREATE);
     let mut form = gated(&creator, None, &[("title", "fresh")]);
     let result = run(&mut form, SaveAction::Save, &db).await;
-    assert!(
-        matches!(result, Err(ref e) if !matches!(e, DbErr::Custom(_))),
-        "{result:?}"
-    );
+    assert!(matches!(result, Err(WriteError::Db(_))), "{result:?}");
     assert_eq!(tickets(&db).await.len(), 2, "the row was not kept");
 }
 
@@ -1356,10 +1361,7 @@ async fn an_update_whose_trace_fails_is_rolled_back() {
     let editor = member(pk(10), UPDATE);
     let mut form = gated(&editor, Some("1"), &[("title", "renamed")]);
     let result = run(&mut form, SaveAction::Save, &db).await;
-    assert!(
-        matches!(result, Err(ref e) if !matches!(e, DbErr::Custom(_))),
-        "{result:?}"
-    );
+    assert!(matches!(result, Err(WriteError::Db(_))), "{result:?}");
     assert_eq!(
         tickets(&db).await,
         before,
@@ -1377,10 +1379,7 @@ async fn a_delete_whose_trace_fails_is_rolled_back() {
     let user = member(pk(10), DELETE);
     let mut form = gated(&user, Some("2"), &[]);
     let result = run(&mut form, SaveAction::Delete, &db).await;
-    assert!(
-        matches!(result, Err(ref e) if !matches!(e, DbErr::Custom(_))),
-        "{result:?}"
-    );
+    assert!(matches!(result, Err(WriteError::Db(_))), "{result:?}");
     assert_eq!(tickets(&db).await, before, "the row is still there");
 }
 
@@ -1674,9 +1673,10 @@ async fn an_admin_takes_no_group_back() {
     let err = bulk_as::<Entity>(&admin, &[pk(31)], &off, &db)
         .await
         .unwrap_err();
-    assert_eq!(
-        err,
-        DbErr::Custom(t(runique_i18n::keys::admin::access::error::STILL_MANAGER).into_owned())
+    assert!(
+        matches!(&err, GateError::Refused(r)
+            if r.message() == t(runique_i18n::keys::admin::access::error::STILL_MANAGER)),
+        "{err:?}"
     );
     assert_eq!(group_one(&db).await.manager_id, pk(31));
 }

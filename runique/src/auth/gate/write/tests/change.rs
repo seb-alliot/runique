@@ -521,8 +521,6 @@ fn a_hashed_password_is_written() {
     assert_eq!(set(&model, C::Pass), text("$argon2id$v=19$m=1,t=1,p=1$c$h"));
 }
 
-// The form registers a `MediaField` wrapped in a `GenericField`: it is that
-// wrapper's answer that counts.
 #[test]
 fn an_empty_file_keeps_the_column_instead_of_clearing_it() {
     let form = full_form();

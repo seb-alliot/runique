@@ -211,13 +211,16 @@ const SERVER_KEYS: [(&str, &str); 4] = [
 const KEYS_URL: &str = "postgres://bob:secret@localhost:5432/app";
 const DEFAULT_URL: &str = "sqlite://local_base.sqlite?mode=rwc";
 
-fn rule(vars: &[(&str, &str)]) -> Result<DatabaseConfig, String> {
+fn builder(vars: &[(&str, &str)]) -> Result<DatabaseConfigBuilder, String> {
     DatabaseConfig::from_lookup(|key| {
         vars.iter()
             .find(|(name, _)| *name == key)
             .map(|(_, value)| value.to_string())
     })
-    .map(|builder| builder.build())
+}
+
+fn rule(vars: &[(&str, &str)]) -> Result<DatabaseConfig, String> {
+    builder(vars).map(|builder| builder.build())
 }
 
 fn with_url<'a>(url: &'a str, keys: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
@@ -516,21 +519,30 @@ fn the_account_of_the_keys_is_encoded() {
     );
 }
 
-// The fallback connects with the pool and the timeouts of the `.env`, and
-// `pool` sizes both.
+// The settings a project sets in its code come after the `.env` was read: the
+// fallback connects with them too.
 #[test]
-fn the_fallback_shares_the_pool_settings() {
+fn the_fallback_connects_with_the_settings_of_the_builder() {
     let mut vars = with_url("postgres://app:secret@db.local/shop", &SERVER_KEYS);
-    vars.extend([("DB_MAX_CONNECTIONS", "7"), ("DB_CONNECT_TIMEOUT", "9")]);
-    let mut config = rule(&vars).unwrap();
+    vars.extend([("DB_MAX_CONNECTIONS", "7"), ("DB_IDLE_TIMEOUT", "9")]);
+    let mut config = builder(&vars)
+        .unwrap()
+        .pool_size(3, 50)
+        .connect_timeout(Duration::from_secs(4))
+        .logging(true)
+        .build();
     let keys = config.fallback.clone().unwrap().unwrap();
-    assert_eq!((config.max_connections, keys.max_connections), (7, 7));
-    assert_eq!(keys.connect_timeout, Duration::from_secs(9));
+    let backup = config.at(&keys);
+    assert_eq!(backup.url, KEYS_URL);
+    assert_eq!((backup.min_connections, backup.max_connections), (3, 50));
+    assert_eq!(backup.connect_timeout, Duration::from_secs(4));
+    assert_eq!(backup.idle_timeout, Duration::from_secs(9));
+    assert!(backup.sqlx_logging);
+    assert!(backup.fallback.is_none(), "one fallback, never a second");
 
     config.pool(1, 1);
-    let keys = config.fallback.clone().unwrap().unwrap();
-    assert_eq!((config.max_connections, config.min_connections), (1, 1));
-    assert_eq!((keys.max_connections, keys.min_connections), (1, 1));
+    let backup = config.at(&keys);
+    assert_eq!((backup.min_connections, backup.max_connections), (1, 1));
 }
 
 /// The keys of a SQLite file under `dir`, and the address they build:

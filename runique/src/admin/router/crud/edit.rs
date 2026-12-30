@@ -1,66 +1,55 @@
 //! `GET/POST {admin}/{resource}/{id}/edit`: one row's form, written through the gate.
-use std::sync::Arc;
-
 use axum::{
-    Extension,
     extract::Path,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
 };
 
 use crate::{
     admin::{
-        builder::{registered::FormOutcome, site::AdminSite},
+        builder::registered::FormOutcome,
+        error::AdminResult,
         router::{
-            context::{Crumb, EditContext, FormTexts, ResourceRef, insert_page_fields, put_crumbs},
-            page_context::{failure, insert_shared_context, unknown_resource},
-            routes::AdminState,
+            admin_env::AdminEnv,
+            context::{Crumb, EditContext, FormTexts, ResourceRef},
         },
         template::Page,
-        translation::insert_admin_messages,
     },
-    aliases::AppResult,
-    auth::user::current_user::CurrentUser,
     http::request::Request,
     translation::t,
 };
 
 pub(crate) async fn edit_view(
     Path((resource, id)): Path<(String, String)>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
-    mut req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
-    let form = match model.edit(&req, &user, &id).await {
+    env: AdminEnv,
+    req: Request,
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
+    let form = match model.edit(&req, user, &id).await {
         Ok(FormOutcome::Show(form)) => form,
         Ok(FormOutcome::Saved(_)) => {
             req.notices
                 .success(t(runique_i18n::keys::admin::edit::info::SUCCESS))
                 .await;
-            let detail = admin.paths.detail_of(&site, model.key(), &id);
+            let detail = admin.paths.detail_of(site, model.key(), &id);
             return Ok(Redirect::to(&detail).into_response());
         }
-        Err(error) => return failure(error, &req, &admin).await,
+        Err(error) => return Err(error),
     };
     let key = model.key();
     let list_url = admin.paths.list_of(key);
-    let cancel_url = admin.paths.detail_of(&site, key, &id);
+    let cancel_url = admin.paths.detail_of(site, key, &id);
 
-    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Edit);
-    insert_admin_messages(&mut req.context, "edit");
-    put_crumbs(
-        &mut req,
-        &[
-            Crumb::link(model.title(), &list_url),
-            Crumb::link(format!("#{id}"), &cancel_url),
-            Crumb::here(t(runique_i18n::keys::admin::edit::label::BREADCRUMB)),
-        ],
-    );
-    insert_page_fields(
-        &mut req,
+    let crumbs = [
+        Crumb::link(model.title(), &list_url),
+        Crumb::link(format!("#{id}"), &cancel_url),
+        Crumb::here(t(runique_i18n::keys::admin::edit::label::BREADCRUMB)),
+    ];
+    env.render(
+        req,
+        Page::Edit,
+        key,
+        &crumbs,
         &EditContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
@@ -76,6 +65,5 @@ pub(crate) async fn edit_view(
             object_id: id,
             form_fields: form,
         },
-    )?;
-    req.render(Page::Edit.template())
+    )
 }

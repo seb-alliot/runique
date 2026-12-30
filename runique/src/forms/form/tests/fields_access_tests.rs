@@ -20,7 +20,7 @@ fn every_way_to_add_a_field_gives_it_the_form_name_and_the_nonce() {
     form.set_csp_nonce("n1");
 
     form.field(&TextField::text("typed"));
-    form.field_generic(TextField::text("generic").into());
+    form.field_boxed(TextField::text("generic").into());
     form.field_choices("choices", "Choices", vec![("a".into(), "A".into())]);
 
     assert_eq!(
@@ -49,7 +49,7 @@ fn every_way_to_add_a_file_field_holds_it_to_the_server_limit() {
     form.cap_uploads_to_server(100);
 
     form.field(&FileField::any("typed").max_size(FileSize::bytes(500)));
-    form.field_generic(BinaryField::new("generic").into());
+    form.field_boxed(BinaryField::new("generic").into());
     form.field(&FileField::any("smaller").max_size(FileSize::bytes(30)));
 
     let limit = |name: &str| form.fields()[name].render(&tera).unwrap();

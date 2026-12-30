@@ -216,10 +216,7 @@ fn internal_tera() -> tera::Tera {
     tera.autoescape_on(vec!["html", "xml"]);
     runique::templates::filters::assets::register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/static".to_string(),
-        "/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/static", "/media"),
         Arc::new(std::sync::RwLock::new(HashMap::new())),
     );
     let templates: Vec<(&str, String)> = SIMPLE_TEMPLATES

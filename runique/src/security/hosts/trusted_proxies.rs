@@ -11,19 +11,6 @@ use crate::{aliases::AEngine, config::server::domains::TrustedProxies};
 #[derive(Clone, Debug, Copy)]
 pub struct ClientIp(pub IpAddr);
 
-/// Normalizes IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) to plain IPv4 so a
-/// dual-stack socket's mapped peers still match the IPv4 trusted-proxy CIDRs.
-/// Uses `to_ipv4_mapped` (not `to_ipv4`) so genuine IPv6 like `::1` is left intact.
-fn canonicalize_ip(ip: IpAddr) -> IpAddr {
-    match ip {
-        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
-            Some(v4) => IpAddr::V4(v4),
-            None => IpAddr::V6(v6),
-        },
-        v4 => v4,
-    }
-}
-
 // ─── TrustedProxies ──────────────────────────────────────────────────────────
 
 impl TrustedProxies {
@@ -42,7 +29,9 @@ impl TrustedProxies {
         let Some(conn_ip_value) = conn_ip else {
             return IpAddr::V4(Ipv4Addr::LOCALHOST);
         };
-        let conn_ip_value = canonicalize_ip(conn_ip_value);
+        // A dual-stack socket gives an IPv4 peer as `::ffff:a.b.c.d`: read as
+        // the IPv4 address, or no IPv4 range would match it.
+        let conn_ip_value = conn_ip_value.to_canonical();
 
         // Direct connection from a non-proxy: the peer IS the client, ignore XFF.
         if !self.is_trusted(&conn_ip_value) {
@@ -69,7 +58,7 @@ impl TrustedProxies {
             let Ok(ip) = entry.parse::<IpAddr>() else {
                 return conn_ip_value;
             };
-            let ip = canonicalize_ip(ip);
+            let ip = ip.to_canonical();
             if !self.is_trusted(&ip) {
                 return ip;
             }

@@ -1,9 +1,9 @@
 use runique_i18n::keys::framework::build::log::{
-    DEBUG_IN_PROD, HSTS_PRELOAD_SET_BUT_COMBO_INVALID,
+    DEBUG_IN_PROD, HSTS_PRELOAD_SET_BUT_COMBO_INVALID, PROXIES_REFUSED,
 };
 use tracing_test::traced_test;
 
-use super::{warn_debug_in_prod, warn_hsts_preload};
+use super::{warn_debug_in_prod, warn_hsts_preload, warn_refused_proxies};
 use crate::{
     config::{RuniqueConfig, server::StrictTransportConfig},
     translation::t,
@@ -125,4 +125,19 @@ fn a_source_browsers_misread_is_said_with_every_channel_off() {
     });
     assert!(logs_contain(&said("img-src", "self")));
     assert!(!logs_contain(&said("img-src", "data:")));
+}
+
+#[traced_test]
+#[test]
+fn a_proxy_that_names_no_address_is_warned() {
+    warn_refused_proxies(&["10.0.0.0/99".to_string(), "nginx".to_string()]);
+    assert!(logs_contain(&t(PROXIES_REFUSED)));
+    assert!(logs_contain("10.0.0.0/99, nginx"));
+}
+
+#[traced_test]
+#[test]
+fn readable_proxies_are_not_warned() {
+    warn_refused_proxies(&[]);
+    assert!(!logs_contain(&t(PROXIES_REFUSED)));
 }

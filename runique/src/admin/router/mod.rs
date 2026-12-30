@@ -3,6 +3,7 @@
 //! `{prefix}/{resource}/{id}/detail`. The model pages hold only their
 //! routes: authentication, the current user, `noindex` and `AdminState` come
 //! from the layers `build_admin_router` wraps around them, never copied.
+mod admin_env;
 mod admin_view;
 mod model_routes;
 mod page_context;

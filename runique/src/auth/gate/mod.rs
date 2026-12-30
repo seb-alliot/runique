@@ -19,12 +19,22 @@ pub(crate) use admin_constraint::AdminConstraint;
 
 pub mod account;
 pub mod decision;
+mod error;
+pub(crate) use error::GateError;
 #[cfg(test)]
 pub(crate) mod test_support;
 pub mod write;
 
 pub use decision::check::{GateCtx, authorize_create, authorize_row};
-pub use decision::operation::{AdminOperation, Create, Delete, List, ResetPassword, Update, View};
+pub use decision::operation::{
+    AdminOperation, Create, Delete, List, ResetPassword, Update, View, WritesRow,
+};
 pub use decision::proof::{Authorized, Guarded, ReadableIds, WritesLinks};
 pub use decision::refusal::Refusal;
 pub use decision::rights::{Crud, CrudAction, Scope};
+
+/// Every right an account can hold, against every operation, on the three
+/// engines.
+#[cfg(all(test, feature = "admin", feature = "sqlite"))]
+#[path = "tests/rights_matrix/mod.rs"]
+mod rights_matrix;

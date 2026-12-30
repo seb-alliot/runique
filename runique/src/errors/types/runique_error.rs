@@ -10,7 +10,7 @@ use tera::ErrorKind;
 use thiserror::Error;
 
 use super::build_error::BuildError;
-use crate::errors::debug::error_context::{ErrorContext, ErrorType};
+use crate::errors::debug::error_context::ErrorType;
 use crate::{
     errors::debug::tera_error_template,
     translation::{t, tf},
@@ -20,7 +20,7 @@ use crate::{
 pub type RuniqueResult<T> = Result<T, RuniqueError>;
 
 /// Centralized application errors of the framework.
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum RuniqueError {
     #[error("{}", tf(runique_i18n::keys::framework::app::error::BUILD, &[.0]))]
     Build(BuildError),
@@ -50,35 +50,9 @@ pub enum RuniqueError {
     #[error("{message}")]
     Custom {
         message: String,
-        source: Option<Box<dyn std::error::Error + Send + Sync>>,
+        /// Shared, so that a clone keeps the cause.
+        source: Option<Arc<dyn std::error::Error + Send + Sync>>,
     },
-}
-
-impl Clone for RuniqueError {
-    fn clone(&self) -> Self {
-        match self {
-            RuniqueError::Build(e) => RuniqueError::Build(e.clone()),
-            RuniqueError::Internal => RuniqueError::Internal,
-            RuniqueError::Forbidden => RuniqueError::Forbidden,
-            RuniqueError::NotFound => RuniqueError::NotFound,
-            RuniqueError::Validation(msg) => RuniqueError::Validation(msg.clone()),
-            RuniqueError::Database(msg) => RuniqueError::Database(msg.clone()),
-            RuniqueError::Io(msg) => RuniqueError::Io(msg.clone()),
-            RuniqueError::Template {
-                message,
-                line,
-                template,
-            } => RuniqueError::Template {
-                message: message.clone(),
-                line: *line,
-                template: template.clone(),
-            },
-            RuniqueError::Custom { message, source: _ } => RuniqueError::Custom {
-                message: message.clone(),
-                source: None,
-            },
-        }
-    }
 }
 
 impl From<std::io::Error> for RuniqueError {
@@ -143,67 +117,43 @@ impl RuniqueError {
         }
     }
 
-    /// Converts the error to `ErrorContext` for rich rendering.
-    pub fn to_error_context(&self) -> ErrorContext {
-        let (status, error_type, title) = match self {
-            RuniqueError::NotFound => (
-                StatusCode::NOT_FOUND,
-                ErrorType::NotFound,
-                (
-                    "{}",
-                    t(runique_i18n::keys::framework::app::error::NOT_FOUND),
-                ),
-            ),
-            RuniqueError::Forbidden => (
-                StatusCode::FORBIDDEN,
-                ErrorType::Internal,
-                (
-                    "{}",
-                    t(runique_i18n::keys::framework::app::error::FORBIDDEN),
-                ),
-            ),
-            RuniqueError::Validation(_) => (
-                StatusCode::BAD_REQUEST,
-                ErrorType::Validation,
-                (
-                    "{}",
-                    t(runique_i18n::keys::framework::app::error::VALIDATION),
-                ),
-            ),
-            RuniqueError::Database(_) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorType::Database,
-                ("{}", t(runique_i18n::keys::framework::app::error::DATABASE)),
-            ),
-            RuniqueError::Template { .. } => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorType::Template,
-                ("{}", t(runique_i18n::keys::framework::app::error::TEMPLATE)),
-            ),
-            _ => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ErrorType::Internal,
-                ("{}", t(runique_i18n::keys::framework::app::error::INTERNAL)),
-            ),
-        };
+    /// The status it is answered with.
+    #[must_use]
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::Validation(_) => StatusCode::BAD_REQUEST,
+            Self::Build(_)
+            | Self::Internal
+            | Self::Database(_)
+            | Self::Io(_)
+            | Self::Template { .. }
+            | Self::Custom { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
 
-        let mut ctx = ErrorContext::new(error_type, status, &title.1, &self.to_string());
-        ctx.build_stack_trace(self);
-        ctx
+    pub(crate) fn error_type(&self) -> ErrorType {
+        match self {
+            Self::NotFound => ErrorType::NotFound,
+            Self::Validation(_) => ErrorType::Validation,
+            Self::Database(_) => ErrorType::Database,
+            Self::Template { .. } => ErrorType::Template,
+            Self::Build(_)
+            | Self::Internal
+            | Self::Forbidden
+            | Self::Io(_)
+            | Self::Custom { .. } => ErrorType::Internal,
+        }
     }
 }
 
+/// A bare response of its status, carrying the error: the error middleware
+/// makes the page of it.
 impl IntoResponse for RuniqueError {
     fn into_response(self) -> Response {
         self.log();
-
-        // Create a rich ErrorContext instead of a simple message
-        let error_context = self.to_error_context();
-        let status = StatusCode::from_u16(error_context.status_code)
-            .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-
-        // Attach the ErrorContext to the response so the middleware can retrieve it
-        let mut response = status.into_response();
+        let mut response = self.status().into_response();
         response.extensions_mut().insert(Arc::new(self));
         response
     }

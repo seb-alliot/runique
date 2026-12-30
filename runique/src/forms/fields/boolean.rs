@@ -79,6 +79,10 @@ impl BooleanField {
 
 #[async_trait]
 impl FormField for BooleanField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        matches!(column, sea_orm::sea_query::ColumnType::Boolean)
+    }
+
     /// Unchecked (or never filled) is `false`, never empty.
     fn to_value(&self) -> Result<Option<Value>, String> {
         self.state()
@@ -88,7 +92,7 @@ impl FormField for BooleanField {
             })
     }
 
-    async fn validate(&mut self) -> bool {
+    async fn check(&mut self) -> Result<(), String> {
         let refusal = match self.state() {
             // The rendered box only sends its own value: anything else was forged.
             Err(()) => Some((
@@ -104,12 +108,10 @@ impl FormField for BooleanField {
             Ok(_) => None,
         };
         let Some((message, reason)) = refusal else {
-            self.clear_error();
-            return true;
+            return Ok(());
         };
         crate::log::forms::boolean_field_refused(&self.base.name, crate::translation::t(reason));
-        self.set_error(message);
-        false
+        Err(message)
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

@@ -12,7 +12,7 @@ use crate::{
         config::{BoolChoice, FieldBounds, FieldConfig},
         fields::{FileSize, upload::is_staged_upload},
     },
-    translation::{t, tf},
+    translation::tf,
 };
 
 /// Common trait to access a field's configuration
@@ -205,16 +205,14 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
         self.get_field_config().column_type.as_ref()
     }
 
-    /// Whether this field can store `column` at all ([`crate::forms::fields::generic::accepts`]).
-    /// `false` by default: only a field registered through `GenericField` is
-    /// known, any other is refused rather than trusted.
-    fn accepts_column(&self, _column: &ColumnType) -> bool {
-        false
-    }
+    /// Whether this field can store `column` at all, checked before
+    /// [`apply_column_type`](Self::apply_column_type). No default: a field
+    /// type says which columns it takes, or it doesn't compile.
+    fn accepts_column(&self, column: &ColumnType) -> bool;
 
     /// Gives the field its column: what it stores, and what it then holds the
     /// input to. Never loosens a bound already set. The caller has checked the
-    /// field can store that column at all (`accepts`).
+    /// field can store that column at all (`accepts_column`).
     fn apply_column_type(&mut self, column: &ColumnType) {
         self.get_field_config_mut().column_type = Some(column.clone());
     }
@@ -245,8 +243,25 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
         config.readonly.choice || config.disabled.choice
     }
 
-    /// Field-type specific validation
-    async fn validate(&mut self) -> bool;
+    /// Checks the value, and replaces it by its cleaned form; `Err` carries the
+    /// message to show. The error itself is set by [`validate`](Self::validate).
+    async fn check(&mut self) -> Result<(), String>;
+
+    /// Whether the value is valid: the field then has no error left, whoever
+    /// set it, else the message of its refusal. The one place that does both:
+    /// a field type writes [`check`](Self::check), not this.
+    async fn validate(&mut self) -> bool {
+        match self.check().await {
+            Ok(()) => {
+                self.clear_error();
+                true
+            }
+            Err(message) => {
+                self.set_error(message);
+                false
+            }
+        }
+    }
 
     /// Rendering context shared by **every** field.
     ///
@@ -283,23 +298,6 @@ pub trait FormField: FieldAccess + DynClone + std::fmt::Debug + Send + Sync {
                 &[component.name(), &e.to_string()],
             )
         })
-    }
-
-    /// Required and left empty: sets the field's own message, or `default_key`
-    /// translated, and returns `true`.
-    #[doc(hidden)]
-    fn fails_required(&mut self, default_key: &str) -> bool {
-        let config = self.get_field_config();
-        if !config.is_required.choice || !config.value.trim().is_empty() {
-            return false;
-        }
-        let msg = config
-            .is_required
-            .message
-            .clone()
-            .unwrap_or_else(|| t(default_key).to_string());
-        self.set_error(msg);
-        true
     }
 
     /// Finalization (e.g., password hashing)

@@ -131,7 +131,7 @@ classDiagram
         +Duration connect_timeout / acquire_timeout
         +Duration idle_timeout / max_lifetime
         +bool sqlx_logging
-        ~Option fallback  « config des clés DB_* »
+        ~Option fallback  « adresse des clés DB_* »
         ~Option~Notice~ notice
         +from_url(url) Result~DatabaseConfigBuilder~
         +from_env() Result~DatabaseConfigBuilder~
@@ -162,8 +162,8 @@ classDiagram
 `connect()` = `connect_resolved()` sans la config retenue. `connect_resolved()` affiche d'abord
 la `Notice` éventuelle (URL incomplète, fichier SQLite par défaut), vérifie le driver
 (`verify_database_driver`, feature Cargo) puis connecte ; l'erreur passe par `redact_url`
-(mot de passe masqué). Si l'adresse de `DATABASE_URL` échoue, la config des clés `DB_*`
-(`fallback`) est essayée.
+(mot de passe masqué). Si l'adresse de `DATABASE_URL` échoue, celle des clés `DB_*`
+(`fallback`) est essayée, avec les réglages de cette même config.
 
 ## Anomalies / flux suspects
 

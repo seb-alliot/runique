@@ -1,8 +1,7 @@
 //! `save` and `delete` of a validated form: through the gate on a route
 //! declared `admin`, through SeaORM elsewhere.
 use sea_orm::{
-    ActiveModelTrait, DbErr, EntityTrait, IntoActiveModel, Iterable, PrimaryKeyToColumn,
-    sea_query::IntoValueTuple,
+    ActiveModelTrait, DbErr, EntityTrait, Iterable, PrimaryKeyToColumn, sea_query::IntoValueTuple,
 };
 
 use super::ValidationForm;
@@ -21,7 +20,7 @@ use crate::{
     db::DbWrite,
     forms::{
         FormEntity, Forms,
-        data::save::{SaveAction, not_found, on_fields, url_key},
+        data::save::{SaveAction, WriteError, on_fields, url_key},
         fields::upload::transaction::{write_replacing_uploads, write_with_uploads},
         form::SaveMode,
         traits::runique_form::RuniqueForm,
@@ -60,112 +59,116 @@ use crate::{
 impl<F> ValidationForm<F>
 where
     F: RuniqueForm + FormEntity,
-    <F::Entity as EntityTrait>::ActiveModel: Send,
-    <F::Entity as EntityTrait>::Model: IntoActiveModel<<F::Entity as EntityTrait>::ActiveModel>,
 {
     /// Creates the row, or updates the one the URL points at. Outside the
     /// admin: every column the form carries, secret ones included (a password
     /// field only as its hash, an empty one on an update leaving it as it is),
     /// minus the locked fields and the key on an update.
     pub async fn save(self, db: &impl DbWrite) -> Result<F, F> {
+        self.write(SaveAction::Save, db).await
+    }
+
+    /// Deletes the row the URL points at.
+    pub async fn delete(self, db: &impl DbWrite) -> Result<F, F> {
+        self.write(SaveAction::Delete, db).await
+    }
+
+    async fn write(self, action: SaveAction, db: &impl DbWrite) -> Result<F, F> {
         let mut form = self.form;
         // An error set since the validation (`database_error`) stops it too.
         if !form.forms().is_save_allowed() {
             return Err(form);
         }
-        if gated(form.forms()) {
-            return gated_write(form, SaveAction::Save, db).await;
-        }
         let forms = form.forms_mut();
-        let result = async {
-            let key = url_key::<F::Entity>(forms).map_err(|()| not_found())?;
-            let kind = match key {
-                Some(_) => RowWrite::Update,
-                None => RowWrite::Create,
-            };
-            let mut model = changes::<F::Entity>(forms, &ColumnRights::All, kind, Secrets::Write)
-                .map_err(|e| on_fields(forms, e))?;
-            let Some(id) = key else {
-                // `insert`, not `save`: a key the form itself carries would
-                // turn `save` into an update of that row.
-                return write_with_uploads(forms, async {
-                    let txn = db.begin().await?;
-                    model.insert(&txn).await?;
-                    Ok(txn)
-                })
-                .await;
-            };
-            if !model.is_changed() {
-                return Ok(());
-            }
-            // The row is read only for a field declared with `.replace()` that
-            // is saving an upload (what it held is the file to remove), or for
-            // a time the request sent (what it held may have a fraction).
-            let replaces = forms.awaits_replaced_file();
-            let times = forms.sent_to_the_second();
-            // The model's own hooks write through the same transaction.
-            write_replacing_uploads(forms, async {
-                let txn = db.begin().await?;
-                let mut replaced = Vec::new();
-                if replaces || !times.is_empty() {
-                    let Some(old) = <F::Entity as EntityTrait>::find_by_id(id.clone())
-                        .one(&txn)
-                        .await?
-                    else {
-                        return Err(not_found());
-                    };
-                    keep_fractions::<F::Entity>(&old, &mut model, &times);
-                    if !model.is_changed() {
-                        return Ok((txn, replaced));
-                    }
-                    if replaces {
-                        replaced = replaced_files::<F::Entity>(&old, &model);
-                    }
-                }
-                for (column, value) in
-                    <F::Entity as EntityTrait>::PrimaryKey::iter().zip(id.into_value_tuple())
-                {
-                    model.set(column.into_column(), value);
-                }
-                match model.save(&txn).await {
-                    Ok(_) => Ok((txn, replaced)),
-                    Err(DbErr::RecordNotUpdated) => Err(not_found()),
-                    Err(e) => Err(e),
-                }
-            })
-            .await
-        }
-        .await;
+        let result = match (gated(forms), action) {
+            (true, action) => gated_write::<F>(forms, action, db).await,
+            (false, SaveAction::Save) => save_row::<F>(forms, db).await,
+            (false, SaveAction::Delete) => delete_row::<F>(forms, db)
+                .await
+                .map_err(linked_delete_error),
+        };
         written(form, result).await
     }
+}
 
-    /// Deletes the row the URL points at.
-    pub async fn delete(self, db: &impl DbWrite) -> Result<F, F> {
-        let mut form = self.form;
-        if !form.forms().is_save_allowed() {
-            return Err(form);
-        }
-        if gated(form.forms()) {
-            return gated_write(form, SaveAction::Delete, db).await;
-        }
-        let forms = form.forms_mut();
-        let result = async {
-            let Ok(Some(id)) = url_key::<F::Entity>(forms) else {
-                return Err(not_found());
-            };
+/// Creates the row, or updates the one the URL points at, outside the admin.
+async fn save_row<F: RuniqueForm + FormEntity>(
+    forms: &mut Forms,
+    db: &impl DbWrite,
+) -> Result<(), WriteError> {
+    let key = url_key::<F::Entity>(forms).map_err(|()| WriteError::NotFound)?;
+    let kind = match key {
+        Some(_) => RowWrite::Update,
+        None => RowWrite::Create,
+    };
+    let mut model = changes::<F::Entity>(forms, &ColumnRights::All, kind, Secrets::Write)
+        .map_err(|e| on_fields(forms, e))?;
+    let Some(id) = key else {
+        // `insert`, not `save`: a key the form itself carries would
+        // turn `save` into an update of that row.
+        return write_with_uploads(forms, async {
             let txn = db.begin().await?;
-            let deleted = <F::Entity as EntityTrait>::delete_by_id(id)
-                .exec(&txn)
-                .await?;
-            if deleted.rows_affected == 0 {
-                return Err(not_found());
-            }
-            txn.commit().await
-        }
-        .await
-        .map_err(linked_delete_error);
-        written(form, result).await
+            model.insert(&txn).await?;
+            Ok(txn)
+        })
+        .await;
+    };
+    if !model.is_changed() {
+        return Ok(());
     }
+    // The row is read only for a field declared with `.replace()` that
+    // is saving an upload (what it held is the file to remove), or for
+    // a time the request sent (what it held may have a fraction).
+    let replaces = forms.awaits_replaced_file();
+    let times = forms.sent_to_the_second();
+    // The model's own hooks write through the same transaction.
+    write_replacing_uploads(forms, async {
+        let txn = db.begin().await?;
+        let mut replaced = Vec::new();
+        if replaces || !times.is_empty() {
+            let Some(old) = <F::Entity as EntityTrait>::find_by_id(id.clone())
+                .one(&txn)
+                .await?
+            else {
+                return Err(WriteError::NotFound);
+            };
+            keep_fractions::<F::Entity>(&old, &mut model, &times);
+            if !model.is_changed() {
+                return Ok((txn, replaced));
+            }
+            if replaces {
+                replaced = replaced_files::<F::Entity>(&old, &model);
+            }
+        }
+        for (column, value) in
+            <F::Entity as EntityTrait>::PrimaryKey::iter().zip(id.into_value_tuple())
+        {
+            model.set(column.into_column(), value);
+        }
+        match model.save(&txn).await {
+            Ok(_) => Ok((txn, replaced)),
+            Err(DbErr::RecordNotUpdated) => Err(WriteError::NotFound),
+            Err(e) => Err(e.into()),
+        }
+    })
+    .await
+}
+
+async fn delete_row<F: RuniqueForm + FormEntity>(
+    forms: &Forms,
+    db: &impl DbWrite,
+) -> Result<(), WriteError> {
+    let Ok(Some(id)) = url_key::<F::Entity>(forms) else {
+        return Err(WriteError::NotFound);
+    };
+    let txn = db.begin().await?;
+    let deleted = <F::Entity as EntityTrait>::delete_by_id(id)
+        .exec(&txn)
+        .await?;
+    if deleted.rows_affected == 0 {
+        return Err(WriteError::NotFound);
+    }
+    Ok(txn.commit().await?)
 }
 
 fn gated(forms: &Forms) -> bool {
@@ -173,19 +176,15 @@ fn gated(forms: &Forms) -> bool {
 }
 
 /// The gate's write, through the connection only.
-async fn gated_write<F>(mut form: F, action: SaveAction, db: &impl DbWrite) -> Result<F, F>
-where
-    F: RuniqueForm + FormEntity,
-    <F::Entity as EntityTrait>::ActiveModel: Send,
-    <F::Entity as EntityTrait>::Model: IntoActiveModel<<F::Entity as EntityTrait>::ActiveModel>,
-{
-    let result = match db.as_adb() {
-        Some(db) => save_as::<F::Entity>(form.forms_mut(), action, db).await,
-        None => Err(DbErr::Custom(
-            Refusal::new(RefusalReason::InTransaction).message(),
-        )),
-    };
-    written(form, result).await
+async fn gated_write<F: RuniqueForm + FormEntity>(
+    forms: &mut Forms,
+    action: SaveAction,
+    db: &impl DbWrite,
+) -> Result<(), WriteError> {
+    match db.as_adb() {
+        Some(db) => save_as::<F::Entity>(forms, action, db).await,
+        None => Err(Refusal::new(RefusalReason::InTransaction).into()),
+    }
 }
 
 /// The form back from its write: `Ok` once written, `Err` with the reason on
@@ -193,7 +192,7 @@ where
 /// or the database's error.
 async fn written<F: RuniqueForm + FormEntity>(
     mut form: F,
-    result: Result<(), DbErr>,
+    result: Result<(), WriteError>,
 ) -> Result<F, F> {
     let Err(err) = result else {
         return Ok(form);
@@ -205,9 +204,9 @@ async fn written<F: RuniqueForm + FormEntity>(
     // of a file that was never moved.
     forms.rollback_uploads().await;
     if !forms.has_errors() {
-        match &err {
-            DbErr::Custom(message) => forms.errors.push(message.clone()),
-            other => forms.database_error_of::<F::Entity>(other),
+        match err {
+            WriteError::Db(error) => forms.database_error_of::<F::Entity>(&error),
+            other => forms.errors.push(other.to_string()),
         }
     }
     Err(form)

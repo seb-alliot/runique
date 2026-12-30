@@ -23,37 +23,36 @@ impl Filter<&Value, TeraResult<Value>> for FormFilter {
 
         // Reserved accessor `{% form.x.js %}` — the form's auto-collected <script>
         // block (real CSP nonce + resolved static URLs), pre-rendered once by
-        // `renderer::render_js`. Django `form.media` style: in field-by-field
+        // `renderer::render_js` and read as is: a `{% csp %}` tag written here would
+        // reach the browser, the preprocessor only sees the template files. Django `form.media` style: in field-by-field
         // rendering the dev places it explicitly. Full-form rendering already
         // embeds it, so stateless filters never have to guess a last-field anchor.
         if field_name == "js" {
             return Ok(Value::safe_string(
-                &render_scripts(value).unwrap_or_default(),
+                text(value, "rendered_js").unwrap_or_default(),
             ));
         }
 
-        let mut output = render_field(value, field_name)?;
+        let Some(field) = rendered_field(value, field_name) else {
+            return Err(Error::message(crate::translation::tf(
+                runique_i18n::keys::framework::forms::error::FIELD_NOT_IN_FORM,
+                &[field_name],
+            )));
+        };
 
-        // Inject CSRF (and the form's name, when it has one) before the first field
-        // Prepended in reverse: the form's name ends up first, CSRF second,
-        // the same order as the full-form rendering.
-        if is_first_field_by_index(value, field_name)
-            && let Some(csrf) = render_csrf(value)
-        {
-            output = format!("{}\n{}", csrf, output);
+        // The form's name, then the CSRF token, before the first field; the
+        // honeypot after the last: the order of the full form.
+        let place = Place::of(value, field_name);
+        let mut parts = Vec::with_capacity(4);
+        if place.first {
+            parts.extend(rendered_field(value, FORM_NAME_KEY));
+            parts.extend(rendered_field(value, "csrf_token"));
         }
-        if is_first_field_by_index(value, field_name)
-            && let Some(name) = render_form_name(value)
-        {
-            output = format!("{}\n{}", name, output);
+        parts.push(field);
+        if place.last {
+            parts.extend(text(value, "honeypot_html"));
         }
-
-        // Inject honeypot after the last field
-        if is_last_field_by_index(value, field_name)
-            && let Some(hp) = get_honeypot_html(value)
-        {
-            output = format!("{}\n{}", output, hp);
-        }
+        let output = parts.join("\n");
 
         Ok(Value::safe_string(&output))
     }
@@ -80,102 +79,56 @@ fn field_index(field: &Value) -> Option<u64> {
     field.get_from_path("index").and_then(|idx| idx.as_u64())
 }
 
-/// Checks if the field is the first by index (excluding csrf_token)
-fn is_first_field_by_index(value: &Value, field_name: &str) -> bool {
-    let Some(fields) = lookup(value, "fields") else {
-        return false;
-    };
-    let Some(fields_obj) = fields.as_map() else {
-        return false;
-    };
+/// Where a field is among those of its form.
+#[derive(Default)]
+struct Place {
+    first: bool,
+    last: bool,
+}
 
-    // Minimum index excluding the hidden fields injected before the first one
-    let min_index = fields_obj
-        .values()
-        .filter(|f| {
-            !matches!(
-                f.get_from_path("name").and_then(|n| n.as_str()),
-                Some("csrf_token") | Some(FORM_NAME_KEY)
-            )
-        })
-        .filter_map(field_index)
-        .min();
-
-    let current_index = fields.get_from_path(field_name).and_then(field_index);
-
-    match (min_index, current_index) {
-        (Some(min), Some(current)) => min == current,
-        _ => false,
+impl Place {
+    /// The hidden fields written before the first one don't count as first;
+    /// the last is the last of them all.
+    fn of(value: &Value, field_name: &str) -> Self {
+        let fields = lookup(value, "fields");
+        let Some(current) = fields
+            .and_then(|fields| fields.get_from_path(field_name))
+            .and_then(field_index)
+        else {
+            return Self::default();
+        };
+        let (mut lowest, mut highest) = (None, None);
+        for field in fields
+            .and_then(Value::as_map)
+            .into_iter()
+            .flat_map(|fields| fields.values())
+        {
+            let Some(index) = field_index(field) else {
+                continue;
+            };
+            highest = highest.max(Some(index));
+            let name = field.get_from_path("name").and_then(|name| name.as_str());
+            if !matches!(name, Some("csrf_token" | FORM_NAME_KEY)) {
+                lowest = Some(lowest.map_or(index, |lowest: u64| lowest.min(index)));
+            }
+        }
+        Self {
+            first: lowest == Some(current),
+            last: highest == Some(current),
+        }
     }
 }
 
-/// Checks if the field is the last by index
-fn is_last_field_by_index(value: &Value, field_name: &str) -> bool {
-    let Some(fields) = lookup(value, "fields") else {
-        return false;
-    };
-    let Some(fields_obj) = fields.as_map() else {
-        return false;
-    };
-
-    // Find maximum index (last field)
-    let max_index = fields_obj.values().filter_map(field_index).max();
-
-    // Get current field index
-    let current_index = fields.get_from_path(field_name).and_then(field_index);
-
-    match (max_index, current_index) {
-        (Some(max), Some(current)) => max == current,
-        _ => false,
-    }
-}
-
-/// Retrieves the CSRF field HTML from rendered_fields
-fn render_csrf(value: &Value) -> Option<String> {
-    find_rendered_fields(value)?
-        .get_from_path("csrf_token")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-}
-
-fn render_form_name(value: &Value) -> Option<String> {
-    find_rendered_fields(value)?
-        .get_from_path(FORM_NAME_KEY)
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-}
-
-fn get_honeypot_html(value: &Value) -> Option<String> {
-    lookup(value, "honeypot_html")
+/// The text under `key`, when there is one.
+fn text<'v>(value: &'v Value, key: &'v str) -> Option<&'v str> {
+    lookup(value, key)
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
 }
 
-/// Source of the `{% form.x.js %}` accessor: the form's pre-rendered `<script>`
-/// block (real CSP nonce + resolved static URLs), produced once by
-/// `renderer::render_js` via the `js.html` template and serialized as `rendered_js`.
-/// Read as-is, never rebuilt here with literal `{% csp %}` / `{% static %}` tags:
-/// the load-time preprocessor never sees this runtime string, so `| safe` would
-/// ship the raw tags to the browser.
-fn render_scripts(value: &Value) -> Option<String> {
-    lookup(value, "rendered_js")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_string())
-}
-
-fn render_field(value: &Value, field_name: &str) -> TeraResult<String> {
-    if let Some(fields) = find_rendered_fields(value)
-        && let Some(html) = fields.get_from_path(field_name).and_then(|v| v.as_str())
-    {
-        return Ok(html.to_string());
-    }
-
-    Err(Error::message(crate::translation::tf(
-        runique_i18n::keys::framework::forms::error::FIELD_NOT_IN_FORM,
-        &[field_name],
-    )))
+/// The HTML of the field `name`, as the form rendered it.
+fn rendered_field<'v>(value: &'v Value, name: &'v str) -> Option<&'v str> {
+    find_rendered_fields(value)?.get_from_path(name)?.as_str()
 }
 
 fn find_rendered_fields(value: &Value) -> Option<&Value> {
@@ -190,7 +143,7 @@ fn render_form_html(value: &Value) -> TeraResult<Value> {
         )));
     };
 
-    match get_honeypot_html(value) {
+    match text(value, "honeypot_html") {
         Some(hp) => Ok(Value::safe_string(&format!("{}\n{}", html, hp))),
         None => Ok(Value::safe_string(&html)),
     }

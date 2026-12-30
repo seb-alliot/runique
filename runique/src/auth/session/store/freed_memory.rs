@@ -40,11 +40,12 @@ fn return_to_system() {
 #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), windows)))]
 fn return_to_system() {}
 
-/// Returns the freed memory on a blocking thread, so that no request waits
-/// for it. Outside of a Tokio runtime nothing is done: there is no burst to
-/// recover from.
+/// Returns the freed memory on a thread of its own, so that no request waits
+/// for it. A thread the system refuses leaves the memory to the allocator:
+/// Tokio's blocking pool would panic there, in the middle of a purge. Outside
+/// of a Tokio runtime nothing is done: there is no burst to recover from.
 pub(super) fn return_soon() {
-    if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-        runtime.spawn_blocking(return_to_system);
+    if tokio::runtime::Handle::try_current().is_ok() {
+        let _ = std::thread::Builder::new().spawn(return_to_system);
     }
 }

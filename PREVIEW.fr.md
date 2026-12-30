@@ -1343,6 +1343,22 @@ Ils sont supprimés. Les filtres d'une liste apparaissent dans le journal `admin
 
 **Migrer :** `admin_route::LIST` s'écrit `route_names::LIST`, `admin_form::CREATE` s'écrit `form_names::CREATE`.
 
+### Les droits de deux groupes s'additionnent sans se mélanger
+
+Un membre de deux groupes a les droits des deux, mais chaque colonne garde la portée du groupe qui la donne. Avec un groupe « lire ses lignes, colonne `content` » et un autre « lire toutes les lignes, colonne `title` », il lit `title` partout et `content` sur ses seules lignes. Avant, `content` s'ouvrait sur toutes les lignes. La modification suit la même règle, dans l'édition comme dans une action groupée.
+
+Dans la liste, une colonne lue sur ses seules lignes reste vide sur celles des autres, et la recherche, les filtres et le tri n'en tiennent pas compte.
+
+**Migrer :** `rights_on(…)` rend maintenant `columns` (toutes les lignes) et `own_columns` (ses propres lignes) ; un code qui teste une colonne sur une ligne du compte lit `own_columns`, ou `columns_of(est_a_lui)`. `authorize_view` est asynchrone : ajouter `.await`.
+
+### Cases des grilles et numéros de page
+
+Une case d'une grille de droits, des groupes d'un compte ou d'un transfert compte selon sa valeur : `0`, `off` ou `false` la laisse décochée, une valeur illisible fait refuser le formulaire. Avant, sa seule présence la cochait.
+
+Un numéro de page démesuré dans l'adresse d'une liste ou de l'historique affiche une page vide au lieu de couper la connexion.
+
+**Migrer :** rien.
+
 ## Langue et traductions
 
 ### La langue du site se choisit par le `.env` ou par le builder

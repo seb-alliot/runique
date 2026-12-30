@@ -4,16 +4,17 @@ use axum::{
     extract::State,
     http::{
         HeaderValue, Request,
-        header::{
-            CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_REPORT_ONLY, REFERRER_POLICY,
-            X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
-        },
+        header::{CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_REPORT_ONLY},
     },
     middleware::Next,
     response::Response,
 };
 
-use crate::{aliases::AEngine, http::RequestExtensions, security::headers::csp_nonce::CspNonce};
+use crate::{
+    aliases::AEngine,
+    http::RequestExtensions,
+    security::headers::{csp_nonce::CspNonce, fixed_headers::set_common_headers},
+};
 
 /// Global security middleware (CSP + miscellaneous headers)
 pub async fn security_headers_middleware(
@@ -55,14 +56,7 @@ pub async fn security_headers_middleware(
     }
 
     // Other security headers
-    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-
-    headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
-
-    headers.insert(
-        REFERRER_POLICY,
-        HeaderValue::from_static("strict-origin-when-cross-origin"),
-    );
+    set_common_headers(headers);
 
     let server = &engine.config.server;
     let fixed = &engine.security.fixed_headers;

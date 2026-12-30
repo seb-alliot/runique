@@ -1,27 +1,17 @@
 //! `POST {admin}/{resource}/{id}/groups`: the groups an account belongs to,
 //! among those the viewer manages, then back to the account's page.
-use std::sync::Arc;
-
-use axum::{
-    Extension,
-    extract::Path,
-    response::{IntoResponse, Redirect, Response},
-};
-use sea_orm::DbErr;
+use axum::extract::Path;
 
 use crate::{
     admin::{
-        builder::{confirm_form::ConfirmForm, registered::AdminError, site::AdminSite},
+        builder::confirm_form::ConfirmForm,
         constants::form_names,
-        router::{
-            page_context::{failure, unknown_resource},
-            routes::AdminState,
-        },
+        error::AdminResult,
+        router::admin_env::{AdminEnv, back_with_outcome},
     },
-    aliases::AppResult,
     auth::{
         gate::{Refusal, account::membership::set_memberships, decision::refusal::RefusalReason},
-        user::{self, current_user::CurrentUser},
+        user,
     },
     forms::validation_form::ValidationForm,
     http::request::Request,
@@ -36,48 +26,32 @@ pub(crate) fn group_box(id: i32) -> String {
 
 pub(crate) async fn memberships_view(
     Path((resource, id)): Path<(String, String)>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
-    let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
     let Ok(target) = id.parse::<Pk>() else {
-        return failure(not_found(), &req, &admin).await;
+        return Err(RefusalReason::NotFound.into());
     };
     if !model.is_account_table() {
-        return failure(not_found(), &req, &admin).await;
+        return Err(RefusalReason::NotFound.into());
     }
-    let back = admin.paths.detail_of(&site, model.key(), &id);
+    let back = admin.paths.detail_of(site, model.key(), &id);
 
     let form = req.form::<ConfirmForm<user::Entity>>(form_names::GROUPS);
-    let message = match ValidationForm::try_form(form, &req).await {
+    let saved = match ValidationForm::try_form(form, &req).await {
         Err(_) => {
             Err(t(runique_i18n::keys::framework::csrf::error::INVALID_OR_MISSING).into_owned())
         }
         Ok(_) => match crate::admin::ticked_boxes::<i32, Vec<i32>>(&req, "g__") {
             None => Err(Refusal::new(RefusalReason::NoRight).message()),
-            Some(groups) => set_memberships(&user, target, &groups, &req.engine.db)
+            Some(groups) => set_memberships(user, target, &groups, &req.engine.db)
                 .await
-                .map_err(|e| match e {
-                    DbErr::Custom(message) => message,
-                    other => {
-                        crate::log::admin::account_groups_write_failed(&other);
-                        Refusal::new(RefusalReason::WriteFailed).message()
-                    }
+                .map_err(|error| {
+                    error.sentence(|e| crate::log::admin::account_groups_write_failed(e))
                 }),
         },
     };
-    match message {
-        Ok(()) => {
-            req.notices
-                .success(t(runique_i18n::keys::admin::edit::info::SUCCESS))
-                .await
-        }
-        Err(message) => req.notices.error(message).await,
-    }
-    Ok(Redirect::to(&back).into_response())
+    Ok(back_with_outcome(&req, saved, &back).await)
 }

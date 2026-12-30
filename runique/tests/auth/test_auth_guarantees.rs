@@ -536,34 +536,38 @@ fn merging_permissions_adds_rights_never_removes_them() {
     use runique::auth::permissions::Permission;
     let mut mine = Permission {
         resource_key: "articles".into(),
-        can_create: true,
-        can_read: false,
-        can_read_own: false,
-        can_update: true,
-        can_delete: false,
-        can_update_own: true,
-        can_delete_own: false,
+        crud: runique::auth::permissions::rights::CrudAction {
+            can_create: true,
+            can_read: false,
+            can_read_own: false,
+            can_update: true,
+            can_delete: false,
+            can_update_own: true,
+            can_delete_own: false,
+        },
         columns: Vec::new(),
     };
     let other = Permission {
         resource_key: "articles".into(),
-        can_create: false,
-        can_read: true,
-        can_read_own: false,
-        can_update: false,
-        can_delete: true,
-        can_update_own: false,
-        can_delete_own: true,
+        crud: runique::auth::permissions::rights::CrudAction {
+            can_create: false,
+            can_read: true,
+            can_read_own: false,
+            can_update: false,
+            can_delete: true,
+            can_update_own: false,
+            can_delete_own: true,
+        },
         columns: Vec::new(),
     };
     mine.merge_from(&other);
     assert!(
-        mine.can_create
-            && mine.can_read
-            && mine.can_update
-            && mine.can_delete
-            && mine.can_update_own
-            && mine.can_delete_own,
+        mine.crud.can_create
+            && mine.crud.can_read
+            && mine.crud.can_update
+            && mine.crud.can_delete
+            && mine.crud.can_update_own
+            && mine.crud.can_delete_own,
         "a right granted by either group stays granted"
     );
 }
@@ -620,10 +624,10 @@ async fn an_account_loads_its_own_rights_with_their_columns() {
     assert_eq!(keys, ["menus", "plats"], "its own rows only");
 
     let (menus, plats) = (&rights[0], &rights[1]);
-    assert!(plats.can_read);
+    assert!(plats.crud.can_read);
     assert_eq!(plats.columns.len(), 1);
     assert_eq!(plats.columns[0].column_name, "titre");
     assert!(plats.columns[0].can_read);
-    assert!(!menus.can_read, "a column row alone opens no table");
+    assert!(!menus.crud.can_read, "a column row alone opens no table");
     assert_eq!(menus.columns[0].column_name, "prix");
 }

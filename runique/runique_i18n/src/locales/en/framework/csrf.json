@@ -27,7 +27,6 @@
     "token_new": "new csrf token for this session",
     "read_token": "read the CSRF token from the session",
     "keep_token": "keep the CSRF token in the session",
-    "read_account": "read the signed-in account for the CSRF token",
     "write_token": "write a new CSRF token to the session",
     "set_value": "set_value [csrf token received — its check is on the middleware.csrf channel]"
   }

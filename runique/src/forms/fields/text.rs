@@ -7,13 +7,12 @@ use sea_orm::{
 use serde::Serialize;
 use validator::ValidateEmail;
 
-pub use crate::forms::fields::generic::GenericField;
 use crate::{
     aliases::ATera,
     component::keys::form::Field,
     forms::{
         config::{
-            FieldConfig, Limit, TextConfig,
+            FieldConfig, Limit, TextConfig, check_bounds,
             field_config::{FieldBounds, hidden},
         },
         data::column_value::read_field,
@@ -194,6 +193,10 @@ impl TextField {
 
 #[async_trait]
 impl FormField for TextField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        crate::forms::data::column_family::is_text(column)
+    }
+
     /// A `VARCHAR(n)` column bounds the field to `n`, never above what it
     /// already allowed.
     fn apply_column_type(&mut self, column: &ColumnType) {
@@ -255,10 +258,10 @@ impl FormField for TextField {
         self.set_value(value);
         self.submitted = true;
     }
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         // Initial trim
         let mut val = self.base.value.trim().to_string();
 
@@ -268,55 +271,33 @@ impl FormField for TextField {
             if self.format == TextFormat::PlainText {
                 self.base.value = val;
             }
-            return true;
+            return Ok(());
         }
 
-        // Minimum length validation
-        if let Some(limits) = &self.config.min_length {
-            let count = self.length(&val);
-            if count < limits.value {
-                let msg = limits.message_or(|| {
-                    tf(
-                        runique_i18n::keys::framework::forms::error::TOO_SHORT,
-                        &[&limits.value],
-                    )
-                });
-                self.set_error(msg);
-                return false;
-            }
-        }
-
-        // Maximum length validation
-        if let Some(limits) = &self.config.max_length {
-            let count = self.length(&val);
-            if count > limits.value {
-                let msg = limits.message_or(|| {
-                    tf(
-                        runique_i18n::keys::framework::forms::error::TOO_LONG,
-                        &[&limits.value],
-                    )
-                });
-                self.set_error(msg);
-                return false;
-            }
+        let limits = [&self.config.min_length, &self.config.max_length];
+        if limits.iter().any(|limit| limit.is_some()) {
+            check_bounds(
+                &self.length(&val),
+                limits,
+                [
+                    runique_i18n::keys::framework::forms::error::TOO_SHORT,
+                    runique_i18n::keys::framework::forms::error::TOO_LONG,
+                ],
+            )?;
         }
 
         // Special format validation
         match &self.format {
             TextFormat::Email if !val.validate_email() => {
-                self.set_error(
+                return Err(
                     t(runique_i18n::keys::framework::forms::error::EMAIL_INVALID).to_string(),
                 );
-                return false;
             }
             TextFormat::Email => {
                 val = val.to_lowercase();
             }
             TextFormat::Url if !is_web_url(&val) => {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::URL_INVALID).to_string(),
-                );
-                return false;
+                return Err(t(runique_i18n::keys::framework::forms::error::URL_INVALID).to_string());
             }
             TextFormat::Phone => {
                 let digit_count = val.chars().filter(|c| c.is_ascii_digit()).count();
@@ -327,10 +308,9 @@ impl FormField for TextField {
                 let plus_only_at_start = val.match_indices('+').all(|(i, _)| i == 0);
                 if !has_only_valid_chars || !plus_only_at_start || !(7..=15).contains(&digit_count)
                 {
-                    self.set_error(
+                    return Err(
                         t(runique_i18n::keys::framework::forms::error::PHONE_INVALID).to_string(),
                     );
-                    return false;
                 }
             }
             _ => {}
@@ -339,8 +319,7 @@ impl FormField for TextField {
         // Update the cleaned value
         self.base.value = val;
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     async fn finalize(&mut self) -> Result<(), String> {

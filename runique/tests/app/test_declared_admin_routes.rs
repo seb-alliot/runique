@@ -724,6 +724,16 @@ async fn probe_row(Path(id): Path<i32>, req: Request) -> String {
 }
 
 /// The history rows, `action resource pk summary`, one per line.
+async fn probe_lose_rights_table(req: Request) -> String {
+    use sea_orm::ConnectionTrait;
+    let lost = req
+        .engine
+        .db
+        .execute_unprepared("DROP TABLE eihwaz_rights")
+        .await;
+    format!("{}", lost.is_ok())
+}
+
 async fn probe_history(req: Request) -> String {
     runique::auth::history::Entity::find()
         .all(&req.engine.db)
@@ -909,6 +919,7 @@ fn probe_routes() -> Routes {
         "/flashes" => get(flashes), name = "declared_test_probe_flashes",
         "/probe/rows" => get(probe_rows), name = "declared_test_probe_rows",
         "/probe/row/{id}" => get(probe_row), name = "declared_test_probe_row",
+        "/probe/lose-rights-table" => get(probe_lose_rights_table), name = "declared_test_probe_lose_rights_table",
         "/probe/history" => get(probe_history), name = "declared_test_probe_history",
         "/probe/reset-tokens" => get(probe_reset_tokens), name = "declared_test_probe_reset_tokens",
         "/probe/reset-token-owners" => get(probe_reset_token_owners), name = "declared_test_probe_reset_token_owners",
@@ -2098,11 +2109,6 @@ fn console_mailer() {
     runique::mailer::mailer_init(runique::mailer::MailerConfig {
         backend: runique::mailer::MailerBackend::Console,
         from: "test@runique.rs".to_string(),
-        host: String::new(),
-        port: 0,
-        username: String::new(),
-        password: String::new(),
-        starttls: false,
     });
 }
 
@@ -2498,6 +2504,48 @@ async fn a_rank_is_only_given_from_above() {
         "Member",
         "an admin names nobody"
     );
+}
+
+/// A forged rank writes nothing: a rank no form offers, an account that
+/// doesn't exist or stands too high beside one that could change, no token.
+/// An account sent twice refuses the save too.
+#[tokio::test]
+#[serial]
+async fn a_forged_rank_changes_nobody() {
+    let base = spawn_with("", rank_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    for word in ["superuser", "Director", "", "owner"] {
+        give_rank(&su, &base, &[MEMBER], word).await;
+        assert_eq!(rank_of(&su, &base, MEMBER).await, "Member", "{word:?}");
+    }
+    give_rank(&su, &base, &[MEMBER, 99], "director").await;
+    assert_eq!(
+        rank_of(&su, &base, MEMBER).await,
+        "Member",
+        "one is missing"
+    );
+    give_rank(&su, &base, &[MEMBER, SUPERUSER], "director").await;
+    assert_eq!(
+        rank_of(&su, &base, MEMBER).await,
+        "Member",
+        "one is himself"
+    );
+    let member = pk(MEMBER).to_string();
+    let form = [
+        ("runique_form", "admin_rank"),
+        ("ids", member.as_str()),
+        ("bulk_action", "director"),
+    ];
+    let url = format!("{base}/secret-admin/users/rank");
+    su.post(url).form(&form).send().await.unwrap();
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Member", "no token");
+
+    give_rank(&su, &base, &[MEMBER, MEMBER], "director").await;
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Member", "sent twice");
+    give_rank(&su, &base, &[MEMBER], "director").await;
+    assert_eq!(rank_of(&su, &base, MEMBER).await, "Director", "as offered");
+    let history = text(&su, format!("{base}/secret-admin/history?action=rank")).await;
+    assert_eq!(history.matches(r#"data-action="rank""#).count(), 1);
 }
 
 /// The last director stays while admins remain.
@@ -2914,6 +2962,29 @@ async fn the_superuser_sets_an_admins_grid_and_it_applies_at_once() {
     )
     .await;
     assert_eq!(location(&edit), Some("/secret-admin/"), "no longer edits");
+}
+
+/// A database that fails is an error page. Taken for a refusal, it would send
+/// back to the dashboard and say the action isn't allowed.
+#[tokio::test]
+#[serial]
+async fn a_rights_page_whose_table_is_lost_is_an_error_not_a_refusal() {
+    let base = spawn_with("", probe_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    let grid = format!("{base}/secret-admin/users/{}/rights", pk(ADMIN));
+    let before = fetch(&su, grid.clone(), None).await;
+    assert_eq!(before.status(), reqwest::StatusCode::OK);
+
+    let lost = text(&su, format!("{base}/probe/lose-rights-table")).await;
+    assert_eq!(lost, "true");
+
+    let after = fetch(&su, grid, None).await;
+    assert_eq!(
+        after.status(),
+        reqwest::StatusCode::INTERNAL_SERVER_ERROR,
+        "{:?}",
+        location(&after)
+    );
 }
 
 /// A box the grid doesn't offer (a table it doesn't know, a secret column)
@@ -3586,6 +3657,54 @@ async fn an_admin_sets_only_his_own_groups_on_an_account() {
         "2",
         "out of his group, still in the other"
     );
+}
+
+/// A box that names no group refuses the save: the groups the account
+/// belongs to stay, instead of being read as all unticked.
+#[tokio::test]
+#[serial]
+async fn a_forged_group_box_keeps_the_memberships() {
+    let base = spawn_with("", probe_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    save_memberships(&su, &base, MEMBER, &["g__1"]).await;
+    for boxes in [
+        ["g__abc"].as_slice(),
+        &["g__1", "g__abc"],
+        &["g__"],
+        &["g__1", "g__99"],
+        &["g__99999999999999999999"],
+    ] {
+        save_memberships(&su, &base, MEMBER, boxes).await;
+        assert_eq!(
+            text(&su, format!("{base}/probe/memberships/{MEMBER}")).await,
+            "1",
+            "{boxes:?}"
+        );
+    }
+    let url = format!("{base}/secret-admin/users/{}/groups", pk(MEMBER));
+    let form = [("runique_form", "admin_groups")];
+    su.post(url).form(&form).send().await.unwrap();
+    assert_eq!(
+        text(&su, format!("{base}/probe/memberships/{MEMBER}")).await,
+        "1",
+        "no token"
+    );
+}
+
+/// A page far past the last, whatever its number, is an empty page.
+#[tokio::test]
+#[serial]
+async fn a_huge_page_number_shows_an_empty_page() {
+    let base = spawn_with("", probe_routes()).await;
+    let su = signed_in(&base, SUPERUSER).await;
+    edit_title(&su, &base, 1, "traced").await;
+    for path in ["probe_notes/list", "history"] {
+        for page in ["99", "999999999999999999", "18446744073709551615"] {
+            let url = format!("{base}/secret-admin/{path}?page={page}");
+            let resp = fetch(&su, url, None).await;
+            assert_eq!(resp.status(), reqwest::StatusCode::OK, "{path} {page}");
+        }
+    }
 }
 
 // ── Handing a group over ──────────────────────────────────────────────────

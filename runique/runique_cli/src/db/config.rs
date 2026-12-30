@@ -2,7 +2,7 @@
 //!
 //! This module provides flexible configuration for connecting to different
 //! databases (PostgreSQL, MySQL, SQLite) via SeaORM.
-use std::{env, time::Duration};
+use std::{borrow::Cow, env, time::Duration};
 
 use dotenvy::dotenv;
 use runique_i18n::{t, tf};
@@ -45,14 +45,34 @@ pub struct DatabaseConfig {
     /// Enable or disable SQL logging
     pub sqlx_logging: bool,
     /// What [`connect`](Self::connect) falls back on when this address doesn't
-    /// answer: the configuration the `DB_*` keys give, or why they give none.
+    /// answer: the address the `DB_*` keys give, or why they give none.
     /// Only set when the address comes from `DATABASE_URL`.
     #[serde(skip)]
-    pub(crate) fallback: Option<Result<Box<DatabaseConfig>, String>>,
+    pub(crate) fallback: Option<Result<Address, String>>,
     /// What [`connect`](Self::connect) tells the developer about the way this
     /// configuration was chosen.
     #[serde(skip)]
     pub(crate) notice: Option<Notice>,
+}
+
+/// Where a database is, without the settings of the connection.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Address {
+    pub(crate) url: String,
+    pub(crate) engine: DatabaseEngine,
+}
+
+impl Address {
+    /// Reads `url`, and completes the one of a SQLite file.
+    fn parse(url: String) -> Result<Self, String> {
+        let engine = DatabaseEngine::detect_from_url(&url)?;
+        let url = if engine == DatabaseEngine::SQLite {
+            sqlite_address(&url)
+        } else {
+            url
+        };
+        Ok(Self { url, engine })
+    }
 }
 
 /// Why a configuration is not the one `DATABASE_URL` asked for.
@@ -96,13 +116,7 @@ impl DatabaseConfig {
     ///
     /// Returns an error if the URL is invalid or unsupported.
     pub fn from_url(url: impl Into<String>) -> Result<DatabaseConfigBuilder, String> {
-        let url = url.into();
-        let engine = DatabaseEngine::detect_from_url(&url)?;
-        let url = if engine == DatabaseEngine::SQLite {
-            sqlite_address(&url)
-        } else {
-            url
-        };
+        let Address { url, engine } = Address::parse(url.into())?;
 
         Ok(DatabaseConfigBuilder {
             config: DatabaseConfig {
@@ -278,20 +292,7 @@ impl DatabaseConfig {
             builder.config.sqlx_logging = crate::utils::flag_from(&v).unwrap_or(false);
         }
 
-        // The fallback connects with the same pool and timeouts.
-        builder.config.fallback = fallback.map(|keys| {
-            keys.and_then(|url| {
-                let mut config = Self::from_url(url)?.build();
-                config.max_connections = builder.config.max_connections;
-                config.min_connections = builder.config.min_connections;
-                config.connect_timeout = builder.config.connect_timeout;
-                config.acquire_timeout = builder.config.acquire_timeout;
-                config.idle_timeout = builder.config.idle_timeout;
-                config.max_lifetime = builder.config.max_lifetime;
-                config.sqlx_logging = builder.config.sqlx_logging;
-                Ok(Box::new(config))
-            })
-        });
+        builder.config.fallback = fallback.map(|keys| keys.and_then(Address::parse));
         builder.config.notice = notice;
 
         Ok(builder)
@@ -321,22 +322,19 @@ impl DatabaseConfig {
         self.connect_resolved().await.map(|(conn, _)| conn)
     }
 
-    /// The same pool size for this configuration and its fallback: a command
-    /// or a test that only ever needs one connection.
+    /// The pool size, for a command or a test that only ever needs one connection.
     pub fn pool(&mut self, max: u32, min: u32) {
         self.max_connections = max;
         self.min_connections = min;
-        if let Some(Ok(keys)) = &mut self.fallback {
-            keys.max_connections = max;
-            keys.min_connections = min;
-        }
     }
 
     /// Connects, and says which configuration answered: this one, or the one
     /// of the `DB_*` keys when the address of `DATABASE_URL` didn't (the two
     /// may name the same database: the second try then tells whether the
     /// failure came from the address). The developer is told on the console.
-    pub async fn connect_resolved(&self) -> Result<(DatabaseConnection, &DatabaseConfig), DbErr> {
+    pub async fn connect_resolved(
+        &self,
+    ) -> Result<(DatabaseConnection, Cow<'_, DatabaseConfig>), DbErr> {
         match &self.notice {
             Some(Notice::UrlIncomplete(reason)) => {
                 eprintln!(
@@ -369,7 +367,7 @@ impl DatabaseConfig {
                         )
                     );
                 }
-                return Ok((conn, self));
+                return Ok((conn, Cow::Borrowed(self)));
             }
             Err(error) => error,
         };
@@ -387,9 +385,21 @@ impl DatabaseConfig {
                         &[&first]
                     )
                 );
-                let conn = keys.connect_once().await?;
-                Ok((conn, keys.as_ref()))
+                let config = self.at(keys);
+                let conn = config.connect_once().await?;
+                Ok((conn, Cow::Owned(config)))
             }
+        }
+    }
+
+    /// These settings, for another address.
+    fn at(&self, address: &Address) -> Self {
+        Self {
+            url: address.url.clone(),
+            engine: address.engine.clone(),
+            fallback: None,
+            notice: None,
+            ..self.clone()
         }
     }
 
@@ -578,13 +588,16 @@ mod tests {
     const KEYS_URL: &str = "postgres://bob:secret@localhost:5432/app";
     const DEFAULT_URL: &str = "sqlite://local_base.sqlite?mode=rwc";
 
-    fn rule(vars: &[(&str, &str)]) -> Result<DatabaseConfig, String> {
+    fn builder(vars: &[(&str, &str)]) -> Result<DatabaseConfigBuilder, String> {
         DatabaseConfig::from_lookup(|key| {
             vars.iter()
                 .find(|(name, _)| *name == key)
                 .map(|(_, value)| value.to_string())
         })
-        .map(|builder| builder.build())
+    }
+
+    fn rule(vars: &[(&str, &str)]) -> Result<DatabaseConfig, String> {
+        builder(vars).map(|builder| builder.build())
     }
 
     fn with_url<'a>(url: &'a str, keys: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
@@ -913,21 +926,30 @@ mod tests {
         );
     }
 
-    // The fallback connects with the pool and the timeouts of the `.env`, and
-    // `pool` sizes both.
+    // The settings a project sets in its code come after the `.env` was read: the
+    // fallback connects with them too.
     #[test]
-    fn the_fallback_shares_the_pool_settings() {
+    fn the_fallback_connects_with_the_settings_of_the_builder() {
         let mut vars = with_url("postgres://app:secret@db.local/shop", &SERVER_KEYS);
-        vars.extend([("DB_MAX_CONNECTIONS", "7"), ("DB_CONNECT_TIMEOUT", "9")]);
-        let mut config = rule(&vars).unwrap();
+        vars.extend([("DB_MAX_CONNECTIONS", "7"), ("DB_IDLE_TIMEOUT", "9")]);
+        let mut config = builder(&vars)
+            .unwrap()
+            .pool_size(3, 50)
+            .connect_timeout(Duration::from_secs(4))
+            .logging(true)
+            .build();
         let keys = config.fallback.clone().unwrap().unwrap();
-        assert_eq!((config.max_connections, keys.max_connections), (7, 7));
-        assert_eq!(keys.connect_timeout, Duration::from_secs(9));
+        let backup = config.at(&keys);
+        assert_eq!(backup.url, KEYS_URL);
+        assert_eq!((backup.min_connections, backup.max_connections), (3, 50));
+        assert_eq!(backup.connect_timeout, Duration::from_secs(4));
+        assert_eq!(backup.idle_timeout, Duration::from_secs(9));
+        assert!(backup.sqlx_logging);
+        assert!(backup.fallback.is_none(), "one fallback, never a second");
 
         config.pool(1, 1);
-        let keys = config.fallback.clone().unwrap().unwrap();
-        assert_eq!((config.max_connections, config.min_connections), (1, 1));
-        assert_eq!((keys.max_connections, keys.min_connections), (1, 1));
+        let backup = config.at(&keys);
+        assert_eq!((backup.min_connections, backup.max_connections), (1, 1));
     }
 
     /// The keys of a SQLite file under `dir`, and the address they build:

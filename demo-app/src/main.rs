@@ -43,7 +43,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_lang("fr")
         .with_public_url("https://runique.io")
         .with_database(db)
-        .with_log(|l| l.dev())
         .with_password_reset(|mut pr| {
             pr.max_requests = 10;
             pr.retry_after = 600;

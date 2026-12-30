@@ -30,10 +30,7 @@ fn call_link<const N: usize>(
 ) -> TeraResult<String> {
     let ctx = Context::new();
     let state = State::new(&ctx);
-    LinkFunction {
-        url_registry: make_registry(routes),
-    }
-    .call(kwargs(args), &state)
+    LinkFunction::new(make_registry(routes)).call(kwargs(args), &state)
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -99,10 +96,7 @@ fn test_link_argument_manquant_retourne_erreur() {
     // l'erreur, plus un test manuel dans la fonction.
     let ctx = Context::new();
     let state = State::new(&ctx);
-    let result = LinkFunction {
-        url_registry: make_registry(&[("home", "/")]),
-    }
-    .call(no_kwargs(), &state);
+    let result = LinkFunction::new(make_registry(&[("home", "/")])).call(no_kwargs(), &state);
 
     assert!(result.is_err());
     let msg = result.unwrap_err().to_string();

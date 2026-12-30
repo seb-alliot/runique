@@ -4,7 +4,10 @@ use sea_orm::DbErr;
 
 use super::read_key::key_of_values;
 use crate::{
-    auth::{gate::write::change::FieldErrors, model_meta::ModelMeta},
+    auth::{
+        gate::{GateError, Refusal, write::change::FieldErrors},
+        model_meta::ModelMeta,
+    },
     forms::form::Forms,
     translation::t,
     utils::{PkOf, key_fields},
@@ -15,6 +18,56 @@ use crate::{
 pub(crate) enum SaveAction {
     Save,
     Delete,
+}
+
+/// Why a form's write stopped, and so what the form says.
+#[derive(Debug)]
+pub(crate) enum WriteError {
+    /// The gate's refusal, or a delete that linked rows block.
+    Refused(Refusal),
+    /// Columns refused: the reasons are already on their fields.
+    Fields,
+    /// The URL points at no row.
+    NotFound,
+    /// It failed before the database (a file, a password's hash), with the
+    /// sentence to show.
+    Failed(String),
+    Db(DbErr),
+}
+
+impl From<Refusal> for WriteError {
+    fn from(refusal: Refusal) -> Self {
+        Self::Refused(refusal)
+    }
+}
+
+impl From<GateError> for WriteError {
+    fn from(error: GateError) -> Self {
+        match error {
+            GateError::Refused(refusal) => Self::Refused(refusal),
+            GateError::Db(error) => Self::Db(error),
+        }
+    }
+}
+
+impl From<DbErr> for WriteError {
+    fn from(error: DbErr) -> Self {
+        Self::Db(error)
+    }
+}
+
+/// The sentence shown, or the database's own error, for the logs alone.
+impl std::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use runique_i18n::keys::framework;
+        match self {
+            Self::Refused(refusal) => f.write_str(&refusal.message()),
+            Self::Fields => f.write_str(&t(framework::forms::error::FIELDS_REFUSED)),
+            Self::NotFound => f.write_str(&t(framework::app::error::NOT_FOUND)),
+            Self::Failed(sentence) => f.write_str(sentence),
+            Self::Db(error) => error.fmt(f),
+        }
+    }
 }
 
 /// The path parameter naming the row of the form called `name`: `article_id`
@@ -44,19 +97,12 @@ pub(crate) fn url_key<E: ModelMeta>(form: &Forms) -> Result<Option<PkOf<E>>, ()>
 
 /// Puts each refused column's reason on its field, for the form shown again;
 /// on the form itself for a column the form has no field for.
-pub(crate) fn on_fields(form: &mut Forms, errors: FieldErrors) -> DbErr {
+pub(crate) fn on_fields(form: &mut Forms, errors: FieldErrors) -> WriteError {
     for (name, message) in errors {
         match form.field_mut(&name) {
             Some(field) => field.set_error(message),
             None => form.errors.push(format!("{name}: {message}")),
         }
     }
-    DbErr::Custom(
-        crate::translation::t(runique_i18n::keys::framework::forms::error::FIELDS_REFUSED)
-            .into_owned(),
-    )
-}
-
-pub(crate) fn not_found() -> DbErr {
-    DbErr::Custom(t(runique_i18n::keys::framework::app::error::NOT_FOUND).into_owned())
+    WriteError::Fields
 }

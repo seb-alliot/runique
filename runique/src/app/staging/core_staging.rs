@@ -12,7 +12,7 @@ use sea_orm::DatabaseConnection;
 use crate::db::DatabaseConfig;
 use crate::{
     aliases::{ARlockmap, new_registry},
-    errors::types::build_error::{BuildError, CheckError, CheckReport},
+    errors::types::build_error::{BuildError, CheckError},
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -112,11 +112,9 @@ impl CoreStaging {
     /// Returns a `BuildError::CheckFailed` with a detailed report
     /// including corrective suggestions for each missing component.
     pub fn validate(&self) -> Result<(), BuildError> {
-        let mut report = CheckReport::new();
-
         #[cfg(feature = "orm")]
         if self.db.is_none() && self.db_config.is_none() {
-            report.add(
+            return Err(BuildError::check(
                 CheckError::new(
                     "Database",
                     crate::translation::t(runique_i18n::keys::framework::build::error::DB_REQUIRED),
@@ -124,11 +122,7 @@ impl CoreStaging {
                 .with_suggestion(crate::translation::t(
                     runique_i18n::keys::framework::build::hint::DB_REQUIRED,
                 )),
-            );
-        }
-
-        if report.has_errors() {
-            return Err(BuildError::check(report));
+            ));
         }
 
         Ok(())

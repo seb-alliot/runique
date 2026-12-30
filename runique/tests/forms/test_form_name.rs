@@ -56,10 +56,7 @@ fn tera() -> Arc<Tera> {
     tera.autoescape_on(vec!["html", "xml"]);
     register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         new_registry(),
     );
     tera.add_raw_templates(vec![
@@ -128,10 +125,7 @@ async fn script_tag(nonce: Option<&str>) -> String {
     js_tera.autoescape_on(vec!["html", "xml"]);
     register_asset_filters(
         &mut js_tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         new_registry(),
     );
     js_tera

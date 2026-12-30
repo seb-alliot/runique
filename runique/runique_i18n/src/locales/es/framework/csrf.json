@@ -27,7 +27,6 @@
     "token_new": "nuevo token CSRF para esta sesión",
     "read_token": "lectura del token CSRF de la sesión",
     "keep_token": "conservación del token CSRF en la sesión",
-    "read_account": "lectura de la cuenta conectada para el token CSRF",
     "write_token": "escritura de un nuevo token CSRF en la sesión",
     "set_value": "set_value [token CSRF recibido: su comprobación está en el canal middleware.csrf]"
   }

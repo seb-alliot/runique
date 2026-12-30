@@ -24,24 +24,6 @@ pub struct CurrentUser {
 }
 
 impl CurrentUser {
-    /// The union of the groups' rights on one resource (logical OR). The
-    /// groups alone: an admin's rights are on his account and a director's
-    /// come from his rank, so only [`rights_on`](Self::rights_on) answers for a user.
-    pub(crate) fn groups_union(&self, resource_key: &str) -> Option<Permission> {
-        let mut union: Option<Permission> = None;
-        for perm in self
-            .groups
-            .iter()
-            .flat_map(|g| &g.permissions)
-            .filter(|p| p.resource_key == resource_key)
-        {
-            union
-                .get_or_insert_with(|| Permission::zeroed(resource_key.to_string()))
-                .merge_from(perm);
-        }
-        union
-    }
-
     /// Whether the user may read `resource_key`, whatever his rank.
     #[must_use]
     pub fn can_access_resource(&self, resource_key: &str) -> bool {

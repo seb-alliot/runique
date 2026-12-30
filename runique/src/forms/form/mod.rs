@@ -7,7 +7,7 @@ pub mod validator;
 pub use renderer::*;
 pub use validator::*;
 
-use std::{cell::Cell, sync::Arc};
+use std::sync::Arc;
 
 use axum::http::Method;
 use indexmap::IndexMap;
@@ -21,9 +21,9 @@ use crate::{
     forms::{
         constants::FORM_NAME_KEY,
         data::save::row_param,
-        fields::{ChoiceField, FileSize, FormNameField, HiddenField, generic::GenericField},
+        fields::{ChoiceField, FileSize, FormNameField, HiddenField},
         prisme::extractor::Prisme,
-        traits::form_field::{FieldAccess, FormField},
+        traits::form_field::FormField,
     },
     security::csrf::CSRF_TOKEN_KEY,
     translation::{t, tf},
@@ -101,33 +101,22 @@ impl std::fmt::Debug for Forms {
 }
 const MAX_VALIDATION_DEPTH: usize = 10;
 
-// Task-local, not thread-local: `validate_fields` now awaits (`FormField::validate`
-// is async), so recursion (a custom `FormField` re-entering `Forms::validate`) spans
-// suspension points. A `thread_local!` cell can be incremented on one worker thread
-// and, after the task resumes on a different one post-`.await`, decremented on that
-// other thread's own counter — corrupting an unrelated task's depth. `task_local!`
-// follows the task itself across worker-thread migrations instead.
+// How many validations of this task are running, one inside the other: a field
+// of the project may validate a form of its own. Each level holds its depth in
+// its own scope, so one that is cancelled leaves nothing behind.
 tokio::task_local! {
-    static VALIDATION_DEPTH: Cell<usize>;
+    static VALIDATION_DEPTH: usize;
 }
+
 impl Forms {
     async fn validate(fields: &mut FieldsMap, errors: &[String]) -> Result<bool, ValidationError> {
-        if VALIDATION_DEPTH.try_with(|_| ()).is_ok() {
-            // Re-entrant call within the same task's already-established scope.
-            let current = VALIDATION_DEPTH.with(Cell::get);
-            if current > MAX_VALIDATION_DEPTH {
-                return Err(ValidationError::StackOverflow);
-            }
-            VALIDATION_DEPTH.with(|d| d.set(current + 1));
-            let result = FormValidator::validate_fields(fields, errors).await;
-            VALIDATION_DEPTH.with(|d| d.set(current));
-            result
-        } else {
-            // First entry on this task: open the scope at depth 1.
-            VALIDATION_DEPTH
-                .scope(Cell::new(1), FormValidator::validate_fields(fields, errors))
-                .await
+        let depth = VALIDATION_DEPTH.try_with(|depth| *depth).unwrap_or(0);
+        if depth > MAX_VALIDATION_DEPTH {
+            return Err(ValidationError::StackOverflow);
         }
+        VALIDATION_DEPTH
+            .scope(depth + 1, FormValidator::validate_fields(fields, errors))
+            .await
     }
 
     /// Creates a `Forms` container pre-loaded with a CSRF hidden field set to `csrf_token`.
@@ -257,7 +246,7 @@ impl Forms {
     }
 
     /// The form's fields by name, in display order, read only. A field is added
-    /// with [`field`](Forms::field), [`field_generic`](Forms::field_generic) or
+    /// with [`field`](Forms::field), [`field_boxed`](Forms::field_boxed) or
     /// [`field_choices`](Forms::field_choices), and changed with
     /// [`field_mut`](Forms::field_mut).
     pub fn fields(&self) -> &FieldsMap {
@@ -299,7 +288,7 @@ impl Forms {
     /// Adds `field` under its name, or replaces the one there, and gives it what
     /// the form already gave the others: its name, the CSP nonce and the largest
     /// file the server reads.
-    fn insert_field(&mut self, mut field: GenericField) {
+    fn insert_field(&mut self, mut field: Box<dyn FormField>) {
         if let Some(cap) = self.server_upload_cap {
             field.cap_max_size(cap);
         }
@@ -310,12 +299,12 @@ impl Forms {
         if self.csp_nonce.is_some() {
             config.csp_nonce.clone_from(&self.csp_nonce);
         }
-        self.fields
-            .insert(field.name().to_string(), Box::new(field));
+        self.fields.insert(field.name().to_string(), field);
     }
 
-    /// Registers a pre-built `GenericField`. Prefer [`field`](Forms::field) for typed fields.
-    pub fn field_generic(&mut self, field: GenericField) {
+    /// Registers a field already boxed, whose type is known only at run time.
+    /// Prefer [`field`](Forms::field) for a typed one.
+    pub fn field_boxed(&mut self, field: Box<dyn FormField>) {
         self.insert_field(field);
     }
 
@@ -343,19 +332,19 @@ impl Forms {
         self.insert_field(cf.label(label).into());
     }
 
-    /// Registers a typed field (e.g. `TextField`, `NumericField`, `FileField`, …).
+    /// Registers a typed field: `TextField`, `NumericField`, `FileField`, or a
+    /// type of the project that implements [`FormField`].
     /// Called inside `FormAccess::register_fields`.
     pub fn field<T>(&mut self, field_template: &T)
     where
-        T: FormField + Clone + Into<GenericField> + 'static,
+        T: FormField + Clone + 'static,
     {
-        let generic_instance: GenericField = field_template.clone().into();
         crate::log::forms::field_registered(
-            generic_instance.name(),
-            generic_instance.field_type(),
-            generic_instance.required(),
+            field_template.name(),
+            field_template.field_type(),
+            field_template.required(),
         );
-        self.insert_field(generic_instance);
+        self.insert_field(Box::new(field_template.clone()));
     }
 
     /// Fills the form fields from a data map.

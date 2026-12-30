@@ -85,7 +85,7 @@ async fn the_driver_does_not_name_any_other_error_a_foreign_key() {
 async fn a_real_blocked_delete_is_a_linked_record_and_a_real_unique_violation_is_not() {
     let err = blocked_by_a_foreign_key().await;
     assert!(is_foreign_key_violation(&err));
-    let shown = linked_delete_error(err).to_string();
+    let shown = linked_delete_error(err.into()).to_string();
     assert!(
         !shown.to_ascii_lowercase().contains("foreign key"),
         "{shown}"
@@ -94,6 +94,6 @@ async fn a_real_blocked_delete_is_a_linked_record_and_a_real_unique_violation_is
 
     let unique = unique_violation().await;
     assert!(!is_foreign_key_violation(&unique));
-    let kept = linked_delete_error(unique).to_string();
+    let kept = linked_delete_error(unique.into()).to_string();
     assert!(kept.to_ascii_lowercase().contains("unique"), "{kept}");
 }

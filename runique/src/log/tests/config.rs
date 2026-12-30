@@ -266,7 +266,7 @@ fn dev_turns_every_channel_on() {
     assert_eq!([e.http, e.render, e.request], [d; 3]);
     assert_eq!(MailerTracing::new().dev().send, d);
     let s = SessionTracing::new().dev();
-    assert_eq!([s.store, s.cleanup, s.exclusive_login], [d; 3]);
+    assert_eq!([s.store, s.cleanup, s.exclusive_login, s.library], [d; 4]);
     // The failures of a subprocess keep a level louder than DEBUG.
     let p = SubprocessTracing::new().dev();
     assert_eq!(
@@ -316,6 +316,49 @@ fn env_levels_never_quieten_a_subprocess_failure() {
     let p = log.subprocess.expect("filled");
     assert_eq!(p.spawn, Some(tracing::Level::INFO));
     assert_eq!([p.exit, p.restart, p.upstream, p.refused], [None; 4]);
+}
+
+/// `tower_sessions` follows `session.library`, not the level of the rest.
+#[test]
+fn the_session_library_follows_its_channel() {
+    let filter = |log: RuniqueLog, dev: bool, debug: bool| {
+        log.with_env_levels(dev, debug).default_filter(dev || debug)
+    };
+    let new = RuniqueLog::new;
+    assert_eq!(filter(new(), false, false), "warn,tower_sessions=warn");
+    assert_eq!(filter(new(), true, false), "debug,tower_sessions=warn");
+    assert_eq!(filter(new(), true, true), "debug,tower_sessions=debug");
+    let by_hand = new().session(|s| s.library(Level::INFO));
+    assert_eq!(filter(by_hand, true, false), "debug,tower_sessions=info");
+    // Never louder than the level asked for everything.
+    let quiet = new().subscriber_level("error");
+    assert_eq!(filter(quiet, true, true), "error,tower_sessions=error");
+    // Targets named by hand are left alone.
+    let named = new().subscriber_level("warn,tower_sessions=trace");
+    assert_eq!(filter(named, true, false), "warn,tower_sessions=trace");
+}
+
+/// Its lines are cut, those of the application and of Runique stay.
+#[test]
+fn the_default_filter_only_quietens_the_session_library() {
+    let seen = Seen::default();
+    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
+    let filter = tracing_subscriber::EnvFilter::new(RuniqueLog::new().default_filter(true));
+    let subscriber = tracing_subscriber::registry().with(layers).with(filter);
+    tracing::subscriber::with_default(subscriber, || {
+        tracing::debug!(target: "tower_sessions::service", "saving session");
+        tracing::info!(target: "tower_sessions_core::session", "close");
+        tracing::warn!(target: "tower_sessions_core::session", "suspicious");
+        tracing::debug!(target: "demo_app::views", "from the application");
+        tracing::debug!(target: "runique::log::forms", "from runique");
+    });
+    drop(guards);
+    let seen = seen.0.lock().unwrap();
+    let messages: Vec<&str> = seen.iter().map(|(_, message)| message.as_str()).collect();
+    assert_eq!(
+        messages,
+        ["suspicious", "from the application", "from runique"]
+    );
 }
 
 /// One line per request and per page: `DEBUG` only.
@@ -595,4 +638,105 @@ fn a_sink_gets_the_place_that_asked_for_a_line_of_runique() {
     assert_eq!(target, "runique::log::errors");
     assert!(file.ends_with(file!()), "{file}");
     assert!(placed);
+}
+
+/// For each channel: the level `RUNIQUE_ENV=dev` gives, the one `DEBUG=true`
+/// gives, and the one its category's `dev()` gives.
+macro_rules! channel_levels {
+    ($($category:ident: $config:ident { $($channel:ident: $env:expr, $debug:expr, $dev:expr;)+ })+) => {
+        let env = RuniqueLog::new().with_env_levels(true, false);
+        let debug = RuniqueLog::new().with_env_levels(false, true);
+        let mut channels = 0;
+        $(
+            let (from_env, from_debug) = (env.$category.unwrap(), debug.$category.unwrap());
+            let dev = $config::new().dev();
+            $(
+                let name = concat!(stringify!($category), ".", stringify!($channel));
+                assert_eq!(from_env.$channel, $env, "{name} with RUNIQUE_ENV=dev");
+                assert_eq!(from_debug.$channel, $debug, "{name} with DEBUG=true");
+                assert_eq!(dev.$channel, $dev, "{name} with dev()");
+                assert_eq!($config::new().$channel, None, "{name} unset");
+                assert_eq!($config::new().$channel(Level::WARN).$channel, Some(Level::WARN), "{name}");
+                channels += 1;
+            )+
+        )+
+        assert_eq!(channels, 46);
+    };
+}
+
+#[test]
+fn each_channel_has_its_own_levels() {
+    let (info, debug) = (Some(Level::INFO), Some(Level::DEBUG));
+    channel_levels! {
+        forms: FormTracing {
+            field: None, debug, debug;
+            set_value: None, debug, debug;
+            validate: None, debug, debug;
+            render: None, debug, debug;
+            finalize: None, debug, debug;
+        }
+        middleware: MiddlewareTracing {
+            csrf: info, info, debug;
+            csp: info, info, debug;
+            cors: info, info, debug;
+            rate_limit: info, info, debug;
+            host_validation: info, info, debug;
+            open_redirect: info, info, debug;
+            anti_bot: info, info, debug;
+            https: info, info, debug;
+        }
+        session: SessionTracing {
+            store: info, info, debug;
+            cleanup: info, info, debug;
+            exclusive_login: info, info, debug;
+            library: None, debug, debug;
+        }
+        auth: AuthTracing {
+            login: info, info, debug;
+            reset: info, info, debug;
+            password_init: info, info, debug;
+        }
+        admin: AdminTracing {
+            auth: None, debug, debug;
+            crud: info, info, debug;
+            list: None, debug, debug;
+            bulk: info, info, debug;
+        }
+        db: DbTracing {
+            connect: info, info, debug;
+            query: info, info, debug;
+            slow: info, info, debug;
+        }
+        mailer: MailerTracing {
+            send: info, info, debug;
+        }
+        migration: MigrationTracing {
+            plan: info, info, debug;
+            apply: info, info, debug;
+            rollback: info, info, debug;
+        }
+        templates: TemplatesTracing {
+            load: info, info, debug;
+            render: None, debug, debug;
+        }
+        errors: ErrorsTracing {
+            http: info, info, debug;
+            render: info, info, debug;
+            request: None, debug, debug;
+        }
+        builder: BuilderTracing {
+            templates: info, info, debug;
+            registry: info, info, debug;
+            middleware: info, info, debug;
+            statics: info, info, debug;
+            routes: info, info, debug;
+        }
+        subprocess: SubprocessTracing {
+            spawn: info, info, debug;
+            exit: None, None, None;
+            restart: None, None, None;
+            upstream: None, None, None;
+            refused: None, None, None;
+        }
+    }
 }

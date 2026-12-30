@@ -25,6 +25,7 @@ use crate::config::env::is_dev;
 pub struct RuniqueLog {
     /// Tracing subscriber level. `RUST_LOG` takes priority if defined.
     /// Default: `"debug"` if `RUNIQUE_ENV=dev` or `DEBUG=true`, else `"warn"`.
+    /// The lines of `tower_sessions` follow `session.library` instead.
     pub(super) subscriber_level: Option<String>,
 
     /// Form pipeline tracing (`#[form]` fields, validation, render, finalize).
@@ -169,82 +170,37 @@ impl RuniqueLog {
         if self.manual || !(dev || debug) {
             return self;
         }
-        use tracing::Level;
-        fn fill(slot: &mut Option<Level>, level: Option<Level>) {
-            if slot.is_none() {
-                *slot = level;
-            }
-        }
-        let useful = Some(Level::INFO);
-        let chatty = debug.then_some(Level::DEBUG);
-
-        let forms = self.forms.get_or_insert_with(Default::default);
-        fill(&mut forms.field, chatty);
-        fill(&mut forms.set_value, chatty);
-        fill(&mut forms.validate, chatty);
-        fill(&mut forms.render, chatty);
-        fill(&mut forms.finalize, chatty);
-
-        let middleware = self.middleware.get_or_insert_with(Default::default);
-        fill(&mut middleware.csrf, useful);
-        fill(&mut middleware.csp, useful);
-        fill(&mut middleware.cors, useful);
-        fill(&mut middleware.rate_limit, useful);
-        fill(&mut middleware.host_validation, useful);
-        fill(&mut middleware.open_redirect, useful);
-        fill(&mut middleware.anti_bot, useful);
-        fill(&mut middleware.https, useful);
-
-        let session = self.session.get_or_insert_with(Default::default);
-        fill(&mut session.store, useful);
-        fill(&mut session.cleanup, useful);
-        fill(&mut session.exclusive_login, useful);
-
-        let auth = self.auth.get_or_insert_with(Default::default);
-        fill(&mut auth.login, useful);
-        fill(&mut auth.reset, useful);
-        fill(&mut auth.password_init, useful);
-
-        let admin = self.admin.get_or_insert_with(Default::default);
-        fill(&mut admin.auth, chatty);
-        fill(&mut admin.crud, useful);
-        fill(&mut admin.list, chatty);
-        fill(&mut admin.bulk, useful);
-
-        let db = self.db.get_or_insert_with(Default::default);
-        fill(&mut db.connect, useful);
-        fill(&mut db.query, useful);
-        fill(&mut db.slow, useful);
-
-        let mailer = self.mailer.get_or_insert_with(Default::default);
-        fill(&mut mailer.send, useful);
-
-        let migration = self.migration.get_or_insert_with(Default::default);
-        fill(&mut migration.plan, useful);
-        fill(&mut migration.apply, useful);
-        fill(&mut migration.rollback, useful);
-
-        let templates = self.templates.get_or_insert_with(Default::default);
-        fill(&mut templates.load, useful);
-        fill(&mut templates.render, chatty);
-
-        let errors = self.errors.get_or_insert_with(Default::default);
-        fill(&mut errors.http, useful);
-        fill(&mut errors.render, useful);
-        fill(&mut errors.request, chatty);
-
-        let builder = self.builder.get_or_insert_with(Default::default);
-        fill(&mut builder.templates, useful);
-        fill(&mut builder.registry, useful);
-        fill(&mut builder.middleware, useful);
-        fill(&mut builder.statics, useful);
-        fill(&mut builder.routes, useful);
-
-        // Its other channels speak without being asked: filled here, they
-        // would only lose their level.
-        let subprocess = self.subprocess.get_or_insert_with(Default::default);
-        fill(&mut subprocess.spawn, useful);
-
+        // Every field is named: a new category can't be forgotten here.
+        let Self {
+            forms,
+            middleware,
+            session,
+            auth,
+            admin,
+            db,
+            mailer,
+            migration,
+            templates,
+            errors,
+            builder,
+            subprocess,
+            subscriber_level: _,
+            outputs: _,
+            external: _,
+            manual: _,
+        } = &mut self;
+        forms.get_or_insert_default().fill(debug);
+        middleware.get_or_insert_default().fill(debug);
+        session.get_or_insert_default().fill(debug);
+        auth.get_or_insert_default().fill(debug);
+        admin.get_or_insert_default().fill(debug);
+        db.get_or_insert_default().fill(debug);
+        mailer.get_or_insert_default().fill(debug);
+        migration.get_or_insert_default().fill(debug);
+        templates.get_or_insert_default().fill(debug);
+        errors.get_or_insert_default().fill(debug);
+        builder.get_or_insert_default().fill(debug);
+        subprocess.get_or_insert_default().fill(debug);
         self
     }
 

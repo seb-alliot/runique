@@ -1,158 +1,56 @@
 //! An admin's own rights: the grid a director (or the superuser) ticks for
 //! him, table by table and column by column. Never set from a form field of
 //! the account: only this operation writes them.
-use std::collections::BTreeMap;
-
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, Set,
-    TransactionTrait,
+    ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect, TransactionTrait,
 };
 
-use crate::auth::gate::decision::refusal::{Refusal, RefusalReason};
+use crate::auth::gate::{
+    GateError,
+    decision::refusal::{Refusal, RefusalReason},
+};
 use crate::{
     aliases::ADb,
     auth::{
         constants::resource_key,
-        history::{ActionLog, insert_rows, log_action},
+        history::{ActionLog, log_action},
         permissions::{
-            Permission, group, group_rights, group_rows_within, rank::Rank, rights::Crud,
+            ColumnRight, Permission, RightsOwner, cut_groups_to, group, rank::Rank, rights::Crud,
+            what_opens,
         },
         user::{self, current_user::CurrentUser},
     },
     schema::pk_type::{Pk, copy_pk},
 };
 
-/// The table rights of one row: create, read, read_own, update, update_own,
-/// delete, delete_own.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct TableRights {
-    pub create: bool,
-    pub read: bool,
-    pub read_own: bool,
-    pub update: bool,
-    pub update_own: bool,
-    pub delete: bool,
-    pub delete_own: bool,
+/// The ticked rights of `rights`, by name, in their order.
+fn names(rights: &[Crud], ticked: impl Fn(Crud) -> bool) -> String {
+    rights
+        .iter()
+        .filter(|right| ticked(**right))
+        .map(|right| right.name())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
-impl TableRights {
-    fn any(&self) -> bool {
-        !self.names().is_empty()
-    }
-
-    /// The ticked rights, in the grid's order.
-    fn names(&self) -> Vec<&'static str> {
-        Crud::ALL
-            .into_iter()
-            .filter(|right| self.has(*right))
-            .map(Crud::name)
-            .collect()
-    }
-
-    fn has(&self, right: Crud) -> bool {
-        match right {
-            Crud::Create => self.create,
-            Crud::Read => self.read,
-            Crud::ReadOwn => self.read_own,
-            Crud::Update => self.update,
-            Crud::UpdateOwn => self.update_own,
-            Crud::Delete => self.delete,
-            Crud::DeleteOwn => self.delete_own,
-        }
-    }
-
-    /// The rights for which `ticked` is true.
-    pub(crate) fn ticked_by(mut ticked: impl FnMut(Crud) -> bool) -> Self {
-        Self {
-            create: ticked(Crud::Create),
-            read: ticked(Crud::Read),
-            read_own: ticked(Crud::ReadOwn),
-            update: ticked(Crud::Update),
-            update_own: ticked(Crud::UpdateOwn),
-            delete: ticked(Crud::Delete),
-            delete_own: ticked(Crud::DeleteOwn),
-        }
-    }
-}
-
-/// What a column may: read, create, update.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct ColumnGrant {
-    pub column: String,
-    pub read: bool,
-    pub create: bool,
-    pub update: bool,
-}
-
-/// One table of the grid.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct TableGrant {
-    pub resource_key: String,
-    pub table: TableRights,
-    pub columns: Vec<ColumnGrant>,
-}
-
-impl ColumnGrant {
-    /// The ticked rights, in the grid's order.
-    fn names(&self) -> Vec<&'static str> {
-        [
-            (self.read, "read"),
-            (self.create, "create"),
-            (self.update, "update"),
-        ]
-        .into_iter()
-        .filter_map(|(ticked, name)| ticked.then_some(name))
-        .collect()
-    }
-}
-
-/// The grid as it is stored: a table's row, then its columns' rows.
-pub(in crate::auth::gate) fn from_rows(rows: &[group_rights::Model]) -> Vec<TableGrant> {
-    let mut tables: BTreeMap<&str, TableGrant> = Default::default();
-    for row in rows {
-        let table = tables
-            .entry(row.resource_key.as_str())
-            .or_insert_with(|| TableGrant {
-                resource_key: row.resource_key.clone(),
-                ..Default::default()
-            });
-        if row.column_name.is_empty() {
-            table.table = TableRights::ticked_by(|right| row.has(right));
-        } else {
-            table.columns.push(ColumnGrant {
-                column: row.column_name.clone(),
-                read: row.can_read,
-                create: row.can_create,
-                update: row.can_update,
-            });
-        }
-    }
-    tables.into_values().collect()
-}
-
-/// `grants` as the history shows them, tables and columns sorted so the old
-/// grid and the new one compare: `notes (create, read; title: read)`. Only
-/// what opens something: a table without a table right, a column without a
-/// right, aren't written either.
-pub(in crate::auth::gate) fn describe(grants: &[TableGrant]) -> String {
-    let mut tables: Vec<&TableGrant> = grants.iter().filter(|g| g.table.any()).collect();
-    tables.sort_by(|a, b| a.resource_key.cmp(&b.resource_key));
+/// `grid` as the history shows it, tables and columns sorted so the old grid
+/// and the new one compare: `notes (create, read; title: read)`. Only what
+/// opens something: a table without a table right, a column without a right,
+/// aren't written either.
+pub(in crate::auth::gate) fn describe(grid: &[Permission]) -> String {
+    let mut tables: Vec<&Permission> = grid.iter().filter(|table| table.crud.any()).collect();
+    tables.sort_by_key(|table| &table.resource_key);
     tables
         .into_iter()
-        .map(|grant| {
-            let mut columns: Vec<&ColumnGrant> = grant
-                .columns
-                .iter()
-                .filter(|c| !c.names().is_empty())
-                .collect();
-            columns.sort_by(|a, b| a.column.cmp(&b.column));
-            let mut parts = vec![grant.table.names().join(", ")];
-            parts.extend(
-                columns
-                    .into_iter()
-                    .map(|c| format!("{}: {}", c.column, c.names().join(", "))),
-            );
-            format!("{} ({})", grant.resource_key, parts.join("; "))
+        .map(|table| {
+            let mut columns: Vec<&ColumnRight> = table.columns.iter().filter(|c| c.any()).collect();
+            columns.sort_by_key(|column| &column.column_name);
+            let mut parts = vec![names(&Crud::ALL, |right| table.crud.has(right))];
+            parts.extend(columns.into_iter().map(|column| {
+                let rights = names(&ColumnRight::RIGHTS, |right| column.has(right));
+                format!("{}: {rights}", column.column_name)
+            }));
+            format!("{} ({})", table.resource_key, parts.join("; "))
         })
         .collect::<Vec<_>>()
         .join(" | ")
@@ -169,24 +67,20 @@ pub(crate) const ADMIN_GROUP_RIGHTS: [Crud; 4] = [
 ];
 
 /// Whether `grant` keeps to `ADMIN_GROUP_RIGHTS` on the groups' table.
-fn keeps_group_floor(grant: &TableGrant) -> bool {
+fn keeps_group_floor(grant: &Permission) -> bool {
     grant.resource_key != resource_key::GROUPS
-        || !(grant.table.read || grant.table.update || grant.table.delete)
-}
-
-fn refused(reason: RefusalReason) -> DbErr {
-    DbErr::Custom(Refusal::new(reason).message())
+        || !(grant.crud.can_read || grant.crud.can_update || grant.crud.can_delete)
 }
 
 /// May `actor` set `target`'s grid: a director or the superuser, on an
 /// admin, never on themselves. The target's rank is read here, in the write's
 /// transaction for `set_admin_rights`.
-pub(crate) fn may_set(actor: &CurrentUser, target: &user::Model) -> Result<(), DbErr> {
+pub(crate) fn may_set(actor: &CurrentUser, target: &user::Model) -> Result<(), Refusal> {
     if actor.rank < Rank::Director || target.id == actor.id {
-        return Err(refused(RefusalReason::RankTooLow));
+        return Err(Refusal::new(RefusalReason::RankTooLow));
     }
     if Rank::from(target) != Rank::Admin {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(Refusal::new(RefusalReason::NotFound));
     }
     Ok(())
 }
@@ -200,28 +94,22 @@ pub(crate) fn may_set(actor: &CurrentUser, target: &user::Model) -> Result<(), D
 pub(crate) async fn set_admin_rights(
     actor: &CurrentUser,
     target: Pk,
-    grants: &[TableGrant],
+    grants: &[Permission],
     db: &ADb,
-) -> Result<(), DbErr> {
+) -> Result<(), GateError> {
     let txn = db.begin().await?;
     let Some(account) = user::Entity::find_by_id(copy_pk(&target)).one(&txn).await? else {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     };
     may_set(actor, &account)?;
     if !grants.iter().all(keeps_group_floor) {
-        return Err(refused(RefusalReason::NoRight));
+        return Err(RefusalReason::NoRight.into());
     }
 
-    let before = group_rights::Entity::find()
-        .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
-        .all(&txn)
-        .await?;
-    group_rights::Entity::delete_many()
-        .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
-        .exec(&txn)
-        .await?;
-    let rows = grant_rows(grants, None, Some(copy_pk(&target)));
-    insert_rows(&txn, rows).await?;
+    let own = RightsOwner::Account(copy_pk(&target));
+    let before = own.grid(&txn).await?;
+    let grid = what_opens(grants.iter().cloned());
+    own.replace_grid(&txn, &grid).await?;
 
     // A right taken from the admin is taken from the groups he answers for,
     // in the same transaction. Stored, not only read through his grid: a
@@ -233,40 +121,23 @@ pub(crate) async fn set_admin_rights(
         .into_tuple()
         .all(&txn)
         .await?;
-    if !groups.is_empty() {
-        let grid = group_rights::Entity::find()
-            .filter(group_rights::Column::UserId.eq(copy_pk(&target)))
-            .all(&txn)
-            .await?;
-        let rows = group_rights::Entity::find()
-            .filter(group_rights::Column::GroupId.is_in(groups.iter().copied()))
-            .all(&txn)
-            .await?;
-        group_rights::Entity::delete_many()
-            .filter(group_rights::Column::GroupId.is_in(groups.iter().copied()))
-            .exec(&txn)
-            .await?;
-        for id in groups {
-            let own = rows.iter().filter(|r| r.group_id == Some(id));
-            insert_rows(&txn, group_rows_within(id, own, &grid)).await?;
-        }
-    }
+    cut_groups_to(&txn, &groups, &grid).await?;
 
     log_rights_change(
         &txn,
         actor,
         (resource_key::USERS, &target.to_string(), &account.username),
         &before,
-        grants,
+        &grid,
     )
     .await?;
-    txn.commit().await
+    Ok(txn.commit().await?)
 }
 
 /// May `actor` set group `group`'s rights: the superuser and a director on
 /// any group; an admin on a group he answers for, when his grid lets him
 /// update the groups.
-pub(crate) fn may_set_group(actor: &CurrentUser, group: &group::Model) -> Result<(), DbErr> {
+pub(crate) fn may_set_group(actor: &CurrentUser, group: &group::Model) -> Result<(), Refusal> {
     if actor.rank >= Rank::Director {
         return Ok(());
     }
@@ -275,38 +146,34 @@ pub(crate) fn may_set_group(actor: &CurrentUser, group: &group::Model) -> Result
         && actor
             .rights
             .iter()
-            .any(|p| p.resource_key == resource_key::GROUPS && (p.can_update || p.can_update_own));
+            .any(|p| p.resource_key == resource_key::GROUPS && p.crud.on_some_row(Crud::Update));
     if delegated {
         Ok(())
     } else {
-        Err(refused(RefusalReason::NotFound))
+        Err(Refusal::new(RefusalReason::NotFound))
     }
 }
 
 /// Whether `holder`'s grid holds every right `grant` ticks: an admin gives a
 /// group only what he has himself, his full right covering an `_own` one.
-fn covered(grant: &TableGrant, holder: &[Permission]) -> bool {
-    let columns_ticked = grant.columns.iter().any(|c| c.read || c.create || c.update);
-    if !grant.table.any() && !columns_ticked {
+fn covered(grant: &Permission, holder: &[Permission]) -> bool {
+    if !grant.crud.any() && !grant.columns.iter().any(ColumnRight::any) {
         return true;
     }
-    let Some(h) = holder.iter().find(|p| p.resource_key == grant.resource_key) else {
+    let Some(held) = holder.iter().find(|p| p.resource_key == grant.resource_key) else {
         return false;
     };
     let table = Crud::ALL
         .into_iter()
-        .all(|right| !grant.table.has(right) || h.allows(right));
+        .all(|right| !grant.crud.has(right) || held.crud.allows(right));
+    // A column ticked without a table right is checked all the same.
     table
-        && grant.columns.iter().all(|c| {
-            (!c.read && !c.create && !c.update)
-                || h.columns
-                    .iter()
-                    .find(|hc| hc.column_name == c.column)
-                    .is_some_and(|hc| {
-                        (!c.read || hc.can_read)
-                            && (!c.create || hc.can_create)
-                            && (!c.update || hc.can_update)
-                    })
+        && grant.columns.iter().filter(|c| c.any()).all(|column| {
+            held.column(&column.column_name).is_some_and(|mine| {
+                ColumnRight::RIGHTS
+                    .into_iter()
+                    .all(|right| !column.has(right) || mine.has(right))
+            })
         })
 }
 
@@ -317,12 +184,12 @@ fn covered(grant: &TableGrant, holder: &[Permission]) -> bool {
 pub(crate) async fn set_group_rights(
     actor: &CurrentUser,
     group_id: i32,
-    grants: &[TableGrant],
+    grants: &[Permission],
     db: &ADb,
-) -> Result<(), DbErr> {
+) -> Result<(), GateError> {
     let txn = db.begin().await?;
     let Some(group) = group::Entity::find_by_id(group_id).one(&txn).await? else {
-        return Err(refused(RefusalReason::NotFound));
+        return Err(RefusalReason::NotFound.into());
     };
     may_set_group(actor, &group)?;
     let framework = grants
@@ -330,42 +197,36 @@ pub(crate) async fn set_group_rights(
         .any(|g| resource_key::FRAMEWORK_KEYS.contains(&g.resource_key.as_str()));
     let beyond = actor.rank == Rank::Admin && !grants.iter().all(|g| covered(g, &actor.rights));
     if framework || beyond {
-        return Err(refused(RefusalReason::NoRight));
+        return Err(RefusalReason::NoRight.into());
     }
 
-    let before = group_rights::Entity::find()
-        .filter(group_rights::Column::GroupId.eq(group_id))
-        .all(&txn)
-        .await?;
-    group_rights::Entity::delete_many()
-        .filter(group_rights::Column::GroupId.eq(group_id))
-        .exec(&txn)
-        .await?;
-    let rows = grant_rows(grants, Some(group_id), None);
-    insert_rows(&txn, rows).await?;
+    let own = RightsOwner::Group(group_id);
+    let before = own.grid(&txn).await?;
+    let grid = what_opens(grants.iter().cloned());
+    own.replace_grid(&txn, &grid).await?;
 
     log_rights_change(
         &txn,
         actor,
         (resource_key::GROUPS, &group_id.to_string(), &group.name),
         &before,
-        grants,
+        &grid,
     )
     .await?;
-    txn.commit().await
+    Ok(txn.commit().await?)
 }
 
 /// Writes a change of rights in the history. `holder` is the account or the
 /// group: its resource key, its id and its name.
-async fn log_rights_change(
+pub(super) async fn log_rights_change(
     db: &impl ConnectionTrait,
     actor: &CurrentUser,
     (resource_key, object_pk, object_repr): (&str, &str, &str),
-    before: &[group_rights::Model],
-    grants: &[TableGrant],
+    before: &[Permission],
+    after: &[Permission],
 ) -> Result<(), DbErr> {
     let summary = serde_json::json!({
-        "rights": { "old": describe(&from_rows(before)), "new": describe(grants) }
+        "rights": { "old": describe(before), "new": describe(after) }
     });
     log_action(
         db,
@@ -381,54 +242,6 @@ async fn log_rights_change(
         },
     )
     .await
-}
-
-/// The rows of `grants` for one holder, a group or an account: a table's row
-/// when it has a table right, then its columns that have one.
-fn grant_rows(
-    grants: &[TableGrant],
-    group_id: Option<i32>,
-    user_id: Option<Pk>,
-) -> Vec<group_rights::ActiveModel> {
-    let mut rows = Vec::new();
-    for grant in grants.iter().filter(|g| g.table.any()) {
-        let t = grant.table;
-        rows.push(group_rights::ActiveModel {
-            group_id: Set(group_id),
-            user_id: Set(user_id.as_ref().map(copy_pk)),
-            resource_key: Set(grant.resource_key.clone()),
-            column_name: Set(String::new()),
-            can_create: Set(t.create),
-            can_read: Set(t.read),
-            can_read_own: Set(t.read_own),
-            can_update: Set(t.update),
-            can_update_own: Set(t.update_own),
-            can_delete: Set(t.delete),
-            can_delete_own: Set(t.delete_own),
-            ..Default::default()
-        });
-        for col in grant
-            .columns
-            .iter()
-            .filter(|c| c.read || c.create || c.update)
-        {
-            rows.push(group_rights::ActiveModel {
-                group_id: Set(group_id),
-                user_id: Set(user_id.as_ref().map(copy_pk)),
-                resource_key: Set(grant.resource_key.clone()),
-                column_name: Set(col.column.clone()),
-                can_create: Set(col.create),
-                can_read: Set(col.read),
-                can_read_own: Set(false),
-                can_update: Set(col.update),
-                can_update_own: Set(false),
-                can_delete: Set(false),
-                can_delete_own: Set(false),
-                ..Default::default()
-            });
-        }
-    }
-    rows
 }
 
 #[cfg(test)]

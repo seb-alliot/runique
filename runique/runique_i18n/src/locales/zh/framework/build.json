@@ -122,6 +122,7 @@
   },
   "log": {
     "debug_in_prod": "生产环境 DEBUG=true：所有访问者都能看到详细错误页面，且所有日志通道已开启 — 日志包含访问者在表单中输入的内容（密码除外）。找到问题后请立即关闭",
+    "proxies_refused": "with_trusted_proxies：这些值既不是 IP 地址也不是地址段（地址/前缀），已忽略",
     "prune_failed": "清理孤立权限失败 — 可能残留过期授权",
     "locales_missing": "项目翻译，语言“{}”：Runique 的 {} 条消息未翻译（{}），将以其回退语言显示",
     "locales_unknown": "项目翻译，语言“{}”：Runique 的主题中不存在的键，不起作用：{}",

@@ -6,7 +6,6 @@ use runique::{
         data::column_value::column_value,
         fields::{BooleanField, CheckboxField, HiddenField, NumericField, TextField},
         form::Forms,
-        generic::{GenericField, accepts},
         traits::{
             form_field::FormField,
             runique_form::{FormAccess, RuniqueForm},
@@ -184,39 +183,39 @@ async fn a_varchar_bounds_a_text_field_but_keeps_a_tighter_one() {
     assert!(!tighter.validate().await, "3, not the column's 5");
 }
 
-// ── accepts: the right kind of field for the column ──────────────
+// ── accepts_column: the right kind of field for the column ──────────────
 
 #[test]
 fn a_field_stores_only_its_kind_of_column() {
     let decimal = ColumnType::Decimal(Some((10, 2)));
-    let text: GenericField = TextField::text("t").into();
-    let price: GenericField = NumericField::decimal("p").into();
-    let count: GenericField = NumericField::integer("c").into();
-    let flag: GenericField = BooleanField::new("f").into();
-    let list: GenericField = CheckboxField::new("l").into();
-    assert!(!accepts(&text.field, &decimal), "free text in a price");
-    assert!(accepts(&price.field, &decimal));
+    let text = TextField::text("t");
+    let price = NumericField::decimal("p");
+    let count = NumericField::integer("c");
+    let flag = BooleanField::new("f");
+    let list = CheckboxField::new("l");
+    assert!(!text.accepts_column(&decimal), "free text in a price");
+    assert!(price.accepts_column(&decimal));
     assert!(
-        !accepts(&count.field, &decimal),
+        !count.accepts_column(&decimal),
         "an integer field in a price"
     );
-    assert!(accepts(&count.field, &ColumnType::SmallInteger));
-    assert!(!accepts(&flag.field, &ColumnType::Integer));
-    assert!(accepts(&flag.field, &ColumnType::Boolean));
+    assert!(count.accepts_column(&ColumnType::SmallInteger));
+    assert!(!flag.accepts_column(&ColumnType::Integer));
+    assert!(flag.accepts_column(&ColumnType::Boolean));
     assert!(
-        !accepts(&list.field, &ColumnType::Text),
+        !list.accepts_column(&ColumnType::Text),
         "a list has no column"
     );
 }
 
-// A registered field is a `GenericField`, which knows its kind; any other
-// `FormField` can't say what it stores, so it is refused, never trusted.
+// A form keeps each field under its own type, whatever column it is asked for.
 #[test]
-fn only_a_registered_field_says_which_columns_it_takes() {
-    let registered: GenericField = TextField::text("t").into();
+fn a_registered_field_still_says_which_columns_it_takes() {
+    let mut form = Forms::new("csrf");
+    form.field(&TextField::text("t"));
+    let registered = &form.fields()["t"];
     assert!(registered.accepts_column(&ColumnType::Text));
     assert!(!registered.accepts_column(&ColumnType::Boolean));
-    assert!(!TextField::text("t").accepts_column(&ColumnType::Text));
 }
 
 // ── a value the column can't store makes the form invalid ────────

@@ -242,7 +242,7 @@ async fn a_refused_write_never_moves_the_upload() {
     forms.field(&field);
 
     let result = crate::forms::fields::upload::transaction::write_with_uploads(&mut forms, async {
-        Err(sea_orm::DbErr::Custom(
+        Err(crate::forms::data::save::WriteError::Failed(
             "simulated write failure".to_string(),
         ))
     })
@@ -368,7 +368,7 @@ async fn a_failed_update_keeps_the_file_a_replacing_field_would_have_removed() {
 
     let result =
         crate::forms::fields::upload::transaction::write_replacing_uploads(&mut forms, async {
-            Err(sea_orm::DbErr::Custom(
+            Err(crate::forms::data::save::WriteError::Failed(
                 "simulated write failure".to_string(),
             ))
         })
@@ -446,7 +446,7 @@ async fn a_refused_write_keeps_the_file_a_replacing_field_holds() {
     let mut forms = crate::forms::form::Forms::new("");
     forms.field(&field);
     let result = crate::forms::fields::upload::transaction::write_with_uploads(&mut forms, async {
-        Err(sea_orm::DbErr::Custom(
+        Err(crate::forms::data::save::WriteError::Failed(
             "simulated write failure".to_string(),
         ))
     })

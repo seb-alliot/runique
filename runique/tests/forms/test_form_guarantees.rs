@@ -13,9 +13,8 @@ use runique::{
             DurationField, FileField, FileSize, HoneypotField, MediaField, RadioField, TextField,
             TimeField,
         },
-        generic::GenericField,
         traits::{
-            form_field::{FieldAccess, FormField},
+            form_field::FormField,
             runique_form::{FormAccess, RuniqueForm},
         },
     },
@@ -350,8 +349,8 @@ fn field_defaults_component_and_size() {
 }
 
 #[test]
-fn the_generic_wrapper_passes_every_setting_on() {
-    let mut field: GenericField = TextField::text("t").into();
+fn a_boxed_field_takes_every_setting() {
+    let mut field: Box<dyn FormField> = TextField::text("t").into();
     assert_eq!(field.component_name(), "form.component.text");
     field.set_placeholder("type here");
     field.set_html_attribute("data-x", "1");
@@ -363,15 +362,62 @@ fn the_generic_wrapper_passes_every_setting_on() {
     assert!(field.to_json_readonly()["choice"].as_bool().unwrap());
     assert!(field.to_json_disabled()["choice"].as_bool().unwrap());
 
-    let mut bytes: GenericField = runique::forms::fields::BinaryField::new("b")
-        .max_size(50)
-        .into();
+    let mut bytes = runique::forms::fields::BinaryField::new("b").max_size(50);
     bytes.cap_max_size(5);
     let shown = serde_json::to_string(&bytes).unwrap();
-    assert!(
-        shown.contains(r#""max_size":5"#),
-        "cap reaches the wrapped field: {shown}"
-    );
+    assert!(shown.contains(r#""max_size":5"#), "{shown}");
+}
+
+/// Validation alone decides: an error left by an earlier one, or set by the
+/// code before it, doesn't outlive a value that is now valid.
+#[tokio::test]
+async fn an_optional_empty_field_loses_its_old_error_whatever_its_type() {
+    use runique::forms::fields::{
+        BinaryField, ColorField, FormNameField, HiddenField, IPAddressField, JSONField,
+        NumericField, SlugField, UUIDField,
+    };
+    let fields: Vec<Box<dyn FormField>> = vec![
+        TextField::text("f").into(),
+        TextField::password("f").into(),
+        NumericField::integer("f").into(),
+        NumericField::decimal("f").into(),
+        BooleanField::new("f").into(),
+        ChoiceField::new("f").into(),
+        ChoiceField::new("f").multiple().into(),
+        RadioField::new("f").into(),
+        CheckboxField::new("f").into(),
+        DateField::new("f").into(),
+        TimeField::new("f").into(),
+        DateTimeField::new("f").into(),
+        DurationField::new("f").into(),
+        ColorField::new("f").into(),
+        SlugField::new("f").into(),
+        UUIDField::new("f").into(),
+        JSONField::new("f").into(),
+        IPAddressField::new("f").into(),
+        HiddenField::new("f").into(),
+        BinaryField::new("f").into(),
+        FileField::any("f").into(),
+        MediaField::image("f").into(),
+        FormNameField::new().into(),
+        HoneypotField::new("f").into(),
+    ];
+    for (index, mut field) in fields.into_iter().enumerate() {
+        let what = format!("{index}: {}", field.component_name());
+        field.set_error("old".to_string());
+        assert!(field.validate().await, "{what}");
+        assert_eq!(field.error(), None, "{what}");
+    }
+}
+
+/// `check` answers, `validate` alone writes the error.
+#[tokio::test]
+async fn a_check_leaves_the_error_to_validate() {
+    let mut field = TextField::email("f").required();
+    let message = field.check().await.unwrap_err();
+    assert_eq!(field.error(), None);
+    assert!(!field.validate().await);
+    assert_eq!(field.error(), Some(&message));
 }
 
 // ── Choice, radio, checkbox ─────────────────────────────────────────────────
@@ -704,8 +750,8 @@ async fn a_field_added_or_replaced_by_a_handler_is_held_to_the_server_limit() {
     forms.field(&FileField::any("file").max_size(ten_mb));
     forms.field(&MediaField::image("image").max_size(ten_mb));
     forms.field(&BinaryField::new("binary").max_size(ten_mb.as_bytes()));
-    forms.field_generic(BinaryField::new("unlimited").into());
-    forms.field_generic(FileField::any("small").max_size(FileSize::mb(3)).into());
+    forms.field_boxed(BinaryField::new("unlimited").into());
+    forms.field_boxed(FileField::any("small").max_size(FileSize::mb(3)).into());
 
     for name in ["doc", "file", "image", "binary", "unlimited"] {
         assert_eq!(field_limit(&form, name), 5 * MB, "{name}");

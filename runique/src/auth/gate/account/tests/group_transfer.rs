@@ -3,7 +3,10 @@ use std::collections::HashSet;
 use sea_orm::{ActiveModelTrait, Set};
 
 use super::*;
-use crate::auth::gate::test_support::fixtures::{as_rank, groups_db, manager, pk};
+use crate::auth::{
+    gate::test_support::fixtures::{as_rank, groups_db, manager, pk},
+    permissions::group_rights,
+};
 
 /// A row of `holder` (a group, else an account's grid) on `key`/`column_name`.
 async fn row(
@@ -275,40 +278,4 @@ async fn the_history_tells_the_rights_only_when_they_changed() {
         whole.contains("manager") && !whole.contains("rights"),
         "{whole}"
     );
-}
-
-/// A stored row is rewritten as it is, its holder included: the account's
-/// for a grid, the group's for a group's row.
-#[test]
-fn a_row_is_rewritten_with_its_holder() {
-    let stored = |group_id, user_id| group_rights::Model {
-        id: 9,
-        group_id,
-        user_id,
-        resource_key: "notes".into(),
-        column_name: "title".into(),
-        can_create: true,
-        can_read: false,
-        can_read_own: true,
-        can_update: false,
-        can_update_own: true,
-        can_delete: false,
-        can_delete_own: true,
-    };
-    let account_row = fresh(&stored(None, Some(pk(33))));
-    assert_eq!(account_row.group_id, Set(None));
-    assert_eq!(account_row.user_id, Set(Some(pk(33))));
-    let group_row = fresh(&stored(Some(4), None));
-    assert_eq!(group_row.group_id, Set(Some(4)));
-    assert_eq!(group_row.user_id, Set(None));
-    assert_eq!(group_row.id, ActiveValue::NotSet, "a new row, not row 9");
-    assert_eq!(group_row.resource_key, Set("notes".to_string()));
-    assert_eq!(group_row.column_name, Set("title".to_string()));
-    assert_eq!(group_row.can_create, Set(true));
-    assert_eq!(group_row.can_read, Set(false));
-    assert_eq!(group_row.can_read_own, Set(true));
-    assert_eq!(group_row.can_update, Set(false));
-    assert_eq!(group_row.can_update_own, Set(true));
-    assert_eq!(group_row.can_delete, Set(false));
-    assert_eq!(group_row.can_delete_own, Set(true));
 }

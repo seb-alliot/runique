@@ -9,8 +9,8 @@ use sea_orm::{
 };
 
 use crate::auth::gate::{
+    GateError,
     decision::refusal::{Refusal, RefusalReason},
-    write::save::refused,
 };
 use crate::{
     auth::{
@@ -21,7 +21,6 @@ use crate::{
         user::{self, current_user::CurrentUser},
     },
     schema::pk_type::{Pk, copy_pk},
-    translation::t,
 };
 
 /// The groups the accounts `ids` answer for, handed to `actor` as taken
@@ -32,7 +31,7 @@ pub(in crate::auth::gate) async fn take_back<C, V>(
     db: &C,
     actor: &CurrentUser,
     ids: impl IntoIterator<Item = V>,
-) -> Result<(), DbErr>
+) -> Result<(), GateError>
 where
     C: ConnectionTrait,
     V: Into<Value>,
@@ -47,7 +46,7 @@ where
         return Ok(());
     }
     if actor.rank < Rank::Director {
-        return Err(still_manager());
+        return Err(still_manager().into());
     }
     let names: HashMap<Pk, String> = user::Entity::find()
         .select_only()
@@ -85,15 +84,15 @@ where
             batch_id: Some(batch.clone()),
         }));
     }
-    insert_rows(db, entries).await
+    insert_rows(db, entries).await?;
+    Ok(())
 }
 
 /// The refusal of a change that would leave groups without a working
-/// manager. Readable, unlike the gate's one message: the actor manages
-/// the account and sees its groups, so naming the cause tells nothing new.
-pub(in crate::auth::gate) fn still_manager() -> DbErr {
+/// manager.
+pub(in crate::auth::gate) fn still_manager() -> Refusal {
     crate::log::auth::account_still_answers_for_groups();
-    DbErr::Custom(t(runique_i18n::keys::admin::access::error::STILL_MANAGER).into_owned())
+    Refusal::already_logged(RefusalReason::StillManager)
 }
 
 /// Whether `model` turns an account inactive.
@@ -110,7 +109,7 @@ pub(in crate::auth::gate) async fn keeps_manager<E: ModelMeta, C: ConnectionTrai
     actor: &CurrentUser,
     old: &E::Model,
     leaves: bool,
-) -> Result<(), DbErr> {
+) -> Result<(), GateError> {
     if !E::IS_ACCOUNT_TABLE || !leaves {
         return Ok(());
     }
@@ -145,7 +144,7 @@ pub(in crate::auth::gate) async fn lock_active_directors<C: ConnectionTrait>(
 /// they would stay, and the refusal rolls the change back.
 pub(in crate::auth::gate) async fn admins_keep_a_director<C: ConnectionTrait>(
     db: &C,
-) -> Result<(), DbErr> {
+) -> Result<(), GateError> {
     use sea_orm::PaginatorTrait;
     if !lock_active_directors(db).await?.is_empty() {
         return Ok(());
@@ -155,7 +154,7 @@ pub(in crate::auth::gate) async fn admins_keep_a_director<C: ConnectionTrait>(
         .count(db)
         .await?;
     if admins > 0 {
-        return Err(refused(Refusal::new(RefusalReason::NoRight)));
+        return Err(RefusalReason::NoRight.into());
     }
     Ok(())
 }

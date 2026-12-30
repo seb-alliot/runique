@@ -20,10 +20,7 @@ fn tera_with_filters(template: &str) -> (Tera, Context) {
     tera.autoescape_on(vec!["html", "xml"]);
     register_asset_filters(
         &mut tera,
-        "/static".to_string(),
-        "/media".to_string(),
-        "/runique/static".to_string(),
-        "/runique/media".to_string(),
+        &crate::helpers::tera::urls("/static", "/media", "/runique/static", "/runique/media"),
         new_registry(),
     );
     tera.add_raw_template("t.html", template).unwrap();

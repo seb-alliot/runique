@@ -1,6 +1,7 @@
-use sea_orm::ActiveModelTrait;
+use sea_orm::{ActiveModelTrait, Set};
 
 use super::*;
+use crate::auth::permissions::{assemble, group_rights, rights::CrudAction};
 
 fn row(
     key: &str,
@@ -33,7 +34,7 @@ fn a_stored_grid_reads_back_as_it_was_written() {
         row("blog", "", true, false, false),
     ];
     assert_eq!(
-        describe(&from_rows(&rows)),
+        describe(&assemble(&rows)),
         "blog (read) | notes (create, read, update, delete; title: read, update)"
     );
 }
@@ -42,29 +43,29 @@ fn a_stored_grid_reads_back_as_it_was_written() {
 fn a_change_inside_a_table_shows() {
     let before = [row("notes", "", true, false, false)];
     let after = [row("notes", "", true, false, true)];
-    assert_ne!(describe(&from_rows(&before)), describe(&from_rows(&after)));
+    assert_ne!(describe(&assemble(&before)), describe(&assemble(&after)));
 }
 
 #[test]
 fn what_opens_nothing_is_left_out() {
     let grants = [
-        TableGrant {
+        Permission {
             resource_key: "ghost".into(),
-            table: TableRights::default(),
-            columns: vec![ColumnGrant {
-                column: "title".into(),
-                read: true,
+            crud: CrudAction::default(),
+            columns: vec![ColumnRight {
+                column_name: "title".into(),
+                can_read: true,
                 ..Default::default()
             }],
         },
-        TableGrant {
+        Permission {
             resource_key: "notes".into(),
-            table: TableRights {
-                read: true,
+            crud: CrudAction {
+                can_read: true,
                 ..Default::default()
             },
-            columns: vec![ColumnGrant {
-                column: "body".into(),
+            columns: vec![ColumnRight {
+                column_name: "body".into(),
                 ..Default::default()
             }],
         },
@@ -80,22 +81,22 @@ fn what_opens_nothing_is_left_out() {
 async fn every_right_of_the_grid_is_written() {
     use crate::auth::gate::test_support::fixtures::pk;
     let (db, actor) = grid_db().await;
-    let column = |name: &str, read, create, update| ColumnGrant {
-        column: name.into(),
-        read,
-        create,
-        update,
+    let column = |name: &str, can_read, can_create, can_update| ColumnRight {
+        column_name: name.into(),
+        can_read,
+        can_create,
+        can_update,
     };
-    let grant = TableGrant {
+    let grant = Permission {
         resource_key: "notes".into(),
-        table: TableRights {
-            create: true,
-            read: true,
-            read_own: true,
-            update: true,
-            update_own: true,
-            delete: true,
-            delete_own: true,
+        crud: CrudAction {
+            can_create: true,
+            can_read: true,
+            can_read_own: true,
+            can_update: true,
+            can_update_own: true,
+            can_delete: true,
+            can_delete_own: true,
         },
         columns: vec![
             column("a", false, true, false),
@@ -114,7 +115,7 @@ async fn every_right_of_the_grid_is_written() {
         .await
         .unwrap();
     assert_eq!(
-        describe(&from_rows(&rows)),
+        describe(&assemble(&rows)),
         "notes (create, read, read_own, update, update_own, delete, delete_own; \
              a: create; b: update; c: read)"
     );
@@ -154,7 +155,7 @@ async fn group_grid(db: &ADb, id: i32) -> String {
         .all(db)
         .await
         .unwrap();
-    describe(&from_rows(&rows))
+    describe(&assemble(&rows))
 }
 
 /// Taking a right from an admin takes it from the groups he answers for,
@@ -200,15 +201,15 @@ async fn a_right_taken_from_an_admin_is_taken_from_his_groups() {
     let before = group_grid(&db, 1).await;
 
     // The admin keeps reading the notes and their column `a`, nothing else.
-    let grant = TableGrant {
+    let grant = Permission {
         resource_key: "notes".into(),
-        table: TableRights {
-            read: true,
+        crud: CrudAction {
+            can_read: true,
             ..Default::default()
         },
-        columns: vec![ColumnGrant {
-            column: "a".into(),
-            read: true,
+        columns: vec![ColumnRight {
+            column_name: "a".into(),
+            can_read: true,
             ..Default::default()
         }],
     };
@@ -231,13 +232,13 @@ async fn a_right_taken_from_an_admin_is_taken_from_his_groups() {
 async fn an_admin_never_gets_a_full_right_on_the_groups() {
     use crate::auth::gate::test_support::fixtures::pk;
     let (db, actor) = grid_db().await;
-    let grant = |table: TableRights| TableGrant {
+    let grant = |crud: CrudAction| Permission {
         resource_key: resource_key::GROUPS.into(),
-        table,
+        crud,
         columns: Vec::new(),
     };
-    let full = grant(TableRights {
-        read: true,
+    let full = grant(CrudAction {
+        can_read: true,
         ..Default::default()
     });
     assert!(
@@ -245,11 +246,11 @@ async fn an_admin_never_gets_a_full_right_on_the_groups() {
             .await
             .is_err()
     );
-    let floor = grant(TableRights {
-        create: true,
-        read_own: true,
-        update_own: true,
-        delete_own: true,
+    let floor = grant(CrudAction {
+        can_create: true,
+        can_read_own: true,
+        can_update_own: true,
+        can_delete_own: true,
         ..Default::default()
     });
     assert!(

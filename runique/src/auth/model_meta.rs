@@ -6,7 +6,9 @@
 //! hand for its own tables. Kept thin: display belongs to the builder.
 use std::{collections::HashMap, future::Future};
 
-use sea_orm::{ConnectionTrait, DbErr, EntityTrait, PrimaryKeyTrait, TransactionTrait};
+use sea_orm::{
+    ConnectionTrait, DbErr, EntityTrait, IntoActiveModel, PrimaryKeyTrait, TransactionTrait,
+};
 
 use crate::{
     auth::{
@@ -17,8 +19,14 @@ use crate::{
     schema::ModelSchema,
 };
 
+/// The bounds are what every gated write needs of an entity. `model!{}` and
+/// SeaORM's derive always meet them.
 pub trait ModelMeta:
-    EntityTrait<Model: Sync, PrimaryKey: PrimaryKeyTrait<ValueType: Clone + PartialEq + Sync>>
+    EntityTrait<
+        ActiveModel: Send,
+        Model: Sync + IntoActiveModel<<Self as EntityTrait>::ActiveModel>,
+        PrimaryKey: PrimaryKeyTrait<ValueType: Clone + PartialEq + Sync>,
+    >
 {
     /// Resource key, also the rights key in `eihwaz_rights`.
     const KEY: &'static str;

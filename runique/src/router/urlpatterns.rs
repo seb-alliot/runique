@@ -9,7 +9,9 @@ pub use crate::router::register_url::{
 
 #[macro_export]
 macro_rules! urlpatterns {
-    (@parse $routes:ident;) => {};
+    // Every route below ends with a comma: the entry adds one, left alone here
+    // when the last route was already written with it.
+    (@parse $routes:ident; $(,)?) => {};
 
     (@parse $routes:ident;
         admin $path:expr => $handler:expr,
@@ -20,15 +22,6 @@ macro_rules! urlpatterns {
     ) => {
         $routes.add_admin_route::<$model>($path, $name, $handler, $view);
         $crate::urlpatterns!(@parse $routes; $($rest)*);
-    };
-
-    (@parse $routes:ident;
-        admin $path:expr => $handler:expr,
-        name = $name:expr,
-        for_model = $model:ty,
-        overrides = $view:expr
-    ) => {
-        $routes.add_admin_route::<$model>($path, $name, $handler, $view);
     };
 
     // `overrides` left out: a standalone page.
@@ -47,26 +40,9 @@ macro_rules! urlpatterns {
         $crate::urlpatterns!(@parse $routes; $($rest)*);
     };
 
-    (@parse $routes:ident;
-        admin $path:expr => $handler:expr,
-        name = $name:expr,
-        for_model = $model:ty
-    ) => {
-        $routes.add_admin_route::<$model>(
-            $path,
-            $name,
-            $handler,
-            $crate::admin::AdminView::Standalone,
-        );
-    };
-
     (@parse $routes:ident; $path:expr => $handler:expr, name = $name:expr, $($rest:tt)*) => {
         $routes.add_named_route($path, $name, $handler);
         $crate::urlpatterns!(@parse $routes; $($rest)*);
-    };
-
-    (@parse $routes:ident; $path:expr => $handler:expr, name = $name:expr) => {
-        $routes.add_named_route($path, $name, $handler);
     };
 
     (@parse $routes:ident; $path:expr => $handler:expr, $($rest:tt)*) => {
@@ -74,13 +50,9 @@ macro_rules! urlpatterns {
         $crate::urlpatterns!(@parse $routes; $($rest)*);
     };
 
-    (@parse $routes:ident; $path:expr => $handler:expr) => {
-        $routes.add_route($path, $handler);
-    };
-
     ($($routes:tt)*) => {{
         let mut __runique_routes = $crate::router::Routes::new();
-        $crate::urlpatterns!(@parse __runique_routes; $($routes)*);
+        $crate::urlpatterns!(@parse __runique_routes; $($routes)*,);
         __runique_routes
     }};
 }

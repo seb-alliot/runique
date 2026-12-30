@@ -1,35 +1,29 @@
 //! `GET {admin}/{resource}/{id}/detail`: one row of a model.
-use std::sync::Arc;
-
-use axum::{Extension, extract::Path, response::Response};
+use axum::extract::Path;
 use sea_orm::{ColumnTrait, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 
 use crate::{
     admin::{
-        builder::{
-            registered::{AdminError, RegisteredModel},
-            site::AdminSite,
-        },
+        builder::registered::RegisteredModel,
+        error::{AdminError, AdminResult},
         router::{
             AdminView,
             account::{
                 memberships::group_box,
                 summary::{AccountSummary, account_summaries, rank_key},
             },
+            admin_env::AdminEnv,
             context::{
                 Crumb, DetailActions, DetailContext, DetailField, DetailSheet, GridBox,
-                Memberships, RankForm, ResourceRef, TransferChoice, insert_page_fields, put_crumbs,
+                Memberships, RankForm, ResourceRef, TransferChoice,
             },
-            page_context::{failure, insert_shared_context, unknown_resource},
             path::AdminPaths,
             permission::rank::rank_choices,
-            routes::AdminState,
         },
         template::Page,
-        translation::insert_admin_messages,
     },
-    aliases::{ADb, AppResult},
+    aliases::ADb,
     auth::{
         constants::resource_key::GROUPS,
         gate::account::{
@@ -37,7 +31,7 @@ use crate::{
             membership::{managed_groups, may_set_memberships},
             rights_grid::{may_set, may_set_group},
         },
-        permissions::{group::Entity, rank::Rank, user_groups},
+        permissions::{group::Entity, rank::Rank, rights::Crud, user_groups},
         user::{BuiltinUserEntity, current_user::CurrentUser},
     },
     http::request::Request,
@@ -86,49 +80,33 @@ pub(crate) fn detail_fields(
 
 pub(crate) async fn detail_view(
     Path((resource, id)): Path<(String, String)>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
-    mut req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
+    env: AdminEnv,
+    req: Request,
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
     if site.overridden_path(&resource, AdminView::Detail).is_some() {
-        return unknown_resource(&resource);
+        return Err(AdminError::unknown_resource(&resource));
     }
-    let entry = match model.detail(&req.engine.db, &user, &id).await {
-        Ok(entry) => entry,
-        Err(error) => return failure(error, &req, &admin).await,
-    };
+    let entry = model.detail(&req.engine.db, user, &id).await?;
     let detail_columns = readable_in_order(model.detail_order(), &entry);
     let key = model.key();
-    let rights = model.rights(&user);
+    let rights = model.rights(user);
     let paths = &admin.paths;
-    let account = match account_part(model, &user, &id, paths, &req.engine.db).await {
-        Ok(part) => part,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-    };
-    let group = match group_part(key, &user, &id, paths, &req.engine.db).await {
-        Ok(part) => part,
-        Err(e) => return failure(AdminError::Db(e), &req, &admin).await,
-    };
+    let account = account_part(model, user, &id, paths, &req.engine.db).await?;
+    let group = group_part(key, user, &id, paths, &req.engine.db).await?;
 
-    insert_shared_context(&mut req, &admin, &site, &user, key, Page::Detail);
-    insert_admin_messages(&mut req.context, "detail");
-    insert_admin_messages(&mut req.context, "list");
     let list_url = paths.list_of(key);
     let breadcrumb = t(runique_i18n::keys::admin::detail::label::BREADCRUMB);
-    put_crumbs(
-        &mut req,
-        &[
-            Crumb::link(model.title(), &list_url),
-            Crumb::here(format!("{breadcrumb} #{id}")),
-        ],
-    );
+    let crumbs = [
+        Crumb::link(model.title(), &list_url),
+        Crumb::here(format!("{breadcrumb} #{id}")),
+    ];
     let actions = DetailActions {
         list_url,
-        edit: (rights.can_update || rights.can_update_own).then(|| paths.edit_of(key, &id)),
+        edit: rights
+            .on_some_row(Crud::Update)
+            .then(|| paths.edit_of(key, &id)),
         reset_password: (model.is_account_table() && rights.can_update)
             .then(|| paths.reset_password_of(key, &id)),
         rights: account.rights_url.or(group.rights_url),
@@ -139,8 +117,11 @@ pub(crate) async fn detail_view(
         fields: detail_fields(model, &entry, &detail_columns),
         account: account.summary,
     };
-    insert_page_fields(
-        &mut req,
+    env.render(
+        req,
+        Page::Detail,
+        key,
+        &crumbs,
         &DetailContext {
             resource: ResourceRef::new(key, model.title()),
             resource_key: key,
@@ -149,12 +130,12 @@ pub(crate) async fn detail_view(
             sheet,
             memberships: account.memberships,
             transfer: group.transfer,
-            delete_url: (rights.can_delete || rights.can_delete_own)
+            delete_url: rights
+                .on_some_row(Crud::Delete)
                 .then(|| paths.delete_of(key, &id)),
             object_id: id,
         },
-    )?;
-    req.render(Page::Detail.template())
+    )
 }
 
 /// What the page of an account adds to its row. Empty on another model's.
@@ -180,7 +161,7 @@ async fn account_part(
     let Ok(pk) = id.parse::<Pk>() else {
         return Ok(AccountPart::default());
     };
-    let Some(account) = BuiltinUserEntity::find_by_id(db, copy_pk(&pk)).await else {
+    let Some(account) = BuiltinUserEntity::lookup_by_id(db, copy_pk(&pk)).await? else {
         return Ok(AccountPart::default());
     };
 
@@ -265,7 +246,7 @@ async fn group_part(
     let Ok(group_id) = id.parse::<i32>() else {
         return Ok(GroupPart::default());
     };
-    let Ok(Some(group)) = Entity::find_by_id(group_id).one(db).await else {
+    let Some(group) = Entity::find_by_id(group_id).one(db).await? else {
         return Ok(GroupPart::default());
     };
 

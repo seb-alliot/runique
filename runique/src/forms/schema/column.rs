@@ -10,7 +10,6 @@ use crate::{
             choice::ChoiceField,
             datetime::{DateField, DateTimeField, TimeField},
             file::FileField,
-            generic::GenericField,
             media::MediaField,
             number::NumericField,
             special::{ColorField, IPAddressField, JSONField, SlugField, UUIDField},
@@ -22,9 +21,9 @@ use crate::{
 };
 
 impl ColumnDef {
-    /// Converts the column to a GenericField.
+    /// Converts the column to the form field that suits it.
     /// Returns `None` if the column is auto-excluded.
-    pub fn to_form_field(&self) -> Option<GenericField> {
+    pub fn to_form_field(&self) -> Option<Box<dyn FormField>> {
         if self.ignored {
             return None;
         }
@@ -59,7 +58,7 @@ impl ColumnDef {
     }
 
     /// The field a column type calls for, when the DSL declared none.
-    fn field_by_column_type(&self) -> GenericField {
+    fn field_by_column_type(&self) -> Box<dyn FormField> {
         let name = self.name.as_str();
         match &self.col_type {
             ColumnType::String(_) => self.string_field(),
@@ -120,7 +119,7 @@ impl ColumnDef {
 
     /// A text column, read by its name: email, password, URL, slug, color,
     /// IP address, or plain text.
-    fn string_field(&self) -> GenericField {
+    fn string_field(&self) -> Box<dyn FormField> {
         let name = self.name.as_str();
         if name == "email" || name.ends_with("_email") {
             self.capped(TextField::email(name)).into()
@@ -160,7 +159,7 @@ impl ColumnDef {
 
     /// The form field for a DSL type (`runique_dsl::field_type_rules`), with the bounds
     /// declared on the column.
-    fn widget_field(&self, widget: runique_dsl::field_type_rules::Widget) -> GenericField {
+    fn widget_field(&self, widget: runique_dsl::field_type_rules::Widget) -> Box<dyn FormField> {
         use runique_dsl::field_type_rules::Widget;
 
         use crate::forms::{
@@ -169,14 +168,14 @@ impl ColumnDef {
         };
 
         let name = self.name.as_str();
-        let text = |tf: TextField| -> GenericField {
+        let text = |tf: TextField| -> Box<dyn FormField> {
             let mut tf = self.capped(tf);
             if let Some(min) = self.min_length {
                 tf = tf.min_length(min, "");
             }
             tf.into()
         };
-        let float = |nf: NumericField| -> GenericField {
+        let float = |nf: NumericField| -> Box<dyn FormField> {
             let mut nf = nf;
             if let Some(min) = self.min_float {
                 nf = nf.min(min, "");
@@ -250,7 +249,7 @@ impl ColumnDef {
 
     /// The upload field for `kind`. `max_size` sets the model ceiling, which
     /// later bounds any form-level override via `set_max_size_bounded`.
-    fn upload_field(&self, kind: UploadType) -> GenericField {
+    fn upload_field(&self, kind: UploadType) -> Box<dyn FormField> {
         let name = self.name.as_str();
         let size = self.max_size.map(FileSize::bytes);
         let media = |field: MediaField| match size {

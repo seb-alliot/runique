@@ -1,39 +1,14 @@
-//! What every admin page shows around its content, and the page of a failure.
-use axum::response::{IntoResponse, Redirect, Response};
-
+//! What every admin page shows around its content.
 use super::{
     AdminState,
     context::{Chrome, NavLinks, NavResource},
 };
 use crate::{
-    admin::{
-        AdminConfig,
-        builder::{registered::AdminError, site::AdminSite},
-        template::Page,
-        translation::insert_admin_messages,
-    },
-    aliases::AppResult,
+    admin::{AdminConfig, AdminSite, template::Page, translation::insert_admin_messages},
     auth::user::current_user::CurrentUser,
-    errors::{AppError, ErrorContext},
     http::Request,
     translation::{current_lang, t},
 };
-
-/// What the gate or the database said no with: a refusal as a flash message
-/// and a redirect to the dashboard, a database failure as an error page.
-pub(super) async fn failure(
-    error: AdminError,
-    req: &Request,
-    admin: &AdminState,
-) -> AppResult<Response> {
-    match error {
-        AdminError::Refused(refusal) => {
-            req.notices.error(refusal.message()).await;
-            Ok(Redirect::to(&admin.paths.dashboard).into_response())
-        }
-        AdminError::Db(error) => Err(Box::new(AppError::new(ErrorContext::database(error)))),
-    }
-}
 
 /// The models of the menu, `user`'s rights applied.
 pub(super) fn nav_resources(
@@ -82,8 +57,7 @@ pub(super) fn insert_shared_context(
         nav: NavLinks {
             dashboard: paths.dashboard.clone(),
             // Only when there is a history this account may read.
-            history: (!site.history_scopes(&req.engine.db, user).is_empty())
-                .then(|| paths.history.clone()),
+            history: (!site.history_scopes(user).is_empty()).then(|| paths.history.clone()),
             logout: paths.logout.clone(),
             site: admin.config.view_site_href().to_string(),
         },
@@ -114,9 +88,4 @@ pub async fn admin_page_context(
         return;
     };
     insert_shared_context(req, admin, site, &user, current_resource, page);
-}
-
-/// A resource key that matches no registered model.
-pub(super) fn unknown_resource(resource: &str) -> AppResult<Response> {
-    Err(Box::new(AppError::new(ErrorContext::not_found(resource))))
 }

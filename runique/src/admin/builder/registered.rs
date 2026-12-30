@@ -1,7 +1,7 @@
 //! The bridge between the typed `ModelAdmin<E, F>` and the type-erased
 //! `AdminSite`: what a request can ask of a model without knowing `E`.
 use sea_orm::{
-    ColumnTrait, DbErr, IntoActiveModel, Iterable, PrimaryKeyToColumn,
+    ColumnTrait, Iterable, PrimaryKeyToColumn,
     sea_query::{ColumnType, SelectStatement},
 };
 use serde_json::{Map, Value, json};
@@ -13,15 +13,18 @@ use super::{
     model_admin::{ListFilter, ListPage, ModelAdmin, OfferedAction},
 };
 use crate::{
-    admin::constants::form_names,
+    admin::{constants::form_names, error::AdminError},
     aliases::ADb,
     auth::{
         gate::{
-            Delete, GateCtx, Guarded, Refusal, ResetPassword, Update,
+            Delete, GateCtx, GateError, Guarded, Refusal, ResetPassword, Update,
             decision::{
-                check::{authorize_create, authorize_list, authorize_row, authorize_view},
+                check::{
+                    authorize_create, authorize_list, authorize_row, authorize_view,
+                    reads_every_row,
+                },
                 refusal::RefusalReason,
-                rights::{CrudAction, ReadableColumns},
+                rights::{Crud, CrudAction, ReadableColumns},
             },
             write::bulk::{BulkChange, bulk_as},
         },
@@ -45,27 +48,6 @@ use crate::{
 /// Column aliases of `count_query`.
 pub(crate) const COUNT_RESOURCE: &str = "resource";
 pub(crate) const COUNT_TOTAL: &str = "total";
-
-/// Why an admin request couldn't be served.
-#[derive(Debug)]
-pub(crate) enum AdminError {
-    /// The gate said no: the same answer whatever the reason.
-    Refused(Refusal),
-    /// The database failed: traced by the handler, never shown as is.
-    Db(DbErr),
-}
-
-impl From<Refusal> for AdminError {
-    fn from(refusal: Refusal) -> Self {
-        Self::Refused(refusal)
-    }
-}
-
-impl From<DbErr> for AdminError {
-    fn from(error: DbErr) -> Self {
-        Self::Db(error)
-    }
-}
 
 /// What `user` may see of one model's history: granted with the full read
 /// right only (`read_own` alone can't tell whose a past row was).
@@ -199,7 +181,7 @@ pub(crate) trait RegisteredModel: Send + Sync {
         site_filter_size: u64,
     ) -> Result<ListPage, AdminError>;
     /// What `user` may see of this model's history, or `None`.
-    fn history_scope(&self, db: &ADb, user: &CurrentUser) -> Option<HistoryScope>;
+    fn history_scope(&self, user: &CurrentUser) -> Option<HistoryScope>;
     /// One row's page, `id` as it came in the URL.
     async fn detail(&self, db: &ADb, user: &CurrentUser, id: &str) -> Result<Value, AdminError>;
     /// The columns of a row's page, in the order it shows them.
@@ -258,8 +240,6 @@ impl<E, F> RegisteredModel for ModelAdmin<E, F>
 where
     E: ModelMeta,
     F: RuniqueForm + FormEntity<Entity = E>,
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
 {
     fn key(&self) -> &'static str {
         E::KEY
@@ -373,14 +353,7 @@ where
     }
 
     fn visible_to(&self, user: &CurrentUser) -> bool {
-        let rights = self.rights(user);
-        rights.can_create
-            || rights.can_read
-            || rights.can_read_own
-            || rights.can_update
-            || rights.can_update_own
-            || rights.can_delete
-            || rights.can_delete_own
+        self.rights(user).any()
     }
 
     fn keeps_account_rules(&self) -> bool {
@@ -430,7 +403,7 @@ where
         // `_own` alone. It decides again on each row.
         let rights = user.rights_on(E::KEY);
         let crud = self.rights(user);
-        if crud.can_update || crud.can_update_own {
+        if crud.on_some_row(Crud::Update) {
             page.actions = self
                 .list
                 .actions
@@ -439,7 +412,8 @@ where
                 .filter(|(_, a)| {
                     let name = a.col.json_key();
                     rights.columns.can_update(name)
-                        && (crud.can_update || E::OWNER.is_none_or(|o| o.json_key() != name))
+                        || (rights.own_columns.can_update(name)
+                            && E::OWNER.is_none_or(|o| o.json_key() != name))
                 })
                 .map(|(index, a)| OfferedAction {
                     index,
@@ -450,12 +424,9 @@ where
         Ok(page)
     }
 
-    fn history_scope(&self, db: &ADb, user: &CurrentUser) -> Option<HistoryScope> {
-        if !self.rights(user).can_read {
-            return None;
-        }
-        let proof = authorize_list::<E>(&GateCtx { db, user }).ok()?;
-        let readable = proof.readable().clone();
+    fn history_scope(&self, user: &CurrentUser) -> Option<HistoryScope> {
+        // An entry may be about anyone's row: only what every row shows.
+        let readable = reads_every_row::<E>(user)?;
         let label_readable = E::LABEL.is_some_and(|c| readable.allows(c.json_key()));
         Some(HistoryScope {
             key: E::KEY,
@@ -466,10 +437,10 @@ where
     }
 
     async fn detail(&self, db: &ADb, user: &CurrentUser, id: &str) -> Result<Value, AdminError> {
-        let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let id = read_key::<E>(id).ok_or_else(not_found)?;
-        let proof = authorize_view::<E>(&GateCtx { db, user }, id)?;
-        self.fetch_detail(db, &proof).await?.ok_or_else(not_found)
+        let id = read_key::<E>(id).ok_or(RefusalReason::NotFound)?;
+        let proof = authorize_view::<E>(&GateCtx { db, user }, id).await?;
+        let row = self.fetch_detail(db, &proof).await?;
+        Ok(row.ok_or(RefusalReason::NotFound)?)
     }
 
     fn detail_order(&self) -> Vec<&'static str> {
@@ -543,11 +514,10 @@ where
         user: &CurrentUser,
         id: &str,
     ) -> Result<Option<Pk>, AdminError> {
-        let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
         if !E::IS_ACCOUNT_TABLE {
-            return Err(not_found());
+            return Err(RefusalReason::NotFound.into());
         }
-        let key = read_key::<E>(id).ok_or_else(not_found)?;
+        let key = read_key::<E>(id).ok_or(RefusalReason::NotFound)?;
         let proof = authorize_row::<ResetPassword, E>(
             &GateCtx {
                 db: &req.engine.db,
@@ -569,10 +539,12 @@ where
             .await
             .map_err(AdminError::Db)?;
         if target.is_none() {
-            return Err(not_found());
+            return Err(RefusalReason::NotFound.into());
         }
         // The accounts' table keys its rows by `Pk`: the same text reads as one.
-        id.parse::<Pk>().map(Some).map_err(|_| not_found())
+        id.parse::<Pk>()
+            .map(Some)
+            .map_err(|_| RefusalReason::NotFound.into())
     }
 
     async fn bulk(
@@ -632,11 +604,11 @@ where
                     BulkChange::Set(..) => BulkOutcome::Updated(count),
                 })
             }
-            Err(sea_orm::DbErr::Custom(message)) => {
+            Err(GateError::Refused(refusal)) => {
                 crate::log::admin::bulk_refused(E::KEY, &action);
-                Ok(BulkOutcome::Refused(message))
+                Ok(BulkOutcome::Refused(refusal.message()))
             }
-            Err(e) => Err(AdminError::Db(e)),
+            Err(GateError::Db(e)) => Err(AdminError::Db(e)),
         }
     }
 
@@ -647,21 +619,22 @@ where
         id: &str,
     ) -> Result<FormOutcome, AdminError> {
         let db = &req.engine.db;
-        let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let key = read_key::<E>(id).ok_or_else(not_found)?;
+        let key = read_key::<E>(id).ok_or(RefusalReason::NotFound)?;
         let gate = GateCtx { db, user };
         // Without the delete right on this row, not even the confirmation.
         authorize_row::<Delete, E>(&gate, key.clone()).await?;
 
         let mut form = req.form::<ConfirmForm<E>>(form_names::DELETE);
         let forms = form.forms_mut();
-        name_row::<E>(forms, form_names::DELETE, id).ok_or_else(not_found)?;
+        name_row::<E>(forms, form_names::DELETE, id).ok_or(RefusalReason::NotFound)?;
 
         if req.method.is_safe() {
             // A confirmation names a row that exists: a rank that needs no
             // row to be allowed still gets none for a missing one.
-            let view = authorize_view::<E>(&gate, key)?;
-            self.fetch_detail(db, &view).await?.ok_or_else(not_found)?;
+            let view = authorize_view::<E>(&gate, key).await?;
+            self.fetch_detail(db, &view)
+                .await?
+                .ok_or(RefusalReason::NotFound)?;
             return Ok(FormOutcome::Show(shown(forms)));
         }
         match ValidationForm::try_form(form, req).await {
@@ -689,13 +662,13 @@ where
         id: &str,
     ) -> Result<FormOutcome, AdminError> {
         let db = &req.engine.db;
-        let not_found = || AdminError::Refused(Refusal::new(RefusalReason::NotFound));
-        let key = read_key::<E>(id).ok_or_else(not_found)?;
+        let key = read_key::<E>(id).ok_or(RefusalReason::NotFound)?;
         let gate = GateCtx { db, user };
         // The page leads to an update: without that right on this row, it
         // shows nothing either.
-        authorize_row::<Update, E>(&gate, key.clone()).await?;
-        let view = authorize_view::<E>(&gate, key.clone())?;
+        let update = authorize_row::<Update, E>(&gate, key.clone()).await?;
+        let rights = user.rights_on(E::KEY);
+        let view = authorize_view::<E>(&gate, key.clone()).await?;
         let readable = view.readable().preserve::<E>(&self.form_columns());
         // The list fields this account may read, by name: they have no column.
         let lists: Vec<&'static str> = E::LISTS
@@ -707,10 +680,11 @@ where
         let mut form = req.form::<F>(form_names::UPDATE);
         let forms = form.forms_mut();
         crate::auth::gate::write::change::type_fields::<E>(forms);
-        self.shape_for_edit(forms, &readable, &lists, &user.rights_on(E::KEY).columns);
+        let writable = rights.columns_of(update.is_own_row());
+        self.shape_for_edit(forms, &readable, &lists, writable);
         // `save_as` looks for the row under the form's name and the key's; the
         // route calls it `{id}` whatever the model names it.
-        name_row::<E>(forms, form_names::UPDATE, id).ok_or_else(not_found)?;
+        name_row::<E>(forms, form_names::UPDATE, id).ok_or(RefusalReason::NotFound)?;
         // A form with a field for the key shows this row's, locked: it never
         // changes, and the request has no say in it.
         for field in key_fields::<E>() {
@@ -719,7 +693,10 @@ where
         forms.lock_given_key();
 
         if req.method.is_safe() {
-            let mut row = self.fetch_detail(db, &view).await?.ok_or_else(not_found)?;
+            let mut row = self
+                .fetch_detail(db, &view)
+                .await?
+                .ok_or(RefusalReason::NotFound)?;
             // The row is read above under the proof's conditions; its lists
             // follow, only those the gate lets this account read.
             if !lists.is_empty()
@@ -765,8 +742,6 @@ async fn save_through_gate<E, F>(form: F, req: &Request) -> Result<FormOutcome, 
 where
     E: ModelMeta,
     F: RuniqueForm + FormEntity<Entity = E>,
-    E::ActiveModel: Send,
-    E::Model: IntoActiveModel<E::ActiveModel>,
 {
     match ValidationForm::try_form(form, req).await {
         Ok(form) => match form.save(&req.engine.db).await {

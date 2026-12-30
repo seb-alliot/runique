@@ -7,14 +7,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use sea_orm::DbErr;
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use tera::Tera;
 
 use super::{page_source::read_template_source, request_snapshot::RequestSnapshot};
 use crate::errors::types::runique_error::{RuniqueError, tera_error_line};
 use crate::{
-    aliases::StrMap,
     config::env::is_debug,
     errors::debug::{dev_templates, tera_error_template},
     translation::{t, tf},
@@ -24,7 +22,9 @@ use crate::{
 /// Attached to response extensions to be rendered by the error middleware.
 #[derive(Debug, Serialize, Clone)]
 pub struct ErrorContext {
-    pub status_code: u16,
+    /// Serialized as its number, which the page shows.
+    #[serde(serialize_with = "status_number")]
+    pub status_code: StatusCode,
     pub error_type: ErrorType,
     pub timestamp: String,
     pub title: String,
@@ -33,9 +33,13 @@ pub struct ErrorContext {
     pub debug_repr: Option<String>,
     pub details: Option<String>,
     pub template_info: Option<TemplateInfo>,
-    pub request_info: Option<RequestInfo>,
+    pub request_info: Option<RequestSnapshot>,
     pub stack_trace: Vec<StackFrame>,
     pub environment: EnvironmentInfo,
+}
+
+fn status_number<S: Serializer>(status: &StatusCode, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u16(status.as_u16())
 }
 
 /// Error category for rendering and logging.
@@ -65,16 +69,6 @@ pub struct TemplateInfo {
     pub available_templates: Vec<String>,
 }
 
-/// HTTP request metadata captured for the debug error page.
-#[derive(Debug, Serialize, Clone)]
-pub struct RequestInfo {
-    pub method: String,
-    pub path: String,
-    pub query: Option<String>,
-    /// Request headers with `authorization`, `cookie`, and `token` entries stripped.
-    pub headers: StrMap,
-}
-
 /// One level of the underlying error chain, captured via `Error::source()`.
 #[derive(Debug, Serialize, Clone)]
 pub struct StackFrame {
@@ -101,9 +95,7 @@ impl ErrorContext {
     /// error middleware renders the page (`{code}.html` in production, the
     /// debug page with the reason in debug).
     pub(crate) fn into_error_response(self) -> Response {
-        let status =
-            StatusCode::from_u16(self.status_code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-        let mut response = status.into_response();
+        let mut response = self.status_code.into_response();
         response.extensions_mut().insert(Arc::new(self));
         response
     }
@@ -111,7 +103,7 @@ impl ErrorContext {
     /// Creates an error context with basic information.
     pub fn new(error_type: ErrorType, status_code: StatusCode, title: &str, message: &str) -> Self {
         Self {
-            status_code: status_code.as_u16(),
+            status_code,
             error_type,
             timestamp: Utc::now().to_rfc3339(),
             title: title.to_string(),
@@ -128,16 +120,10 @@ impl ErrorContext {
             },
         }
     }
-    /// Attaches request info from a `RequestSnapshot` snapshot, for use when the
-    /// original `Request` is no longer available (e.g. from within middleware).
+    /// Attaches what the page shows of the request it answers.
     #[must_use]
-    pub fn with_request_snapshot(mut self, helper: &RequestSnapshot) -> Self {
-        self.request_info = Some(RequestInfo {
-            method: helper.method.clone(),
-            path: helper.path.clone(),
-            query: helper.query.clone(),
-            headers: helper.headers.clone(),
-        });
+    pub fn with_request_snapshot(mut self, request: &RequestSnapshot) -> Self {
+        self.request_info = Some(request.clone());
         self
     }
     /// Builds an `ErrorContext` from a Tera rendering error, resolving the failing
@@ -266,72 +252,41 @@ impl ErrorContext {
             level = level.saturating_add(1);
         }
     }
-    /// Builds an `ErrorContext` from a `RuniqueError`, mapping each variant to a
-    /// status code and title, then enriching it with request and template info when available.
+    /// Builds an `ErrorContext` from a `RuniqueError`. `request` is the one it
+    /// answers, `templates` what the debug page reads the failing template with.
     pub fn from_runique_error(
         err: &RuniqueError,
-        path: Option<&str>,
-        request_snapshot: Option<&RequestSnapshot>,
-        template_name: Option<&str>,
-        tera: Option<&Tera>,
-        templates_dirs: &[String],
+        request: Option<&RequestSnapshot>,
+        templates: Option<(&Tera, &[String])>,
     ) -> Self {
+        use runique_i18n::keys::framework::app::{error, label};
         let mut ctx = match err {
-            RuniqueError::Build(e) => Self::generic(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &tf(
-                    runique_i18n::keys::framework::app::error::BUILD,
-                    &[&e.to_string()],
-                ),
-            ),
-            RuniqueError::Internal => Self::generic(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &t(runique_i18n::keys::framework::app::error::INTERNAL_OCCURRED),
-            ),
-            RuniqueError::Forbidden => Self::generic(
-                StatusCode::FORBIDDEN,
-                &t(runique_i18n::keys::framework::app::error::FORBIDDEN),
-            ),
-            RuniqueError::NotFound => {
-                let path = path.unwrap_or("/");
-                Self::not_found(path)
-            }
-            RuniqueError::Validation(msg) => Self::generic(StatusCode::BAD_REQUEST, msg),
-            RuniqueError::Database(msg) => Self::database(DbErr::Custom(msg.clone())),
-            RuniqueError::Io(msg) => Self::generic(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &tf(
-                    runique_i18n::keys::framework::app::error::IO,
-                    &[msg.as_str()],
-                ),
-            ),
-            RuniqueError::Template { message, .. } => Self::generic(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &tf(
-                    runique_i18n::keys::framework::app::error::TEMPLATE,
-                    &[message.as_str()],
-                ),
-            ),
-            RuniqueError::Custom { message, source: _ } => {
-                Self::generic(StatusCode::INTERNAL_SERVER_ERROR, message)
+            RuniqueError::NotFound => Self::not_found(request.map_or("/", |r| r.path.as_str())),
+            _ => {
+                let title = match err {
+                    RuniqueError::Forbidden => error::FORBIDDEN,
+                    RuniqueError::Validation(_) => label::BAD_REQUEST,
+                    _ => label::INTERNAL,
+                };
+                Self::new(err.error_type(), err.status(), &t(title), &err.to_string())
             }
         };
-
-        if let Some(helper) = request_snapshot {
-            ctx = ctx.with_request_snapshot(helper);
+        if let Some(request) = request {
+            ctx = ctx.with_request_snapshot(request);
         }
-
         ctx.build_stack_trace(err);
 
-        // The template the error was raised in, else the one the caller names.
-        if let (RuniqueError::Template { template, line, .. }, Some(tera)) = (err, tera)
-            && let Some(name) = template.as_deref().or(template_name)
+        if let RuniqueError::Template {
+            template: Some(name),
+            line,
+            ..
+        } = err
+            && let Some((tera, templates_dirs)) = templates
         {
             ctx.template_info = Some(TemplateInfo {
-                name: name.to_string(),
+                name: name.clone(),
                 source: read_template_source(name, templates_dirs),
-                // The line is carried on the variant, filled by
-                // `RuniqueError::template` from the Tera error's span.
+                // Filled by `RuniqueError::template` from the Tera error's span.
                 line_number: *line,
                 available_templates: dev_templates(tera),
             });

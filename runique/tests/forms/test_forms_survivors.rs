@@ -20,7 +20,6 @@ use runique::{
             TimeField, UUIDField,
         },
         form::Forms,
-        generic::{GenericField, accepts},
         traits::form_field::{FieldAccess, FormField},
     },
     sea_orm::{
@@ -210,10 +209,7 @@ fn the_special_fields_store_what_they_hold() {
 fn a_file_field_keeps_its_column_when_empty_and_a_text_field_does_not() {
     assert!(FileField::any("doc").keeps_when_empty());
     assert!(FileField::document("doc").keeps_when_empty());
-    let wrapped: GenericField = FileField::any("doc").into();
-    assert!(wrapped.keeps_when_empty());
-    let text: GenericField = TextField::text("t").into();
-    assert!(!text.keeps_when_empty());
+    assert!(!TextField::text("t").keeps_when_empty());
 }
 
 // ── a file field says whether it takes several files ─────────────
@@ -238,7 +234,7 @@ fn a_file_field_renders_multiple_only_above_one_file() {
     );
 }
 
-// ── accepts: choice, radio and hidden fields ─────────────────────
+// ── accepts_column: choice, radio and hidden fields ─────────────────────
 
 fn enum_column() -> ColumnType {
     ColumnType::Enum {
@@ -249,32 +245,32 @@ fn enum_column() -> ColumnType {
 
 #[test]
 fn a_choice_and_a_radio_take_text_integer_and_enum_columns_only() {
-    let choice: GenericField = ChoiceField::new("c").into();
-    let radio: GenericField = RadioField::new("r").into();
-    for field in [&choice, &radio] {
-        assert!(accepts(&field.field, &ColumnType::Text), "text");
-        assert!(accepts(&field.field, &ColumnType::String(StringLen::N(8))));
-        assert!(accepts(&field.field, &ColumnType::Integer), "integer");
-        assert!(accepts(&field.field, &ColumnType::TinyUnsigned));
-        assert!(accepts(&field.field, &enum_column()), "native enum");
-        assert!(!accepts(&field.field, &ColumnType::Boolean));
-        assert!(!accepts(&field.field, &ColumnType::Date));
-        assert!(!accepts(&field.field, &ColumnType::Uuid));
-        assert!(!accepts(&field.field, &ColumnType::Float));
+    let choice = ChoiceField::new("c");
+    let radio = RadioField::new("r");
+    for field in [&choice as &dyn FormField, &radio] {
+        assert!(field.accepts_column(&ColumnType::Text), "text");
+        assert!(field.accepts_column(&ColumnType::String(StringLen::N(8))));
+        assert!(field.accepts_column(&ColumnType::Integer), "integer");
+        assert!(field.accepts_column(&ColumnType::TinyUnsigned));
+        assert!(field.accepts_column(&enum_column()), "native enum");
+        assert!(!field.accepts_column(&ColumnType::Boolean));
+        assert!(!field.accepts_column(&ColumnType::Date));
+        assert!(!field.accepts_column(&ColumnType::Uuid));
+        assert!(!field.accepts_column(&ColumnType::Float));
     }
 }
 
 #[test]
 fn a_hidden_field_takes_any_column_a_form_can_fill_except_enum_and_date() {
-    let hidden: GenericField = HiddenField::new("h").into();
-    assert!(accepts(&hidden.field, &ColumnType::Text), "text");
-    assert!(accepts(&hidden.field, &ColumnType::Integer), "integer");
-    assert!(accepts(&hidden.field, &ColumnType::Uuid));
-    assert!(accepts(&hidden.field, &ColumnType::Boolean));
-    assert!(accepts(&hidden.field, &ColumnType::Decimal(None)));
-    assert!(!accepts(&hidden.field, &ColumnType::Date));
-    assert!(!accepts(&hidden.field, &ColumnType::Float));
-    assert!(!accepts(&hidden.field, &enum_column()));
+    let hidden = HiddenField::new("h");
+    assert!(hidden.accepts_column(&ColumnType::Text), "text");
+    assert!(hidden.accepts_column(&ColumnType::Integer), "integer");
+    assert!(hidden.accepts_column(&ColumnType::Uuid));
+    assert!(hidden.accepts_column(&ColumnType::Boolean));
+    assert!(hidden.accepts_column(&ColumnType::Decimal(None)));
+    assert!(!hidden.accepts_column(&ColumnType::Date));
+    assert!(!hidden.accepts_column(&ColumnType::Float));
+    assert!(!hidden.accepts_column(&enum_column()));
 }
 
 // ── apply_column_type: an integer column bounds the field ────────
@@ -400,11 +396,15 @@ impl FieldAccess for Nested {
 
 #[async_trait]
 impl FormField for Nested {
+    fn accepts_column(&self, _column: &ColumnType) -> bool {
+        false
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         Ok(None)
     }
 
-    async fn validate(&mut self) -> bool {
+    async fn check(&mut self) -> Result<(), String> {
         if self.below > 0 {
             let mut inner = form_holding(Nested {
                 base: self.base.clone(),
@@ -415,7 +415,7 @@ impl FormField for Nested {
                 self.overflowed.store(true, Ordering::SeqCst);
             }
         }
-        true
+        Ok(())
     }
 
     fn render(&self, _tera: &runique::aliases::ATera) -> Result<String, String> {
@@ -423,13 +423,77 @@ impl FormField for Nested {
     }
 }
 
-/// A form with `nested` as its field. `Forms::field` only takes Runique's own
-/// field types: it stands in for a registered text field.
+/// A form with `nested`, a field type of the project's own, as its field.
 fn form_holding(nested: Nested) -> Forms {
     let mut form = Forms::new("csrf");
-    form.field(&TextField::text("nested"));
-    *form.field_mut("nested").expect("registered") = Box::new(nested);
+    form.field(&nested);
     form
+}
+
+/// A field whose inner form is given up before it answers, more times than the
+/// depth allowed; then a last one that has to pass.
+#[derive(Clone, Debug)]
+struct GivesUp {
+    base: FieldConfig,
+    /// Whether this one is the inner field, which never answers.
+    stuck: bool,
+}
+
+impl GivesUp {
+    fn form(stuck: bool) -> Forms {
+        let mut form = Forms::new("csrf");
+        form.field(&Self {
+            base: FieldConfig::new("gives_up", "text", Field::Text),
+            stuck,
+        });
+        form
+    }
+}
+
+impl FieldAccess for GivesUp {
+    fn get_field_config(&self) -> &FieldConfig {
+        &self.base
+    }
+    fn get_field_config_mut(&mut self) -> &mut FieldConfig {
+        &mut self.base
+    }
+}
+
+#[async_trait]
+impl FormField for GivesUp {
+    fn accepts_column(&self, _column: &ColumnType) -> bool {
+        false
+    }
+
+    fn to_value(&self) -> Result<Option<Value>, String> {
+        Ok(None)
+    }
+
+    async fn check(&mut self) -> Result<(), String> {
+        if self.stuck {
+            return std::future::pending().await;
+        }
+        for _ in 0..15 {
+            let mut inner = Self::form(true);
+            tokio::select! {
+                biased;
+                _ = inner.is_valid() => return Err("answered".to_string()),
+                () = tokio::task::yield_now() => {}
+            }
+        }
+        let mut last = Forms::new("csrf");
+        last.is_valid().await.map(|_| ()).map_err(|e| e.to_string())
+    }
+
+    fn render(&self, _tera: &runique::aliases::ATera) -> Result<String, String> {
+        Ok(String::new())
+    }
+}
+
+#[tokio::test]
+async fn a_nested_validation_given_up_leaves_no_depth_behind() {
+    let result = GivesUp::form(false).is_valid().await;
+    assert!(matches!(result, Ok(true)), "{result:?}");
 }
 
 /// Whether the deepest of `calls` nested `Forms::validate` was refused.

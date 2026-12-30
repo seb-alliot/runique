@@ -11,13 +11,15 @@ use crate::helpers::pk::pk;
 fn perm(resource: &str, create: bool, read: bool, update: bool, delete: bool) -> Permission {
     Permission {
         resource_key: resource.to_string(),
-        can_create: create,
-        can_read: read,
-        can_read_own: false,
-        can_update: update,
-        can_delete: delete,
-        can_update_own: false,
-        can_delete_own: false,
+        crud: runique::auth::permissions::rights::CrudAction {
+            can_create: create,
+            can_read: read,
+            can_read_own: false,
+            can_update: update,
+            can_delete: delete,
+            can_update_own: false,
+            can_delete_own: false,
+        },
         columns: Vec::new(),
     }
 }

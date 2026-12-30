@@ -148,8 +148,8 @@ async fn test_load_user_groups_retourne_permissions() {
     assert_eq!(groups[0].name, "moderateur");
     assert_eq!(groups[0].permissions.len(), 1);
     assert_eq!(groups[0].permissions[0].resource_key, "articles");
-    assert!(groups[0].permissions[0].can_read);
-    assert!(!groups[0].permissions[0].can_create);
+    assert!(groups[0].permissions[0].crud.can_read);
+    assert!(!groups[0].permissions[0].crud.can_create);
 
     teardown(&db).await;
 }
@@ -232,7 +232,11 @@ async fn test_load_user_groups_voit_un_changement_aussitot() {
         ),
     )
     .await;
-    assert!(load_user_groups(&db, pk(44)).await[0].permissions[0].can_create);
+    assert!(
+        load_user_groups(&db, pk(44)).await[0].permissions[0]
+            .crud
+            .can_create
+    );
 
     // A change made straight in SQL, outside any framework code path.
     db_postgres::exec(
@@ -240,7 +244,11 @@ async fn test_load_user_groups_voit_un_changement_aussitot() {
         "UPDATE eihwaz_rights SET can_create = false WHERE group_id = 3",
     )
     .await;
-    assert!(!load_user_groups(&db, pk(44)).await[0].permissions[0].can_create);
+    assert!(
+        !load_user_groups(&db, pk(44)).await[0].permissions[0]
+            .crud
+            .can_create
+    );
 
     teardown(&db).await;
 }

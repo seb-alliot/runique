@@ -1,3 +1,2 @@
-//! Macros de formulaires : `impl_form_access!`, kinds de champs, variants d'enum.
-pub mod enums;
+//! Macros de formulaires : `impl_form_access!`.
 pub mod impl_form;

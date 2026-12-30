@@ -1,4 +1,4 @@
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 use axum::{
     body::Body,
@@ -159,35 +159,14 @@ pub fn is_local_host(host: &str) -> bool {
     // IPv6: "[addr]" or "[addr]:port"
     if host.starts_with('[') {
         let addr = host.split(']').next().map(|s| &s[1..]).unwrap_or(host);
-        return is_loopback_ipv6(addr);
+        return addr
+            .parse::<Ipv6Addr>()
+            .is_ok_and(|ip| ip.to_canonical().is_loopback());
     }
     // IPv4 / hostname: strip optional port
     let bare = host.split(':').next().unwrap_or(host);
     // Parsed, not a `127.` prefix: `127.evil.com` is a domain anyone can register.
     bare == "localhost" || bare.parse::<Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
-}
-
-fn is_loopback_ipv6(addr: &str) -> bool {
-    // Short form ::1
-    if addr == "::1" {
-        return true;
-    }
-    // Full form 0:0:0:0:0:0:0:1
-    if addr == "0:0:0:0:0:0:0:1" {
-        return true;
-    }
-    // IPv4-mapped ::ffff:127.x.x.x or ::ffff:7fxx:xxxx
-    if let Some(rest) = addr.to_ascii_lowercase().strip_prefix("::ffff:") {
-        // Dotted notation: ::ffff:127.x.x.x
-        if rest.starts_with("127.") {
-            return true;
-        }
-        // Hex notation: ::ffff:7f00:0001 etc. — first group starts with 7f
-        if rest.starts_with("7f") {
-            return true;
-        }
-    }
-    false
 }
 
 #[cfg(test)]

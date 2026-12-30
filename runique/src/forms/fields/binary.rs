@@ -56,6 +56,11 @@ field_base!(BinaryField, label, required);
 
 #[async_trait]
 impl FormField for BinaryField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        use sea_orm::sea_query::ColumnType as C;
+        matches!(column, C::Binary(_) | C::VarBinary(_) | C::Blob)
+    }
+
     fn to_value(&self) -> Result<Option<Value>, String> {
         read_field(&self.base, &self.base.value, ColumnType::Blob)
     }
@@ -77,15 +82,14 @@ impl FormField for BinaryField {
         self.set_value(value);
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::FILE_REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::FILE_REQUIRED)?;
         let val = self.base.value.trim().to_string();
 
         if val.is_empty() {
             self.clear_error();
-            return true;
+            return Ok(());
         }
 
         // Refused when in doubt: an upload that can't be recognised or sized
@@ -94,20 +98,18 @@ impl FormField for BinaryField {
         if !is_staged_upload(&val) {
             crate::log::forms::binary_field_value_no_longer_staged(&self.base.name);
             self.base.value.clear();
-            self.set_error(
+            return Err(
                 t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
             );
-            return false;
         }
         let size = match tokio::fs::metadata(&val).await {
             Ok(meta) => meta.len(),
             Err(e) => {
                 crate::log::forms::binary_field_size_unreadable(&self.base.name, &e);
                 self.base.value.clear();
-                self.set_error(
+                return Err(
                     t(runique_i18n::keys::framework::forms::error::FILE_UNREADABLE).to_string(),
                 );
-                return false;
             }
         };
 
@@ -119,12 +121,10 @@ impl FormField for BinaryField {
                 .inspect_err(|error| crate::log::forms::oversized_file_not_removed(error))
                 .ok();
             self.base.value.clear();
-            self.set_error(file_too_large(max));
-            return false;
+            return Err(file_too_large(max));
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     /// Replaces the staged upload by its content, base64-encoded, and removes

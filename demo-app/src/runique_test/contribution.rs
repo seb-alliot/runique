@@ -149,7 +149,7 @@ async fn gate_scope_and_search_ordering_compose() -> Result<(), TestFailure> {
             .await?;
 
         let mut permission = Permission::zeroed("contributions".to_string());
-        permission.can_read_own = true;
+        permission.crud.can_read_own = true;
         permission.columns.push(ColumnRight {
             column_name: "title".to_string(),
             can_read: true,

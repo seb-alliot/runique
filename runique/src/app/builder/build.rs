@@ -84,6 +84,7 @@ impl<P> RuniqueAppBuilder<P> {
         let _ = sign_in_dummy_hash();
         warn_hsts_preload(&config);
         warn_debug_in_prod(&config);
+        warn_refused_proxies(&middleware.refused_proxies);
 
         #[cfg(feature = "orm")]
         let db = ADb::from_connection(db);
@@ -182,6 +183,13 @@ fn warn_hsts_preload(config: &RuniqueConfig) {
 fn warn_debug_in_prod(config: &RuniqueConfig) {
     if config.debug && !config.dev {
         crate::log::builder::debug_in_prod();
+    }
+}
+
+/// A proxy left out for a typo: its visitors would all share its address.
+fn warn_refused_proxies(refused: &[String]) {
+    if !refused.is_empty() {
+        crate::log::builder::proxies_refused(refused.join(", "));
     }
 }
 

@@ -64,17 +64,11 @@ impl FileField {
 upload_builder!(FileField);
 
 upload_form_field!(FileField, crate::log::forms::file_field_value_not_staged, {
-    async fn validate(&mut self) -> bool {
-        // A document or any file: extension, size and count only — the
-        // content is the application's to judge (see `MediaField` for one
-        // checked by its content).
-        let check = self.upload.check(&self.base).await;
-        if let Err(answer) = crate::forms::fields::upload::files_or_answer(self, check) {
-            return answer;
-        }
-
-        self.clear_error();
-        true
+    /// A document or any file: extension, size and count only. The content is
+    /// the application's to judge (see `MediaField` for one checked by its
+    /// content).
+    async fn check(&mut self) -> Result<(), String> {
+        self.upload.check(&mut self.base).await.map(|_| ())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {

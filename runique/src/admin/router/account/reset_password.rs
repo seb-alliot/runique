@@ -1,31 +1,24 @@
 //! `POST {admin}/{resource}/{id}/reset-password`: sends an account's owner a
 //! link to choose a new password. The staff never sees it, nor any password.
-use std::sync::Arc;
-
 use axum::{
-    Extension,
     extract::Path,
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
 };
 
 use crate::{
     admin::{
-        builder::site::AdminSite,
-        router::{
-            page_context::{failure, unknown_resource},
-            routes::AdminState,
-        },
+        error::AdminResult,
+        router::{admin_env::AdminEnv, routes::AdminState},
     },
-    aliases::AppResult,
     auth::{
         history::{ActionLog, log_action},
         password::{ResetMail, send_reset_link},
-        user::{BuiltinUserEntity, current_user::CurrentUser},
+        user::BuiltinUserEntity,
     },
     component::{ComponentKey, keys::admin::Component},
     http::request::Request,
     mailer::mailer_configured,
-    schema::pk_type::Pk,
+    schema::pk_type::{Pk, copy_pk},
     translation::{current_lang, t, tf},
 };
 
@@ -137,16 +130,13 @@ pub(crate) async fn send_account_link(
 
 pub(crate) async fn reset_password_view(
     Path((resource, id)): Path<(String, String)>,
-    Extension(site): Extension<Arc<AdminSite>>,
-    Extension(admin): Extension<Arc<AdminState>>,
-    Extension(user): Extension<CurrentUser>,
+    env: AdminEnv,
     req: Request,
-) -> AppResult<Response> {
-    let Some(model) = site.model(&resource) else {
-        return unknown_resource(&resource);
-    };
-    let detail = admin.paths.detail_of(&site, model.key(), &id);
-    let account = match model.reset_password(&req, &user, &id).await {
+) -> AdminResult {
+    let AdminEnv { site, admin, user } = &env;
+    let model = env.model(&resource)?;
+    let detail = admin.paths.detail_of(site, model.key(), &id);
+    let account = match model.reset_password(&req, user, &id).await {
         Ok(Some(account)) => account,
         Ok(None) => {
             req.notices
@@ -156,16 +146,16 @@ pub(crate) async fn reset_password_view(
                 .await;
             return Ok(Redirect::to(&detail).into_response());
         }
-        Err(error) => return failure(error, &req, &admin).await,
+        Err(error) => return Err(error),
     };
-    match send_account_link(&req, &admin, account, AccountLink::Reset).await {
+    match send_account_link(&req, admin, account, AccountLink::Reset).await {
         Ok(username) => {
             // The action is traced like a write: who sent a link to whom,
             // the account known by its username as in every other entry.
             if let Err(e) = log_action(
                 &req.engine.db,
                 ActionLog {
-                    user_id: user.id,
+                    user_id: copy_pk(&user.id),
                     username: &user.username,
                     resource_key: model.key(),
                     object_pk: &id,

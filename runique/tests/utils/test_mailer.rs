@@ -4,11 +4,6 @@ fn init_console_mailer() {
     mailer_init(MailerConfig {
         backend: MailerBackend::Console,
         from: "test@runique.rs".to_string(),
-        host: String::new(),
-        port: 0,
-        username: String::new(),
-        password: String::new(),
-        starttls: false,
     });
 }
 

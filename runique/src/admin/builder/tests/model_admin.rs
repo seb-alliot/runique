@@ -934,7 +934,7 @@ async fn the_detail_leaves_out_an_unreadable_form_field() {
             db: &db,
             user: &reader,
         };
-        let proof = authorize_view::<user::Entity>(&ctx, pk(31)).unwrap();
+        let proof = authorize_view::<user::Entity>(&ctx, pk(31)).await.unwrap();
         let entry = admin.fetch_detail(&db, &proof).await.unwrap().unwrap();
         let mut read: Vec<&str> = entry
             .as_object()
@@ -1326,8 +1326,9 @@ async fn the_pages_name_a_column_after_its_field() {
     assert_eq!(page.rows[0]["access_type"], "OPEN");
     assert_eq!(page.rows[0]["guild_id"], serde_json::json!(keys[2]));
 
-    let proof =
-        authorize_view::<guild::Entity>(&ctx, crate::schema::pk_type::copy_pk(&keys[1])).unwrap();
+    let proof = authorize_view::<guild::Entity>(&ctx, crate::schema::pk_type::copy_pk(&keys[1]))
+        .await
+        .unwrap();
     let entry = admin.fetch_detail(&db, &proof).await.unwrap().unwrap();
     assert_eq!(
         entry,

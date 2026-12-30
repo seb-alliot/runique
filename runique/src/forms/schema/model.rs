@@ -45,8 +45,8 @@ impl ModelSchema {
                         )
                     ),
                     Some(col) => {
-                        if let Some(generic) = col.to_form_field() {
-                            form.field_generic(generic);
+                        if let Some(field) = col.to_form_field() {
+                            form.field_boxed(field);
                         }
                     }
                 }
@@ -64,8 +64,8 @@ impl ModelSchema {
                 if excluded.contains(&col.name.as_str()) {
                     continue;
                 }
-                if let Some(generic) = col.to_form_field() {
-                    form.field_generic(generic);
+                if let Some(field) = col.to_form_field() {
+                    form.field_boxed(field);
                 }
             }
         }

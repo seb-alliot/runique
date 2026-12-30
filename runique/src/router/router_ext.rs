@@ -25,7 +25,7 @@ use crate::{
 ///         ("/inscription".into(),  "inscription".into(),  view!(registration_submission)),
 ///     ])
 /// ```
-pub trait RouterExt {
+pub trait RouterExt: Sized {
     /// Adds a route protected by `login_required`: redirects to `redirect_url` if not authenticated.
     ///
     /// # Example
@@ -51,7 +51,14 @@ pub trait RouterExt {
         max_requests: u32,
         retry_after: u64,
         methods: Vec<Method>,
-    ) -> Self;
+    ) -> Self {
+        self.rate_limit_many(
+            max_requests,
+            retry_after,
+            methods,
+            vec![(path.into(), name.into(), handler)],
+        )
+    }
 
     /// Adds multiple routes sharing the same rate limiter (common counter).
     /// `methods`: HTTP methods to count; an empty vec counts all methods.
@@ -84,23 +91,6 @@ impl RouterExt for Router {
                     login_required_middleware,
                 ));
         self.merge(protected)
-    }
-
-    fn rate_limit(
-        self,
-        path: impl Into<String>,
-        name: impl Into<String>,
-        handler: MethodRouter,
-        max_requests: u32,
-        retry_after: u64,
-        methods: Vec<Method>,
-    ) -> Self {
-        self.rate_limit_many(
-            max_requests,
-            retry_after,
-            methods,
-            vec![(path.into(), name.into(), handler)],
-        )
     }
 
     fn rate_limit_many(
@@ -142,29 +132,6 @@ impl RouterExt for Routes {
         self.public_paths.push(path.clone());
         self.router =
             <Router as RouterExt>::login_required(self.router, path, name, handler, redirect_url);
-        self
-    }
-
-    fn rate_limit(
-        mut self,
-        path: impl Into<String>,
-        name: impl Into<String>,
-        handler: MethodRouter,
-        max_requests: u32,
-        retry_after: u64,
-        methods: Vec<Method>,
-    ) -> Self {
-        let path = path.into();
-        self.public_paths.push(path.clone());
-        self.router = <Router as RouterExt>::rate_limit(
-            self.router,
-            path,
-            name,
-            handler,
-            max_requests,
-            retry_after,
-            methods,
-        );
         self
     }
 

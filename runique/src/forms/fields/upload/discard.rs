@@ -47,6 +47,15 @@ pub(crate) async fn cleanup_files(files: &[String]) {
     }
 }
 
+/// Removes the staged `files` of a field that refuses them, and empties it.
+pub(crate) async fn refuse_files(
+    base: &mut crate::forms::config::field_config::FieldConfig,
+    files: &[String],
+) {
+    cleanup_files(files).await;
+    base.value.clear();
+}
+
 /// A submitted form that did not reach `finalize`. Removes the staged uploads
 /// its file and binary fields still hold, and clears those values. A text
 /// field is left as it is, even when its text contains a comma. A path that

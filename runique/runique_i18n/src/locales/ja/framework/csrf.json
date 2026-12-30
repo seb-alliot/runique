@@ -27,7 +27,6 @@
     "token_new": "このセッションに新しい CSRF トークン",
     "read_token": "セッションから CSRF トークンを読み取り",
     "keep_token": "CSRF トークンをセッションに保持",
-    "read_account": "CSRF トークン用にログイン中のアカウントを読み取り",
     "write_token": "新しい CSRF トークンをセッションに書き込み",
     "set_value": "set_value [CSRF トークンを受信：検証結果は middleware.csrf チャンネル]"
   }

@@ -1,7 +1,7 @@
 use sea_orm::DbErr;
 
 use super::linked_delete_error;
-use crate::db::error::is_foreign_key_violation;
+use crate::{db::error::is_foreign_key_violation, forms::data::save::WriteError};
 
 #[test]
 fn the_three_engines_are_recognised_and_a_unique_violation_is_not() {
@@ -13,7 +13,7 @@ fn the_three_engines_are_recognised_and_a_unique_violation_is_not() {
     for sample in blocked {
         let err = DbErr::Custom(sample.to_string());
         assert!(is_foreign_key_violation(&err), "{sample}");
-        let shown = linked_delete_error(err).to_string();
+        let shown = linked_delete_error(err.into()).to_string();
         assert!(
             !shown.to_ascii_lowercase().contains("foreign key"),
             "{shown}"
@@ -26,6 +26,6 @@ fn the_three_engines_are_recognised_and_a_unique_violation_is_not() {
     );
     assert!(!is_foreign_key_violation(&unique));
     assert!(
-        matches!(linked_delete_error(unique), DbErr::Custom(message) if message.contains("unique"))
+        matches!(linked_delete_error(unique.into()), WriteError::Db(kept) if kept.to_string().contains("unique"))
     );
 }

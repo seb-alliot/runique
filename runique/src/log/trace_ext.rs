@@ -21,7 +21,7 @@ use crate::translation::t;
 
 /// Extension trait on `Result` for logging a swallowed error before discarding it,
 /// replacing silent `.ok()` / `.unwrap_or_default()` call sites (see module docs).
-pub trait TraceResult<T> {
+pub trait TraceResult<T>: Sized {
     /// Logs the error (caller `file:line` + `ctx`) at `level` if `Some`, returns `Option<T>`.
     ///
     /// `ctx` is a translation key (`log.*`), resolved only when an error is
@@ -38,13 +38,18 @@ pub trait TraceResult<T> {
     ///
     /// [`trace`]: TraceResult::trace
     #[track_caller]
-    fn trace_or(self, level: Option<Level>, default: Level, ctx: &'static str) -> Option<T>;
+    fn trace_or(self, level: Option<Level>, default: Level, ctx: &'static str) -> Option<T> {
+        self.trace(Some(level.unwrap_or(default)), ctx)
+    }
 
     /// Same, but returns `T::default()` instead of `None`.
     #[track_caller]
     fn trace_or_default(self, level: Option<Level>, ctx: &'static str) -> T
     where
-        T: Default;
+        T: Default,
+    {
+        self.trace(level, ctx).unwrap_or_default()
+    }
 }
 
 impl<T, E: std::fmt::Debug> TraceResult<T> for Result<T, E> {
@@ -58,35 +63,6 @@ impl<T, E: std::fmt::Debug> TraceResult<T> for Result<T, E> {
                     crate::runique_log!(level, error = ?e, at = %loc, "{}", t(ctx));
                 }
                 None
-            }
-        }
-    }
-
-    #[track_caller]
-    fn trace_or(self, level: Option<Level>, default: Level, ctx: &'static str) -> Option<T> {
-        match self {
-            Ok(v) => Some(v),
-            Err(e) => {
-                let loc = Location::caller();
-                crate::runique_log!(level.unwrap_or(default), error = ?e, at = %loc, "{}", t(ctx));
-                None
-            }
-        }
-    }
-
-    #[track_caller]
-    fn trace_or_default(self, level: Option<Level>, ctx: &'static str) -> T
-    where
-        T: Default,
-    {
-        match self {
-            Ok(v) => v,
-            Err(e) => {
-                if let Some(level) = level {
-                    let loc = Location::caller();
-                    crate::runique_log!(level, error = ?e, at = %loc, "{}", t(ctx));
-                }
-                T::default()
             }
         }
     }

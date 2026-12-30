@@ -46,43 +46,42 @@ field_base!(ColorField, label, required);
 
 #[async_trait]
 impl FormField for ColorField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        crate::forms::data::column_family::is_text(column)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         let val = self.base.value.trim();
 
         if !val.is_empty() {
             // Validate the hexadecimal format #RRGGBB or #RGB
             if !val.starts_with('#') {
-                self.set_error(
+                return Err(
                     t(runique_i18n::keys::framework::forms::error::COLOR_NO_HASH).to_string(),
                 );
-                return false;
             }
 
             let hex = &val[1..];
             if hex.len() != 6 && hex.len() != 3 {
-                self.set_error(
+                return Err(
                     t(runique_i18n::keys::framework::forms::error::COLOR_INVALID).to_string(),
                 );
-                return false;
             }
 
             if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-                self.set_error(
+                return Err(
                     t(runique_i18n::keys::framework::forms::error::COLOR_BAD_HEX).to_string(),
                 );
-                return false;
             }
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -126,14 +125,17 @@ impl SlugField {
 
 #[async_trait]
 impl FormField for SlugField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        crate::forms::data::column_family::is_text(column)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         let val = self.base.value.trim();
 
         if !val.is_empty() {
@@ -144,11 +146,10 @@ impl FormField for SlugField {
                     .chars()
                     .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
                 if !valid {
-                    self.set_error(
-                        t(runique_i18n::keys::framework::forms::error::SLUG_UNICODE_INVALID)
-                            .to_string(),
-                    );
-                    return false;
+                    return Err(t(
+                        runique_i18n::keys::framework::forms::error::SLUG_UNICODE_INVALID,
+                    )
+                    .to_string());
                 }
             } else {
                 // ASCII slug only
@@ -156,24 +157,21 @@ impl FormField for SlugField {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
                 if !valid {
-                    self.set_error(
-                        t(runique_i18n::keys::framework::forms::error::SLUG_INVALID).to_string(),
+                    return Err(
+                        t(runique_i18n::keys::framework::forms::error::SLUG_INVALID).to_string()
                     );
-                    return false;
                 }
             }
 
             // Must not start or end with a dash
             if val.starts_with('-') || val.ends_with('-') {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::SLUG_NO_DASH).to_string(),
+                return Err(
+                    t(runique_i18n::keys::framework::forms::error::SLUG_NO_DASH).to_string()
                 );
-                return false;
             }
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -206,28 +204,29 @@ field_base!(UUIDField, label, required, placeholder);
 
 #[async_trait]
 impl FormField for UUIDField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        matches!(column, sea_orm::sea_query::ColumnType::Uuid)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::Uuid)
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         let val = self.base.value.trim();
 
         if !val.is_empty() {
             // Validate the UUID format
             if Uuid::parse_str(val).is_err() {
-                self.set_error(
-                    t(runique_i18n::keys::framework::forms::error::UUID_INVALID).to_string(),
+                return Err(
+                    t(runique_i18n::keys::framework::forms::error::UUID_INVALID).to_string()
                 );
-                return false;
             }
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -268,6 +267,21 @@ field_base!(JSONField, label, required, placeholder);
 
 #[async_trait]
 impl FormField for JSONField {
+    /// An array is typed as a JSON list.
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        use sea_orm::sea_query::ColumnType as C;
+        match column {
+            C::Json | C::JsonBinary => true,
+            C::Array(item) => {
+                matches!(
+                    item.as_ref(),
+                    C::Text | C::Integer | C::DateTime | C::Enum { .. }
+                )
+            }
+            _ => false,
+        }
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         read_field(&self.base, self.base.value.trim(), ColumnType::Json)
     }
@@ -280,25 +294,22 @@ impl FormField for JSONField {
         }
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         let val = self.base.value.trim();
 
         if !val.is_empty() {
             // Validate the JSON
             if let Err(e) = serde_json::from_str::<serde_json::Value>(val) {
-                self.set_error(tf(
+                return Err(tf(
                     runique_i18n::keys::framework::forms::error::JSON_INVALID,
                     &[&e],
                 ));
-                return false;
             }
         }
 
-        self.clear_error();
-        true
+        Ok(())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
@@ -320,16 +331,22 @@ impl FormField for JSONField {
     }
 }
 
+/// The IP versions an [`IPAddressField`] accepts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub enum IpVersion {
+    #[default]
+    Any,
+    V4,
+    V6,
+}
+
 /// IPAddressField - IP address validation (v4 or v6)
 #[derive(Clone, Serialize, Debug)]
 pub struct IPAddressField {
     pub base: FieldConfig,
-    /// When `true`, restricts validation to IPv6 addresses only. Set via
+    /// The versions accepted. Set via [`IPAddressField::ipv4_only`] and
     /// [`IPAddressField::ipv6_only`].
-    pub ipv6_only: bool,
-    /// When `true`, restricts validation to IPv4 addresses only. Set via
-    /// [`IPAddressField::ipv4_only`].
-    pub ipv4_only: bool,
+    pub version: IpVersion,
 }
 
 impl IPAddressField {
@@ -337,22 +354,19 @@ impl IPAddressField {
     pub fn new(name: &str) -> Self {
         Self {
             base: FieldConfig::new(name, "text", Field::Special),
-            ipv6_only: false,
-            ipv4_only: false,
+            version: IpVersion::Any,
         }
     }
 
-    /// Restricts validation to IPv4 addresses only, clearing any prior `ipv6_only` setting.
+    /// Restricts validation to IPv4 addresses only.
     pub fn ipv4_only(mut self) -> Self {
-        self.ipv4_only = true;
-        self.ipv6_only = false;
+        self.version = IpVersion::V4;
         self
     }
 
-    /// Restricts validation to IPv6 addresses only, clearing any prior `ipv4_only` setting.
+    /// Restricts validation to IPv6 addresses only.
     pub fn ipv6_only(mut self) -> Self {
-        self.ipv6_only = true;
-        self.ipv4_only = false;
+        self.version = IpVersion::V6;
         self
     }
 }
@@ -361,57 +375,41 @@ field_base!(IPAddressField, label, required, placeholder);
 
 #[async_trait]
 impl FormField for IPAddressField {
+    fn accepts_column(&self, column: &sea_orm::sea_query::ColumnType) -> bool {
+        crate::forms::data::column_family::is_text(column)
+    }
+
     fn to_value(&self) -> Result<Option<sea_orm::Value>, String> {
         crate::forms::fields::read_text_field(&self.base)
     }
 
-    async fn validate(&mut self) -> bool {
-        if self.fails_required(runique_i18n::keys::framework::forms::error::REQUIRED) {
-            return false;
-        }
+    async fn check(&mut self) -> Result<(), String> {
+        self.base
+            .check_required(runique_i18n::keys::framework::forms::error::REQUIRED)?;
         let val = self.base.value.trim();
-
-        if !val.is_empty() {
-            // Parse the IP address
-            match val.parse::<IpAddr>() {
-                Ok(ip) => {
-                    if self.ipv4_only && ip.is_ipv6() {
-                        self.set_error(
-                            t(runique_i18n::keys::framework::forms::error::IPV4_ONLY).to_string(),
-                        );
-                        return false;
-                    }
-                    if self.ipv6_only && ip.is_ipv4() {
-                        self.set_error(
-                            t(runique_i18n::keys::framework::forms::error::IPV6_ONLY).to_string(),
-                        );
-                        return false;
-                    }
-                }
-                Err(_) => {
-                    self.set_error(
-                        t(runique_i18n::keys::framework::forms::error::IP_INVALID).to_string(),
-                    );
-                    return false;
-                }
-            }
+        if val.is_empty() {
+            return Ok(());
         }
-
-        self.clear_error();
-        true
+        let ip = val
+            .parse::<IpAddr>()
+            .map_err(|_| t(runique_i18n::keys::framework::forms::error::IP_INVALID).into_owned())?;
+        let refusal = match self.version {
+            IpVersion::V4 if ip.is_ipv6() => runique_i18n::keys::framework::forms::error::IPV4_ONLY,
+            IpVersion::V6 if ip.is_ipv4() => runique_i18n::keys::framework::forms::error::IPV6_ONLY,
+            _ => return Ok(()),
+        };
+        Err(t(refusal).into_owned())
     }
 
     fn render(&self, tera: &ATera) -> Result<String, String> {
         let mut context = self.base_context();
 
-        let hint = if self.ipv4_only {
-            t(runique_i18n::keys::framework::forms::hint::IP_V4).to_string()
-        } else if self.ipv6_only {
-            t(runique_i18n::keys::framework::forms::hint::IP_V6).to_string()
-        } else {
-            t(runique_i18n::keys::framework::forms::hint::IP).to_string()
+        let hint = match self.version {
+            IpVersion::Any => runique_i18n::keys::framework::forms::hint::IP,
+            IpVersion::V4 => runique_i18n::keys::framework::forms::hint::IP_V4,
+            IpVersion::V6 => runique_i18n::keys::framework::forms::hint::IP_V6,
         };
-        context.insert("field_hint", &hint);
+        context.insert("field_hint", &t(hint));
 
         self.render_template(tera, &context)
     }

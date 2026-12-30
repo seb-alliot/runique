@@ -47,3 +47,28 @@ fn a_delete_blocked_by_related_rows_names_none_of_them() {
     assert!(!lower.contains("foreign key"));
     assert!(!lower.contains("constraint"));
 }
+
+/// A refusal with a sentence of its own tells what the page must say, and
+/// the cause stays readable by the tests alone.
+#[cfg(feature = "admin")]
+#[test]
+fn a_refusal_the_page_must_explain_has_its_own_sentence() {
+    use runique_i18n::keys::admin::{access, transfer};
+    let expected = [
+        (RefusalReason::StillManager, access::error::STILL_MANAGER),
+        (
+            RefusalReason::UnsuitableReceiver,
+            transfer::error::UNSUITABLE,
+        ),
+        (
+            RefusalReason::RankedMembers,
+            transfer::error::RANKED_MEMBERS,
+        ),
+    ];
+    for (reason, key) in expected {
+        let refusal = Refusal::already_logged(reason);
+        assert_eq!(refusal.message(), t(key), "{reason:?}");
+        assert_ne!(refusal.message(), key, "key resolved");
+        assert_eq!(refusal.reason(), &reason);
+    }
+}

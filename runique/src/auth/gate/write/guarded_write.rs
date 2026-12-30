@@ -15,7 +15,8 @@ use crate::auth::gate::decision::{
     refusal::{Refusal, RefusalReason},
 };
 use crate::{
-    auth::constants::RANK_FLAGS, db::error::is_foreign_key_violation, translation::t, utils::PkOf,
+    auth::constants::RANK_FLAGS, db::error::is_foreign_key_violation,
+    forms::data::save::WriteError, utils::PkOf,
 };
 
 fn write_failed(e: sea_orm::DbErr) -> Refusal {
@@ -33,15 +34,14 @@ fn blocked_by_a_link(error: &sea_orm::DbErr) -> bool {
     blocked
 }
 
-/// A delete the engine refused because another row still points here.
-/// Any other error is returned unchanged.
-pub(crate) fn linked_delete_error(err: sea_orm::DbErr) -> sea_orm::DbErr {
-    if blocked_by_a_link(&err) {
-        sea_orm::DbErr::Custom(
-            t(runique_i18n::keys::framework::forms::error::DELETE_LINKED).into_owned(),
-        )
-    } else {
-        err
+/// A delete outside the gate that the engine refused because another row
+/// still points here says so. Any other error stays as it is.
+pub(crate) fn linked_delete_error(error: WriteError) -> WriteError {
+    match error {
+        WriteError::Db(error) if blocked_by_a_link(&error) => {
+            Refusal::already_logged(RefusalReason::LinkedRecords).into()
+        }
+        other => other,
     }
 }
 
