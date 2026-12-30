@@ -35,6 +35,7 @@
     "cache_control_invalid": "Valor de cabeçalho Cache-Control inválido: '{}'",
     "media_root_unusable": "Não é possível criar ou acessar o diretório MEDIA_ROOT '{}': {}",
     "secret_key_weak": "SECRET_KEY está ausente, vazia, com o valor padrão ou tem menos de 32 caracteres",
+    "port_reserved": "PORT={} está reservada ao sistema. Escolha outra porta, por exemplo 80, 443 ou 3000.",
     "public_url_missing": "Sem URL pública: os links de redefinição seriam construídos a partir do cabeçalho Host da requisição",
     "acme_domain_missing": "ACME_ENABLED=true mas ACME_DOMAIN não está definido",
     "acme_email_missing": "ACME_ENABLED=true mas ACME_EMAIL não está definido",

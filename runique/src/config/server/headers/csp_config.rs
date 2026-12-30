@@ -109,7 +109,7 @@ impl<State> CspConfig<State> {
 // Themes
 // ═══════════════════════════════════════════════════════════════
 
-/// The themes of a posture. Each `with`-style method edits one theme; two
+/// The themes of a posture. Each theme has its method; two
 /// transverse toggles sit here directly. Items set across every theme call are
 /// tracked together, so a contradiction split over two calls is still caught.
 pub struct CspThemes {
@@ -130,105 +130,63 @@ impl CspThemes {
     /// Edits `script-src`.
     #[must_use]
     pub fn scripts(self, f: impl FnOnce(Scripts) -> Scripts) -> Self {
-        self.edit(
-            "scripts",
-            |p| &mut p.script_src,
-            Scripts,
-            |Scripts(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `style-src`.
     #[must_use]
     pub fn styles(self, f: impl FnOnce(Styles) -> Styles) -> Self {
-        self.edit(
-            "styles",
-            |p| &mut p.style_src,
-            Styles,
-            |Styles(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `img-src`.
     #[must_use]
     pub fn images(self, f: impl FnOnce(Images) -> Images) -> Self {
-        self.edit("images", |p| &mut p.img_src, Images, |Images(edit)| edit, f)
+        self.edit(f)
     }
 
     /// Edits `font-src`.
     #[must_use]
     pub fn fonts(self, f: impl FnOnce(Fonts) -> Fonts) -> Self {
-        self.edit("fonts", |p| &mut p.font_src, Fonts, |Fonts(edit)| edit, f)
+        self.edit(f)
     }
 
     /// Edits `media-src` (audio and video).
     #[must_use]
     pub fn media(self, f: impl FnOnce(Media) -> Media) -> Self {
-        self.edit("media", |p| &mut p.media_src, Media, |Media(edit)| edit, f)
+        self.edit(f)
     }
 
     /// Edits `connect-src` (`fetch`, WebSocket, `EventSource`).
     #[must_use]
     pub fn connections(self, f: impl FnOnce(Connections) -> Connections) -> Self {
-        self.edit(
-            "connections",
-            |p| &mut p.connect_src,
-            Connections,
-            |Connections(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `form-action` (where this site's forms may be sent).
     #[must_use]
     pub fn forms(self, f: impl FnOnce(Forms) -> Forms) -> Self {
-        self.edit(
-            "forms",
-            |p| &mut p.form_action,
-            Forms,
-            |Forms(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `object-src` (plugins, applets).
     #[must_use]
     pub fn objects(self, f: impl FnOnce(Objects) -> Objects) -> Self {
-        self.edit(
-            "objects",
-            |p| &mut p.object_src,
-            Objects,
-            |Objects(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `worker-src` (workers and service workers). Left untouched it
     /// stays empty and follows `script-src`.
     #[must_use]
     pub fn workers(self, f: impl FnOnce(Workers) -> Workers) -> Self {
-        self.edit(
-            "workers",
-            |p| &mut p.worker_src,
-            Workers,
-            |Workers(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits `manifest-src` (the web app manifest). Left untouched it stays
     /// empty and follows `default-src`, which blocks it.
     #[must_use]
     pub fn manifest(self, f: impl FnOnce(Manifest) -> Manifest) -> Self {
-        self.edit(
-            "manifest",
-            |p| &mut p.manifest_src,
-            Manifest,
-            |Manifest(edit)| edit,
-            f,
-        )
+        self.edit(f)
     }
 
     /// Edits framing: `frame-src` (pages this site embeds) and
@@ -262,18 +220,11 @@ impl CspThemes {
 
     /// Runs `f` on the theme of one directive, opened from its sources and
     /// closed back into them.
-    fn edit<T>(
-        mut self,
-        theme: &'static str,
-        directive: fn(&mut SecurityPolicy) -> &mut Vec<String>,
-        open: fn(Edit) -> T,
-        close: fn(T) -> Edit,
-        f: impl FnOnce(T) -> T,
-    ) -> Self {
-        let edit = Edit::new(std::mem::take(directive(&mut self.policy)));
-        let edit = close(f(open(edit)));
-        self.record(theme, &edit.toggles);
-        *directive(&mut self.policy) = edit.sources;
+    fn edit<T: Theme>(mut self, f: impl FnOnce(T) -> T) -> Self {
+        let edit = Edit::new(std::mem::take(T::directive(&mut self.policy)));
+        let edit = f(T::open(edit)).close();
+        self.record(T::NAME, &edit.toggles);
+        *T::directive(&mut self.policy) = edit.sources;
         self
     }
 
@@ -351,6 +302,34 @@ impl Edit {
 // Theme builders
 // ═══════════════════════════════════════════════════════════════
 
+/// A theme that edits one directive.
+trait Theme {
+    /// Its name in the message of a contradiction.
+    const NAME: &'static str;
+    /// The sources it edits.
+    fn directive(policy: &mut SecurityPolicy) -> &mut Vec<String>;
+    fn open(edit: Edit) -> Self;
+    fn close(self) -> Edit;
+}
+
+/// `$theme` edits the directive `$directive` under the name `$name`.
+macro_rules! theme {
+    ($theme:ident, $name:literal, $directive:ident) => {
+        impl Theme for $theme {
+            const NAME: &'static str = $name;
+            fn directive(policy: &mut SecurityPolicy) -> &mut Vec<String> {
+                &mut policy.$directive
+            }
+            fn open(edit: Edit) -> Self {
+                Self(edit)
+            }
+            fn close(self) -> Edit {
+                self.0
+            }
+        }
+    };
+}
+
 /// The items several themes offer, each with the text it shows in that theme.
 macro_rules! shared_items {
     ($theme:ident { $($(#[$doc:meta])+ $item:ident)+ }) => {
@@ -359,26 +338,19 @@ macro_rules! shared_items {
         }
     };
     (@data $(#[$doc:meta])+) => {
-        $(#[$doc])+
-        #[must_use]
-        pub fn data(mut self, on: bool) -> Self {
-            self.0.toggle("data", "data:", on);
-            self
-        }
+        shared_items!(@toggle data, "data:", $(#[$doc])+);
     };
     (@external $(#[$doc:meta])+) => {
-        $(#[$doc])+
-        #[must_use]
-        pub fn external(mut self, on: bool) -> Self {
-            self.0.toggle("external", "https:", on);
-            self
-        }
+        shared_items!(@toggle external, "https:", $(#[$doc])+);
     };
     (@allow $(#[$doc:meta])+) => {
+        shared_items!(@toggle allow, "'self'", $(#[$doc])+);
+    };
+    (@toggle $item:ident, $token:literal, $(#[$doc:meta])+) => {
         $(#[$doc])+
         #[must_use]
-        pub fn allow(mut self, on: bool) -> Self {
-            self.0.toggle("allow", "'self'", on);
+        pub fn $item(mut self, on: bool) -> Self {
+            self.0.toggle(stringify!($item), $token, on);
             self
         }
     };
@@ -395,6 +367,7 @@ macro_rules! shared_items {
 /// `script-src`. Inline scripts are not an item: a nonce is always issued, and
 /// a nonce makes the browser ignore `'unsafe-inline'`, so it could never apply.
 pub struct Scripts(Edit);
+theme!(Scripts, "scripts", script_src);
 impl Scripts {
     /// `'unsafe-eval'`: `eval`, `new Function`, `setTimeout("…")`.
     #[must_use]
@@ -412,6 +385,7 @@ shared_items!(Scripts {
 
 /// `style-src`. Inline styles are not an item: see [`Scripts`].
 pub struct Styles(Edit);
+theme!(Styles, "styles", style_src);
 shared_items!(Styles {
     /// `https:`: styles from any HTTPS origin.
     external
@@ -421,6 +395,7 @@ shared_items!(Styles {
 
 /// `img-src`.
 pub struct Images(Edit);
+theme!(Images, "images", img_src);
 shared_items!(Images {
     /// `data:`: inline base64 images (avatars, rich-text editors).
     data
@@ -432,6 +407,7 @@ shared_items!(Images {
 
 /// `font-src`.
 pub struct Fonts(Edit);
+theme!(Fonts, "fonts", font_src);
 shared_items!(Fonts {
     /// `data:`: inline base64 fonts.
     data
@@ -443,6 +419,7 @@ shared_items!(Fonts {
 
 /// `media-src`.
 pub struct Media(Edit);
+theme!(Media, "media", media_src);
 shared_items!(Media {
     /// `data:`: inline base64 audio/video.
     data
@@ -454,6 +431,7 @@ shared_items!(Media {
 
 /// `connect-src`.
 pub struct Connections(Edit);
+theme!(Connections, "connections", connect_src);
 shared_items!(Connections {
     /// `https:`: connections to any HTTPS origin.
     external
@@ -463,6 +441,7 @@ shared_items!(Connections {
 
 /// `form-action`.
 pub struct Forms(Edit);
+theme!(Forms, "forms", form_action);
 shared_items!(Forms {
     /// `https:`: forms may post to any HTTPS origin.
     external
@@ -472,6 +451,7 @@ shared_items!(Forms {
 
 /// `object-src`.
 pub struct Objects(Edit);
+theme!(Objects, "objects", object_src);
 shared_items!(Objects {
     /// `'self'`: embedded objects from the site itself.
     allow
@@ -481,6 +461,7 @@ shared_items!(Objects {
 
 /// `worker-src`.
 pub struct Workers(Edit);
+theme!(Workers, "workers", worker_src);
 impl Workers {
     /// `blob:`: workers created from a `Blob` URL.
     #[must_use]
@@ -498,6 +479,7 @@ shared_items!(Workers {
 
 /// `manifest-src`.
 pub struct Manifest(Edit);
+theme!(Manifest, "manifest", manifest_src);
 shared_items!(Manifest {
     /// `'self'`: the web app manifest from the site itself.
     allow

@@ -6,11 +6,7 @@ use syn::{
 };
 
 use super::column_case::ColumnCase;
-use crate::{
-    ast::KeyDef,
-    message::say,
-    parser::sql_identifier::{validate_changed_from, validate_sql_identifier},
-};
+use crate::{ast::KeyDef, message::say, parser::sql_identifier::validate_sql_identifier};
 
 /// `ModelName, table: "...", pk: name => type,` (or `pk: (field, field),`): the three always-present,
 /// always-in-order header fields, and the optional `changed_from:` and
@@ -38,7 +34,7 @@ pub(in crate::parser) fn parse_header(input: ParseStream) -> Result<ModelHeader>
     }
     input.parse::<Token![:]>()?;
     let table: LitStr = input.parse()?;
-    validate_sql_identifier(&table)?;
+    validate_sql_identifier(&table, error::INVALID_TABLE_NAME)?;
     // The table name is the model's rights key: an `eihwaz_` one would be a
     // framework table under a key the framework doesn't know, open to groups.
     if table.value().starts_with("eihwaz_") {
@@ -61,7 +57,7 @@ pub(in crate::parser) fn parse_header(input: ParseStream) -> Result<ModelHeader>
     if pk_kw == "changed_from" {
         input.parse::<Token![:]>()?;
         let old: LitStr = input.parse()?;
-        validate_changed_from(&old)?;
+        validate_sql_identifier(&old, error::INVALID_CHANGED_FROM)?;
         // A framework table is never renamed into a model's.
         if old.value().starts_with("eihwaz_") {
             return Err(syn::Error::new(

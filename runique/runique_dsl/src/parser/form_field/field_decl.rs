@@ -17,7 +17,7 @@ use super::{
 use crate::{
     ast::{FormFieldAttr, FormFieldDecl, FormFieldType, PkType},
     message::say,
-    parser::sql_identifier::{validate_changed_from, validate_column_name},
+    parser::sql_identifier::validate_sql_identifier,
 };
 
 impl Parse for FormFieldDecl {
@@ -210,12 +210,12 @@ fn parse_attr(name: &Ident, kind: FormFieldType, input: ParseStream) -> Result<F
         "label" => FormFieldAttr::Label(parse_text(input)?.value()),
         "changed_from" => {
             let former = parse_text(input)?;
-            validate_changed_from(&former)?;
+            validate_sql_identifier(&former, error::INVALID_CHANGED_FROM)?;
             FormFieldAttr::ChangedFrom(former.value())
         }
         "column" => {
             let column = parse_text(input)?;
-            validate_column_name(&column)?;
+            validate_sql_identifier(&column, error::INVALID_COLUMN_NAME)?;
             FormFieldAttr::Column(column.value())
         }
         "fk" => return refused(say(error::FK_REMOVED, &[name, name])),

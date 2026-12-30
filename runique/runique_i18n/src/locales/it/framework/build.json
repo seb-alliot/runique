@@ -35,6 +35,7 @@
     "cache_control_invalid": "Valore dell'intestazione Cache-Control non valido: '{}'",
     "media_root_unusable": "Impossibile creare o accedere alla cartella MEDIA_ROOT '{}': {}",
     "secret_key_weak": "SECRET_KEY è assente, vuota, al valore predefinito o più corta di 32 caratteri",
+    "port_reserved": "PORT={} è riservata al sistema. Scelga un'altra porta, per esempio 80, 443 o 3000.",
     "public_url_missing": "Nessun URL pubblico: i link di reset verrebbero costruiti dall'intestazione Host della richiesta",
     "acme_domain_missing": "ACME_ENABLED=true ma ACME_DOMAIN non è impostato",
     "acme_email_missing": "ACME_ENABLED=true ma ACME_EMAIL non è impostato",

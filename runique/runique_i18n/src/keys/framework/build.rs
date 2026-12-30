@@ -110,6 +110,7 @@ pub mod error {
     pub const MAILER_MISSING: &str = "framework.build.error.mailer_missing";
     pub const MEDIA_ROOT_UNUSABLE: &str = "framework.build.error.media_root_unusable";
     pub const NOT_READY: &str = "framework.build.error.not_ready";
+    pub const PORT_RESERVED: &str = "framework.build.error.port_reserved";
     pub const PUBLIC_URL_MISSING: &str = "framework.build.error.public_url_missing";
     pub const SCHEMA_NO_PRIMARY_KEY: &str = "framework.build.error.schema_no_primary_key";
     pub const SECRET_KEY_WEAK: &str = "framework.build.error.secret_key_weak";
@@ -145,7 +146,6 @@ pub mod label {
 }
 pub mod log {
     pub const DEBUG_IN_PROD: &str = "framework.build.log.debug_in_prod";
-    pub const PROXIES_REFUSED: &str = "framework.build.log.proxies_refused";
     pub const HSTS_PRELOAD_SET_BUT_COMBO_INVALID: &str =
         "framework.build.log.hsts_preload_set_but_combo_invalid";
     pub const LOCALES_MISSING: &str = "framework.build.log.locales_missing";
@@ -153,6 +153,7 @@ pub mod log {
     pub const LOCALES_UNKNOWN: &str = "framework.build.log.locales_unknown";
     pub const ORPHAN_GROUP_RIGHTS_PRUNED_BOOT: &str =
         "framework.build.log.orphan_group_rights_pruned_boot";
+    pub const PROXIES_REFUSED: &str = "framework.build.log.proxies_refused";
     pub const PRUNE_FAILED: &str = "framework.build.log.prune_failed";
     pub const STATIC_FILES_ATTACHED: &str = "framework.build.log.static_files_attached";
     pub const TEMPLATES_FAILED_LOAD: &str = "framework.build.log.templates_failed_load";

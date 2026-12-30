@@ -43,6 +43,8 @@ async fn a_stop_lets_the_forwarded_request_finish_then_node_quits_cleanly() {
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
+        // The tests that read the logs install the subscriber of this process.
+        .with_log(|l| l.external())
         .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
         .with_subprocess("/api", |ts| {
             ts.entry(&entry).shutdown_timeout(Duration::from_secs(10))
@@ -109,6 +111,8 @@ async fn an_executable_with_no_entry_serves_the_prefix() {
     config.server.security.secret_key =
         "a-long-enough-test-secret-key-for-production-0123456789".into();
     let app = RuniqueApp::builder(config)
+        // The tests that read the logs install the subscriber of this process.
+        .with_log(|l| l.external())
         .with_database(sea_orm::Database::connect("sqlite::memory:").await.unwrap())
         .with_subprocess("/api", |ts| ts.executable(program.to_str().unwrap()))
         .build()

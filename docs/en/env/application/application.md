@@ -4,7 +4,7 @@
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `RUNIQUE_ENV` | `prod` | `dev` or `prod`, whatever the case; unset or unknown means `prod` (with a warning for an unknown value). Read **once** at startup. In `dev`: session cookie without `Secure`, `debug` log level (unless `RUST_LOG`), templates read again on every request, no-cache headers on `localhost`, the default home page when `/` isn't declared, public URL set to `http://127.0.0.1:{PORT}` (`.with_public_url()` ignored), allowed hosts not validated, no `upgrade-insecure-requests`, no SRI and static files in `no-cache`, so edited CSS reloads without a restart. In `prod`: security checks at startup (`SECRET_KEY`, `with_public_url`, the reset's mailer, ACME). |
+| `RUNIQUE_ENV` | `prod` | `dev` or `prod`, whatever the case; unset or unknown means `prod` (with a warning for an unknown value). Read **once** at startup. In `dev`: session cookie without `Secure`, `info` log level (unless `DEBUG=true` or `RUST_LOG`), templates read again on every request, no-cache headers on `localhost`, the default home page when `/` isn't declared, public URL set to `http://127.0.0.1:{PORT}` (`.with_public_url()` ignored), allowed hosts not validated, no `upgrade-insecure-requests`, no SRI and static files in `no-cache`, so edited CSS reloads without a restart. In `prod`: security checks at startup (`SECRET_KEY`, `with_public_url`, the reset's mailer, ACME). |
 | `DEBUG` | `false` | Shows the detailed error pages and turns every log channel on (see [Tracing](/docs/en/configuration/tracing)), read **once** at startup. Accepts `true`/`1`/`yes`/`on` and `false`/`0`/`no`/`off`, whatever the case. Also works with `RUNIQUE_ENV=prod` to look into a problem on a live site: not recommended, as every visitor then sees those pages (a warning shows at startup). |
 | `BASE_DIR` | `.` | Application root directory |
 | `TIME_ZONE` | `UTC` | Time zone of the site, written region/city (`Europe/Paris`, `America/Toronto`). A name that is no time zone stops the start. The admin shows at that hour the dates that carry their offset (`timestamp_tz` columns); a plain `timestamp` column is still shown as stored. In a template: `{{ date \| date(format="%d/%m/%Y %H:%M", timezone=timezone) }}`. In the code: `config.timezone`. |
@@ -95,7 +95,7 @@ ALTER USER 'my_site'@'localhost' WITH MAX_USER_CONNECTIONS 15;
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DB_LOGGING` | `false` | Enable SQL query logging (`true`, `1`, `yes`) |
+| `DB_LOGGING` | `false` | Writes every SQL query to the logs, without its values (`true`, `1`, `yes`). Shown with `RUNIQUE_ENV=dev` or `DEBUG=true`; in production without `DEBUG` it stays hidden, unless `RUST_LOG` has `sqlx::query=debug` |
 
 ---
 

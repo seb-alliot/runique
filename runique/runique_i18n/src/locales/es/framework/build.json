@@ -35,6 +35,7 @@
     "cache_control_invalid": "Valor de cabecera Cache-Control no válido: '{}'",
     "media_root_unusable": "No se puede crear ni acceder al directorio MEDIA_ROOT '{}': {}",
     "secret_key_weak": "SECRET_KEY falta, está vacía, tiene el valor por defecto o tiene menos de 32 caracteres",
+    "port_reserved": "PORT={} está reservado para el sistema. Elija otro puerto, por ejemplo 80, 443 o 3000.",
     "public_url_missing": "Sin URL pública: los enlaces de restablecimiento se construirían a partir de la cabecera Host de la petición",
     "acme_domain_missing": "ACME_ENABLED=true pero ACME_DOMAIN no está definido",
     "acme_email_missing": "ACME_ENABLED=true pero ACME_EMAIL no está definido",

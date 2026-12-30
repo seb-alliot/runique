@@ -93,7 +93,9 @@ categories! {
     }
     settings {
         /// Tracing subscriber level. `RUST_LOG` takes priority if defined.
-        /// Default: `"debug"` if `RUNIQUE_ENV=dev` or `DEBUG=true`, else `"warn"`.
+        /// Default: `"debug"` if `DEBUG=true`, `"info"` if `RUNIQUE_ENV=dev`, else
+        /// `"warn"`. In dev, the channels set to `DEBUG` and the queries of
+        /// `DB_LOGGING` still show.
         /// The lines of `tower_sessions` follow `session.library` instead.
         pub(super) subscriber_level: Option<String>,
 

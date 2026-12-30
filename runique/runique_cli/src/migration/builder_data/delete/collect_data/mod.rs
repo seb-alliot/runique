@@ -15,7 +15,7 @@ use crate::migration::{
         enum_value, index, key, table,
     },
     types::{EnumStorage, ParsedEnum, ParsedSchema},
-    utils::{following_renamed_enums, snapshot_of},
+    utils::{following_renamed_enums, into_couples, snapshot_of},
 };
 
 /// What the finds found to delete.
@@ -101,24 +101,18 @@ impl DeleteFound {
         paused: &[String],
     ) -> Self {
         let types = renamed.enum_types();
-        let mut found: Vec<Delete> = enum_type::delete::find(previous, current, &types, paused)
-            .into_iter()
-            .map(Delete::EnumType)
-            .collect();
+        let mut found: Vec<Delete> =
+            into_couples(enum_type::delete::find(previous, current, &types, paused));
         let sides: Vec<_> = types.iter().map(RenameEnumType::sides).collect();
         for declared in current {
             if let Some(snapshot) =
                 snapshot_of(&declared.name, previous, &sides, |known| &known.name)
             {
-                found.extend(
-                    enum_value::delete::find(
-                        snapshot,
-                        declared,
-                        &renamed.enum_values(&declared.name),
-                    )
-                    .into_iter()
-                    .map(Delete::EnumValue),
-                );
+                found.extend(into_couples(enum_value::delete::find(
+                    snapshot,
+                    declared,
+                    &renamed.enum_values(&declared.name),
+                )));
             }
         }
         Self(found)
@@ -139,12 +133,7 @@ impl DeleteFound {
             .cloned()
             .chain(renamed.tables().into_iter().map(|rename| rename.from))
             .collect();
-        Self(
-            table::delete::find(snapshots, schemas, &kept)
-                .into_iter()
-                .map(Delete::Table)
-                .collect(),
-        )
+        Self(into_couples(table::delete::find(snapshots, schemas, &kept)))
     }
 
     /// What is deleted in the columns of a table, `previous` being its
@@ -156,17 +145,12 @@ impl DeleteFound {
         renamed: &RenameFound,
     ) -> Self {
         let curr_cols = column::by_name(current);
-        Self(
-            column::delete::find(
-                &current.table_name,
-                previous,
-                &curr_cols,
-                &renamed.columns(),
-            )
-            .into_iter()
-            .map(Delete::Column)
-            .collect(),
-        )
+        Self(into_couples(column::delete::find(
+            &current.table_name,
+            previous,
+            &curr_cols,
+            &renamed.columns(),
+        )))
     }
 
     /// The keys removed from a table, `previous` being its snapshot and
@@ -180,18 +164,13 @@ impl DeleteFound {
         renamed: &RenameFound,
         named_for: &str,
     ) -> Self {
-        Self(
-            key::delete::find(
-                previous,
-                current,
-                &renamed.tables(),
-                &renamed.columns(),
-                named_for,
-            )
-            .into_iter()
-            .map(Delete::Key)
-            .collect(),
-        )
+        Self(into_couples(key::delete::find(
+            previous,
+            current,
+            &renamed.tables(),
+            &renamed.columns(),
+            named_for,
+        )))
     }
 
     /// The indexes dropped from a table, `previous` being its snapshot and
@@ -203,12 +182,12 @@ impl DeleteFound {
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Self {
-        Self(
-            index::delete::find(previous, current, &renamed.indexes(), &renamed.columns())
-                .into_iter()
-                .map(Delete::Index)
-                .collect(),
-        )
+        Self(into_couples(index::delete::find(
+            previous,
+            current,
+            &renamed.indexes(),
+            &renamed.columns(),
+        )))
     }
 }
 

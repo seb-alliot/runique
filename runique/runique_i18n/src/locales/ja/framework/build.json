@@ -35,6 +35,7 @@
     "cache_control_invalid": "Cache-Control ヘッダーの値が無効です: '{}'",
     "media_root_unusable": "MEDIA_ROOT ディレクトリ '{}' を作成またはアクセスできません: {}",
     "secret_key_weak": "SECRET_KEY が未設定・空・既定値、または 32 文字未満です",
+    "port_reserved": "PORT={} はシステム用に予約されています。80、443、3000 などの別のポートを指定してください。",
     "public_url_missing": "公開 URL がありません: リセットリンクがリクエストの Host ヘッダーから作られてしまいます",
     "acme_domain_missing": "ACME_ENABLED=true ですが ACME_DOMAIN が設定されていません",
     "acme_email_missing": "ACME_ENABLED=true ですが ACME_EMAIL が設定されていません",

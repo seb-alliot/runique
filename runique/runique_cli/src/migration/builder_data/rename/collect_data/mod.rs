@@ -13,7 +13,7 @@ use crate::migration::{
         table::{self, rename::RenameTable},
     },
     types::{ParsedEnum, ParsedSchema},
-    utils::{Couple, snapshot_of},
+    utils::{Couple, into_couples, snapshot_of},
 };
 
 /// The renames the finds found.
@@ -37,7 +37,7 @@ impl RenameFound {
             &state.paused,
             &state.snapshots,
         );
-        let mut found: Vec<Rename> = tables.iter().cloned().map(Rename::Table).collect();
+        let mut found: Vec<Rename> = into_couples(tables.iter().cloned());
         let compared = compared_tables(state, &tables);
         // A key follows the columns renamed in the table it points to.
         let in_run = Self(
@@ -89,11 +89,7 @@ impl RenameFound {
             if let Some(snapshot) =
                 snapshot_of(&declared.name, previous, &sides, |known| &known.name)
             {
-                found.extend(
-                    enum_value::rename::find(snapshot, declared)
-                        .into_iter()
-                        .map(Rename::EnumValue),
-                );
+                found.extend(into_couples(enum_value::rename::find(snapshot, declared)));
             }
         }
         Self(found)
@@ -108,24 +104,20 @@ impl RenameFound {
         paused: &[String],
         snapshots: &[ParsedSchema],
     ) -> Self {
-        Self(
-            table::rename::find(declared, schemas, paused, snapshots)
-                .into_iter()
-                .map(Rename::Table)
-                .collect(),
-        )
+        Self(into_couples(table::rename::find(
+            declared, schemas, paused, snapshots,
+        )))
     }
 
     /// What is renamed in the columns of a table, `previous` being its
     /// snapshot and `current` its model.
     pub fn collect_columns(previous: &ParsedSchema, current: &ParsedSchema) -> Self {
         let (prev_cols, curr_cols) = (column::by_name(previous), column::by_name(current));
-        Self(
-            column::rename::find(&current.table_name, &prev_cols, &curr_cols)
-                .into_iter()
-                .map(Rename::Column)
-                .collect(),
-        )
+        Self(into_couples(column::rename::find(
+            &current.table_name,
+            &prev_cols,
+            &curr_cols,
+        )))
     }
 
     /// The keys of a table whose name holds a renamed table, `previous`
@@ -138,12 +130,12 @@ impl RenameFound {
         renames: &[RenameTable],
         columns: &Self,
     ) -> Self {
-        Self(
-            key::rename::find(previous, current, renames, &columns.columns())
-                .into_iter()
-                .map(Rename::Key)
-                .collect(),
-        )
+        Self(into_couples(key::rename::find(
+            previous,
+            current,
+            renames,
+            &columns.columns(),
+        )))
     }
 
     /// The indexes of a renamed table that were named after its former
@@ -157,12 +149,11 @@ impl RenameFound {
     ) -> Self {
         match previous.table_name == current.table_name {
             true => Self::default(),
-            false => Self(
-                index::rename::find(previous, current, &columns.columns())
-                    .into_iter()
-                    .map(Rename::Index)
-                    .collect(),
-            ),
+            false => Self(into_couples(index::rename::find(
+                previous,
+                current,
+                &columns.columns(),
+            ))),
         }
     }
 }

@@ -30,6 +30,7 @@
     "stop": "ctrl + c для остановки"
   },
   "error": {
+    "cannot_listen": "Не удалось открыть {}: {}. Проверьте PORT и IP_SERVER в .env и что этот порт не занят другой программой.",
     "acme_not_compiled": "ACME_ENABLED=true, но функция `acme` не скомпилирована.",
     "acme_authorization_status": "неожиданный статус авторизации: {}",
     "acme_order_not_ready": "заказ ACME не готов: {}",

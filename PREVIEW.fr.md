@@ -164,6 +164,32 @@ La cible est `runique::log::<thème>` : `admin`, `auth`, `builder`, `db`, `error
 
 **Migrer :** dans `RUST_LOG`, remplacer le module par le thème : `RUST_LOG=runique::log::admin=debug`. Un filtre sur `runique` seul ne change pas.
 
+### `RUNIQUE_ENV=dev` n'affiche plus les lignes `debug` des bibliothèques
+
+**Statut :** En cours
+
+**Avant**
+
+Sans `RUST_LOG`, `RUNIQUE_ENV=dev` affichait toutes les lignes `debug`, même avec `DEBUG=false` : celles des bibliothèques, celles du projet, et le contenu des textes riches lus par `html5ever`.
+
+**Après**
+
+| `.env` | Niveau général |
+|---|---|
+| `DEBUG=true` | `debug` |
+| `RUNIQUE_ENV=dev` et `DEBUG=false` | `info` |
+| production et `DEBUG=false` | `warn` |
+
+En dev, un canal réglé sur `DEBUG` dans `with_log` et les requêtes de `DB_LOGGING=true` s'affichent toujours. Sur la console, une requête porte l'étiquette `SQL` à la place de `DEBUG`.
+
+Trois lignes ne sortent plus qu'avec `DEBUG=true`, ou avec leur canal réglé à la main :
+
+- la durée d'un span à sa fermeture (`close time.busy=…`), ceux du projet compris : `errors.request` ;
+- une colonne sans champ dédié, affichée en champ texte : `forms.field` ;
+- les en-têtes non transmis au processus externe : `subprocess.headers`, un nouveau canal.
+
+**Migrer :** pour revoir les `debug!` du projet en dev, mettre `DEBUG=true`, ou `RUST_LOG=info,mon_projet=debug` pour eux seuls.
+
 ### Les fichiers de logs ont un format
 
 **Statut :** En cours
@@ -287,6 +313,25 @@ Un formulaire sans fichier, ou un JSON lu par `Request`, était limité à 2 Mio
 `RUNIQUE_MAX_FORM_KB` fixe cette limite, en Kio. Sans elle, 2048, comme avant. Ce corps est lu en mémoire : une limite haute multiplie la mémoire qu'un envoi peut prendre.
 
 **Migrer :** rien.
+
+### Un `PORT` réservé au système est refusé
+
+**Statut :** Stable
+
+**Avant**
+
+`PORT` acceptait toute valeur de 0 à 65535. Quand l'ouverture du port échouait, le terminal avait déjà annoncé un serveur opérationnel.
+
+**Après**
+
+`.build()` refuse un port réservé au système :
+
+- Linux et macOS : 0 à 1023, sauf 80 et 443 ;
+- Windows : 0 et les ports de ses propres services, dont 135, 139, 445, 3389, 5985 et 5986.
+
+Avec `ACME_ENABLED=true` et la feature `acme`, `PORT` n'est pas contrôlé : le serveur écoute sur 80 et 443. Un port déjà pris donne une erreur qui cite l'adresse, `PORT` et `IP_SERVER`, et l'annonce de démarrage ne s'affiche qu'une fois le port ouvert.
+
+**Migrer :** un projet qui écoute sur un port refusé en choisit un autre dans son `.env`, par exemple `PORT=3000`.
 
 ### Deux middlewares sur un même emplacement
 

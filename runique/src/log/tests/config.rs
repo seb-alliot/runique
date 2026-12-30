@@ -1,7 +1,7 @@
 use crate::log::{
     LogFormat, LogRecord, LogRotation, LogSink, log_init, log_level, reset_log_for_test,
 };
-use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::{fmt::format::FmtSpan, layer::SubscriberExt};
 
 use super::*;
 use crate::test_support::test_dir;
@@ -81,11 +81,14 @@ fn format_overrides_the_extension_and_noops_on_stdout() {
 fn files_after_the_console_have_no_color_in_their_spans() {
     let dir = test_dir("spans");
     let (text, markdown) = (dir.join("app.log"), dir.join("app.md"));
-    let (layers, guards) = RuniqueLog::build_layers(vec![
-        LogOutput::stdout(),
-        LogOutput::file(&text).rotation(LogRotation::Never),
-        LogOutput::file(&markdown).rotation(LogRotation::Never),
-    ]);
+    let (layers, guards) = RuniqueLog::build_layers(
+        FmtSpan::CLOSE,
+        vec![
+            LogOutput::stdout(),
+            LogOutput::file(&text).rotation(LogRotation::Never),
+            LogOutput::file(&markdown).rotation(LogRotation::Never),
+        ],
+    );
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         let _request = tracing::info_span!("request", method = "GET").entered();
@@ -114,7 +117,7 @@ fn plain_file_receives_events_and_fields() {
     let path = dir.join("app.log");
     // Never rotation → the file name is exactly `path` (no date suffix to resolve).
     let output = LogOutput::file(&path).rotation(LogRotation::Never);
-    let (layers, guards) = RuniqueLog::build_layers(vec![output]);
+    let (layers, guards) = RuniqueLog::build_layers(FmtSpan::CLOSE, vec![output]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         tracing::error!(user = 42, "boom in plain file");
@@ -133,7 +136,7 @@ fn json_file_is_structured() {
     let dir = test_dir("json");
     let path = dir.join("app.json");
     let output = LogOutput::file(&path).rotation(LogRotation::Never);
-    let (layers, guards) = RuniqueLog::build_layers(vec![output]);
+    let (layers, guards) = RuniqueLog::build_layers(FmtSpan::CLOSE, vec![output]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         tracing::warn!(code = 7, "structured line");
@@ -166,7 +169,8 @@ fn custom_sink_receives_records() {
     }
 
     let cap = Capture::default();
-    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(cap.clone())]);
+    let (layers, guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(cap.clone())]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         tracing::info!(answer = 42, "hello sink");
@@ -270,8 +274,8 @@ fn dev_turns_every_channel_on() {
     // The failures of a subprocess keep a level louder than DEBUG.
     let p = SubprocessTracing::new().dev();
     assert_eq!(
-        [p.spawn, p.exit, p.restart, p.upstream, p.refused],
-        [d, None, None, None, None]
+        [p.spawn, p.headers, p.exit, p.restart, p.upstream, p.refused],
+        [d, d, None, None, None, None]
     );
 }
 
@@ -309,6 +313,18 @@ fn subprocess_category_keeps_its_levels() {
     );
 }
 
+/// The line that says how long a request took is a line per request too.
+#[test]
+fn span_times_follow_the_request_channel() {
+    let events = |dev, debug| RuniqueLog::new().with_env_levels(dev, debug).span_events();
+    assert_eq!(events(true, false), FmtSpan::NONE);
+    assert_eq!(events(false, false), FmtSpan::NONE);
+    assert_eq!(events(true, true), FmtSpan::CLOSE);
+    assert_eq!(events(false, true), FmtSpan::CLOSE);
+    let by_hand = RuniqueLog::new().errors(|e| e.request(tracing::Level::INFO));
+    assert_eq!(by_hand.span_events(), FmtSpan::CLOSE);
+}
+
 /// `.env` turns the starts on, and leaves alone what already speaks.
 #[test]
 fn env_levels_never_quieten_a_subprocess_failure() {
@@ -322,14 +338,26 @@ fn env_levels_never_quieten_a_subprocess_failure() {
 #[test]
 fn the_session_library_follows_its_channel() {
     let filter = |log: RuniqueLog, dev: bool, debug: bool| {
-        log.with_env_levels(dev, debug).default_filter(dev || debug)
+        log.with_env_levels(dev, debug).default_filter(dev, debug)
     };
     let new = RuniqueLog::new;
     assert_eq!(filter(new(), false, false), "warn,tower_sessions=warn");
-    assert_eq!(filter(new(), true, false), "debug,tower_sessions=warn");
+    assert_eq!(filter(new(), false, true), "debug,tower_sessions=debug");
+    assert_eq!(
+        filter(new(), true, false),
+        "info,runique=debug,sqlx::query=debug,tower_sessions=warn"
+    );
     assert_eq!(filter(new(), true, true), "debug,tower_sessions=debug");
     let by_hand = new().session(|s| s.library(Level::INFO));
-    assert_eq!(filter(by_hand, true, false), "debug,tower_sessions=info");
+    assert_eq!(
+        filter(by_hand, true, false),
+        "info,runique=debug,sqlx::query=debug,tower_sessions=info"
+    );
+    let by_hand = new().session(|s| s.library(Level::DEBUG));
+    assert_eq!(
+        filter(by_hand, true, false),
+        "info,runique=debug,sqlx::query=debug,tower_sessions=debug"
+    );
     // Never louder than the level asked for everything.
     let quiet = new().subscriber_level("error");
     assert_eq!(filter(quiet, true, true), "error,tower_sessions=error");
@@ -338,27 +366,56 @@ fn the_session_library_follows_its_channel() {
     assert_eq!(filter(named, true, false), "warn,tower_sessions=trace");
 }
 
-/// Its lines are cut, those of the application and of Runique stay.
-#[test]
-fn the_default_filter_only_quietens_the_session_library() {
+/// The lines that get through with these two settings of `.env`.
+fn shown_with(dev: bool, debug: bool) -> Vec<String> {
     let seen = Seen::default();
-    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
-    let filter = tracing_subscriber::EnvFilter::new(RuniqueLog::new().default_filter(true));
+    let (layers, guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(seen.clone())]);
+    let log = RuniqueLog::new().with_env_levels(dev, debug);
+    let filter = tracing_subscriber::EnvFilter::new(log.default_filter(dev, debug));
     let subscriber = tracing_subscriber::registry().with(layers).with(filter);
     tracing::subscriber::with_default(subscriber, || {
         tracing::debug!(target: "tower_sessions::service", "saving session");
-        tracing::info!(target: "tower_sessions_core::session", "close");
         tracing::warn!(target: "tower_sessions_core::session", "suspicious");
+        tracing::debug!(target: "html5ever::tree_builder", "parsing");
+        tracing::info!(target: "hyper::server", "listening");
         tracing::debug!(target: "demo_app::views", "from the application");
         tracing::debug!(target: "runique::log::forms", "from runique");
+        tracing::debug!(target: "sqlx::query", "select");
     });
     drop(guards);
     let seen = seen.0.lock().unwrap();
-    let messages: Vec<&str> = seen.iter().map(|(_, message)| message.as_str()).collect();
+    seen.iter().map(|(_, message)| message.clone()).collect()
+}
+
+/// Without `DEBUG`, a channel set to `DEBUG` and the queries of `DB_LOGGING`
+/// show in dev; the `debug` lines of the libraries and the application don't.
+#[test]
+fn dev_alone_shows_no_debug_line_of_a_library() {
     assert_eq!(
-        messages,
-        ["suspicious", "from the application", "from runique"]
+        shown_with(true, false),
+        ["suspicious", "listening", "from runique", "select"]
     );
+}
+
+#[test]
+fn debug_shows_every_line_in_dev_and_in_production() {
+    let every_line = [
+        "saving session",
+        "suspicious",
+        "parsing",
+        "listening",
+        "from the application",
+        "from runique",
+        "select",
+    ];
+    assert_eq!(shown_with(true, true), every_line);
+    assert_eq!(shown_with(false, true), every_line);
+}
+
+#[test]
+fn production_alone_shows_the_warnings() {
+    assert_eq!(shown_with(false, false), ["suspicious"]);
 }
 
 /// One line per request and per page: `DEBUG` only.
@@ -386,7 +443,7 @@ fn an_output_with_a_level_only_gets_what_reaches_it() {
     let log = RuniqueLog::new()
         .output(LogOutput::sink(everything.clone()))
         .output_at(tracing::Level::ERROR, LogOutput::sink(errors.clone()));
-    let (layers, guards) = RuniqueLog::build_layers(log.outputs);
+    let (layers, guards) = RuniqueLog::build_layers(FmtSpan::CLOSE, log.outputs);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         tracing::error!("broken");
@@ -424,7 +481,8 @@ fn sink_records_text_and_boolean_fields() {
         }
     }
     let cap = Capture::default();
-    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(cap.clone())]);
+    let (layers, guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(cap.clone())]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         tracing::info!(who = "alice", ok = true, "fields");
@@ -532,7 +590,8 @@ impl LogSink for Seen {
 /// installs nothing (`external`), under a thread-local subscriber.
 fn init_and_listen(log: &RuniqueLog) -> (usize, Vec<(tracing::Level, String)>) {
     let seen = Seen::default();
-    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
+    let (layers, guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(seen.clone())]);
     let subscriber = tracing_subscriber::registry().with(layers);
     let given = tracing::subscriber::with_default(subscriber, || log.init_subscriber());
     drop(guards);
@@ -576,7 +635,8 @@ fn sink_records_unsigned_float_and_signed_fields() {
         }
     }
     let cap = Capture::default();
-    let (layers, guards) = RuniqueLog::build_layers(vec![LogOutput::sink(cap.clone())]);
+    let (layers, guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(cap.clone())]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         // `u64::MAX` fits no `i64`: it can only come through `record_u64`.
@@ -627,7 +687,8 @@ fn a_sink_gets_the_place_that_asked_for_a_line_of_runique() {
 
     reset_log_for_test();
     let seen = Capture::default();
-    let (layers, _guards) = RuniqueLog::build_layers(vec![LogOutput::sink(seen.clone())]);
+    let (layers, _guards) =
+        RuniqueLog::build_layers(FmtSpan::CLOSE, vec![LogOutput::sink(seen.clone())]);
     let subscriber = tracing_subscriber::registry().with(layers);
     tracing::subscriber::with_default(subscriber, || {
         crate::log::errors::not_found();
@@ -660,7 +721,7 @@ macro_rules! channel_levels {
                 channels += 1;
             )+
         )+
-        assert_eq!(channels, 46);
+        assert_eq!(channels, 47);
     };
 }
 
@@ -737,6 +798,7 @@ fn each_channel_has_its_own_levels() {
             restart: None, None, None;
             upstream: None, None, None;
             refused: None, None, None;
+            headers: None, debug, debug;
         }
     }
 }

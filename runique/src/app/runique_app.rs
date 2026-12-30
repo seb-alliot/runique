@@ -1,5 +1,5 @@
 //! Built and ready-to-launch Runique application.
-use std::{error::Error, net::SocketAddr};
+use std::{error::Error, io, net::SocketAddr};
 
 use axum::Router;
 use tokio::{net::TcpListener, signal};
@@ -151,9 +151,17 @@ impl RuniqueApp {
     async fn run_http(self) -> Result<(), Box<dyn Error>> {
         let addr = self.engine.config.server.listen.address();
 
+        // The port first: the terminal never announces a server that can't open it.
+        let listener = TcpListener::bind(&addr).await.map_err(|e| {
+            io::Error::new(
+                e.kind(),
+                tf(
+                    runique_i18n::keys::framework::server::error::CANNOT_LISTEN,
+                    &[addr.clone(), e.to_string()],
+                ),
+            )
+        })?;
         self.print_startup_banner(&format!("http://{addr}"));
-
-        let listener = TcpListener::bind(&addr).await?;
         self.serve_until(listener, shutdown_signal()).await
     }
 

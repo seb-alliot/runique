@@ -28,6 +28,9 @@ channels! {
         /// Requests refused before the process gets them (no CSRF header, body too
         /// large).
         refused: AlwaysOn,
+        /// The headers of a request the process does not get, by name. Off when
+        /// unset.
+        headers: Chatty,
     }
 }
 
@@ -39,7 +42,7 @@ messages! {
     fn exited(port, %status) [subprocess.exit or WARN] => keys::framework::subprocess::log::EXITED;
     fn gave_up(port, restarts) [ERROR] => keys::framework::subprocess::log::GAVE_UP;
     fn restarting(port, {attempt}, {max_attempts}, {delay}) [subprocess.restart or WARN] => keys::framework::subprocess::log::RESTARTING;
-    fn headers_dropped(%path, %headers) [DEBUG] => keys::framework::subprocess::log::HEADERS_DROPPED;
+    fn headers_dropped(%path, %headers) [subprocess.headers] => keys::framework::subprocess::log::HEADERS_DROPPED;
     fn not_owned(%path) [ERROR] => keys::framework::subprocess::log::NOT_OWNED;
     fn unreachable(%path, %error) [subprocess.upstream or WARN] => keys::framework::subprocess::log::UNREACHABLE;
     fn timeout(%path) [subprocess.upstream or WARN] => keys::framework::subprocess::log::TIMEOUT;

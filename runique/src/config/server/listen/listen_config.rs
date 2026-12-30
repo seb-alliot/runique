@@ -1,7 +1,11 @@
 //! `ListenConfig`: the address and the port the server listens on.
 use serde::{Deserialize, Serialize};
 
-use crate::config::env::{env_number, env_or};
+use super::system_port::refuse_system_port;
+use crate::{
+    config::env::{env_number, env_or},
+    errors::types::build_error::BuildError,
+};
 
 const DEFAULT_IP_ADDRESS: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 3000;
@@ -11,7 +15,8 @@ const DEFAULT_PORT: u16 = 3000;
 pub struct ListenConfig {
     /// The IP address it listens on (env: `IP_SERVER`, default: `127.0.0.1`).
     pub ip_address: String,
-    /// The port it listens on (env: `PORT`, default: `3000`).
+    /// The port it listens on (env: `PORT`, default: `3000`). The build refuses
+    /// a port the system keeps for its own services.
     pub port: u16,
     /// Public URL of the application, without trailing slash
     /// (`https://mysite.com`), set with the builder's `.with_public_url()`. The base of every absolute
@@ -39,6 +44,10 @@ impl ListenConfig {
             port: env_number("PORT", DEFAULT_PORT),
             public_url: None,
         }
+    }
+
+    pub(in crate::config::server) fn validate(&self) -> Result<(), BuildError> {
+        refuse_system_port(self.port)
     }
 
     /// The address to listen on, `ip:port`.

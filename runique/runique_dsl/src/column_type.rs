@@ -21,181 +21,96 @@ use std::fmt;
 
 use crate::ast::{EnumBackingType, FieldType, PkType};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum ColumnType {
+/// Declares `ColumnType` from one line per type: its variant and the call a
+/// migration writes for it. A type added here is in `ALL`, in `as_str` and in
+/// `method`; it can't be left out of one of them.
+macro_rules! column_types {
+    ($($(#[$attribute:meta])* $variant:ident => $method:literal,)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+        pub enum ColumnType {
+            $($(#[$attribute])* $variant,)*
+        }
+
+        impl ColumnType {
+            /// Every type, once.
+            pub const ALL: &[ColumnType] = &[$(ColumnType::$variant,)*];
+
+            /// The name of the type, as it is shown to the developer.
+            pub fn as_str(self) -> &'static str {
+                match self {
+                    $(ColumnType::$variant => stringify!($variant),)*
+                }
+            }
+
+            /// The `ColumnDef` call a migration writes for this type, as sea-query
+            /// takes it, without a length or a precision of the model's:
+            /// `integer()`, `date_time()`.
+            ///
+            /// Three types have no call without an argument in sea-query:
+            /// `var_binary` takes a length (255, the default of the column),
+            /// `interval` takes its fields and its precision (none), and an enum
+            /// column is never written by a method: its type is chosen when the
+            /// migration runs, the Postgres enum type there, a string elsewhere.
+            /// Asked here, it is the string it is stored as. The array of an enum has
+            /// no method either: what it gives here only names it, for
+            /// [`ColumnType::from_methods`].
+            pub const fn method(self) -> &'static str {
+                match self {
+                    $(ColumnType::$variant => $method,)*
+                }
+            }
+        }
+    };
+}
+
+column_types! {
     #[default]
-    String,
-    Text,
-    Char,
-    TinyInteger,
-    SmallInteger,
-    Integer,
-    BigInteger,
-    Unsigned,
-    BigUnsigned,
-    Float,
-    Double,
-    Decimal,
-    Boolean,
-    DateTime,
-    Timestamp,
-    TimestampWithTimeZone,
-    Date,
-    Time,
-    Uuid,
-    Json,
-    JsonBinary,
-    Binary,
-    VarBinary,
-    Blob,
-    Inet,
-    Cidr,
-    MacAddr,
-    Interval,
+    String => "string()",
+    Text => "text()",
+    Char => "char()",
+    TinyInteger => "tiny_integer()",
+    SmallInteger => "small_integer()",
+    Integer => "integer()",
+    BigInteger => "big_integer()",
+    Unsigned => "unsigned()",
+    BigUnsigned => "big_unsigned()",
+    Float => "float()",
+    Double => "double()",
+    Decimal => "decimal()",
+    Boolean => "boolean()",
+    DateTime => "date_time()",
+    Timestamp => "timestamp()",
+    TimestampWithTimeZone => "timestamp_with_time_zone()",
+    Date => "date()",
+    Time => "time()",
+    Uuid => "uuid()",
+    Json => "json()",
+    JsonBinary => "json_binary()",
+    Binary => "binary()",
+    VarBinary => "var_binary(255)",
+    Blob => "blob()",
+    Inet => "inet()",
+    Cidr => "cidr()",
+    MacAddr => "mac_address()",
+    Interval => "interval(None, None)",
     /// `text[]`, PostgreSQL only.
-    TextArray,
+    TextArray => "array(ColumnType::Text)",
     /// `integer[]`, PostgreSQL only.
-    IntegerArray,
+    IntegerArray => "array(ColumnType::Integer)",
     /// `timestamp without time zone[]`, PostgreSQL only.
-    DateTimeArray,
+    DateTimeArray => "array(ColumnType::DateTime)",
     /// The array of an enum type, PostgreSQL only.
-    EnumArray,
-    Enum,
+    EnumArray => "array(ColumnType::Enum)",
+    Enum => "string()",
 }
 
 impl ColumnType {
-    /// Every type, once.
-    pub const ALL: &[ColumnType] = &[
-        ColumnType::String,
-        ColumnType::Text,
-        ColumnType::Char,
-        ColumnType::TinyInteger,
-        ColumnType::SmallInteger,
-        ColumnType::Integer,
-        ColumnType::BigInteger,
-        ColumnType::Unsigned,
-        ColumnType::BigUnsigned,
-        ColumnType::Float,
-        ColumnType::Double,
-        ColumnType::Decimal,
-        ColumnType::Boolean,
-        ColumnType::DateTime,
-        ColumnType::Timestamp,
-        ColumnType::TimestampWithTimeZone,
-        ColumnType::Date,
-        ColumnType::Time,
-        ColumnType::Uuid,
-        ColumnType::Json,
-        ColumnType::JsonBinary,
-        ColumnType::Binary,
-        ColumnType::VarBinary,
-        ColumnType::Blob,
-        ColumnType::Inet,
-        ColumnType::Cidr,
-        ColumnType::MacAddr,
-        ColumnType::Interval,
-        ColumnType::TextArray,
-        ColumnType::IntegerArray,
-        ColumnType::DateTimeArray,
-        ColumnType::EnumArray,
-        ColumnType::Enum,
-    ];
-
-    /// The name of the type, as it is shown to the developer.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ColumnType::String => "String",
-            ColumnType::Text => "Text",
-            ColumnType::Char => "Char",
-            ColumnType::TinyInteger => "TinyInteger",
-            ColumnType::SmallInteger => "SmallInteger",
-            ColumnType::Integer => "Integer",
-            ColumnType::BigInteger => "BigInteger",
-            ColumnType::Unsigned => "Unsigned",
-            ColumnType::BigUnsigned => "BigUnsigned",
-            ColumnType::Float => "Float",
-            ColumnType::Double => "Double",
-            ColumnType::Decimal => "Decimal",
-            ColumnType::Boolean => "Boolean",
-            ColumnType::DateTime => "DateTime",
-            ColumnType::Timestamp => "Timestamp",
-            ColumnType::TimestampWithTimeZone => "TimestampWithTimeZone",
-            ColumnType::Date => "Date",
-            ColumnType::Time => "Time",
-            ColumnType::Uuid => "Uuid",
-            ColumnType::Json => "Json",
-            ColumnType::JsonBinary => "JsonBinary",
-            ColumnType::Binary => "Binary",
-            ColumnType::VarBinary => "VarBinary",
-            ColumnType::Blob => "Blob",
-            ColumnType::Inet => "Inet",
-            ColumnType::Cidr => "Cidr",
-            ColumnType::MacAddr => "MacAddr",
-            ColumnType::Interval => "Interval",
-            ColumnType::TextArray => "TextArray",
-            ColumnType::IntegerArray => "IntegerArray",
-            ColumnType::DateTimeArray => "DateTimeArray",
-            ColumnType::EnumArray => "EnumArray",
-            ColumnType::Enum => "Enum",
-        }
-    }
-
     /// The type of that name; `None` for a name that is not one of them.
     pub fn from_name(name: &str) -> Option<ColumnType> {
         ColumnType::ALL
             .iter()
             .copied()
             .find(|column_type| column_type.as_str() == name)
-    }
-
-    /// The `ColumnDef` call a migration writes for this type, as sea-query
-    /// takes it, without a length or a precision of the model's:
-    /// `integer()`, `date_time()`.
-    ///
-    /// Three types have no call without an argument in sea-query:
-    /// `var_binary` takes a length (255, the default of the column),
-    /// `interval` takes its fields and its precision (none), and an enum
-    /// column is never written by a method: its type is chosen when the
-    /// migration runs, the Postgres enum type there, a string elsewhere.
-    /// Asked here, it is the string it is stored as. The array of an enum has
-    /// no method either: what it gives here only names it, for
-    /// [`ColumnType::from_methods`].
-    pub const fn method(self) -> &'static str {
-        match self {
-            ColumnType::String => "string()",
-            ColumnType::Text => "text()",
-            ColumnType::Char => "char()",
-            ColumnType::TinyInteger => "tiny_integer()",
-            ColumnType::SmallInteger => "small_integer()",
-            ColumnType::Integer => "integer()",
-            ColumnType::BigInteger => "big_integer()",
-            ColumnType::Unsigned => "unsigned()",
-            ColumnType::BigUnsigned => "big_unsigned()",
-            ColumnType::Float => "float()",
-            ColumnType::Double => "double()",
-            ColumnType::Decimal => "decimal()",
-            ColumnType::Boolean => "boolean()",
-            ColumnType::DateTime => "date_time()",
-            ColumnType::Timestamp => "timestamp()",
-            ColumnType::TimestampWithTimeZone => "timestamp_with_time_zone()",
-            ColumnType::Date => "date()",
-            ColumnType::Time => "time()",
-            ColumnType::Uuid => "uuid()",
-            ColumnType::Json => "json()",
-            ColumnType::JsonBinary => "json_binary()",
-            ColumnType::Binary => "binary()",
-            ColumnType::VarBinary => "var_binary(255)",
-            ColumnType::Blob => "blob()",
-            ColumnType::Inet => "inet()",
-            ColumnType::Cidr => "cidr()",
-            ColumnType::MacAddr => "mac_address()",
-            ColumnType::Interval => "interval(None, None)",
-            ColumnType::TextArray => "array(ColumnType::Text)",
-            ColumnType::IntegerArray => "array(ColumnType::Integer)",
-            ColumnType::DateTimeArray => "array(ColumnType::DateTime)",
-            ColumnType::EnumArray => "array(ColumnType::Enum)",
-            ColumnType::Enum => "string()",
-        }
     }
 
     /// The type a column definition of a migration file gives, from the names

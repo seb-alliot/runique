@@ -154,59 +154,6 @@ impl NumericField {
         field
     }
 
-    /// Minimum accepted value. `msg` overrides the default error (pass `""` for default).
-    pub fn min(mut self, val: f64, msg: &str) -> Self {
-        match &mut self.config {
-            NumericConfig::Integer { min, .. } => *min = Some(val as i64),
-            NumericConfig::Float { value } | NumericConfig::Decimal { value } => {
-                value.min = Some(val);
-            }
-            NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
-                value.min = val;
-            }
-        }
-        if !msg.is_empty() {
-            self.min_message = Some(msg.to_string());
-        }
-        self
-    }
-
-    /// Maximum accepted value. `msg` overrides the default error (pass `""` for default).
-    pub fn max(mut self, val: f64, msg: &str) -> Self {
-        match &mut self.config {
-            NumericConfig::Integer { max, .. } => *max = Some(val as i64),
-            NumericConfig::Float { value } | NumericConfig::Decimal { value } => {
-                value.max = Some(val);
-            }
-            NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
-                value.max = val;
-            }
-        }
-        if !msg.is_empty() {
-            self.max_message = Some(msg.to_string());
-        }
-        self
-    }
-
-    /// `min` with an integer bound, kept exact on an integer field: through
-    /// `f64`, a bound past 2^53 would be rounded.
-    pub fn min_i64(self, val: i64, msg: &str) -> Self {
-        let mut field = self.min(val as f64, msg);
-        if let NumericConfig::Integer { min, .. } = &mut field.config {
-            *min = Some(val);
-        }
-        field
-    }
-
-    /// `max` with an integer bound, kept exact on an integer field.
-    pub fn max_i64(self, val: i64, msg: &str) -> Self {
-        let mut field = self.max(val as f64, msg);
-        if let NumericConfig::Integer { max, .. } = &mut field.config {
-            *max = Some(val);
-        }
-        field
-    }
-
     /// Step increment for range sliders.
     pub fn step(mut self, s: f64) -> Self {
         if let NumericConfig::Range { step, .. } = &mut self.config {
@@ -215,6 +162,45 @@ impl NumericField {
         self
     }
 }
+
+/// A bound of [`NumericField`]: its builder, and the one that takes an integer.
+macro_rules! bound_builder {
+    ($bound:ident, $message:ident, $exact:ident, $doc:literal) => {
+        impl NumericField {
+            #[doc = $doc]
+            /// `msg` overrides the default error (pass `""` for default).
+            pub fn $bound(mut self, val: f64, msg: &str) -> Self {
+                match &mut self.config {
+                    NumericConfig::Integer { $bound, .. } => *$bound = Some(val as i64),
+                    NumericConfig::Float { value } | NumericConfig::Decimal { value } => {
+                        value.$bound = Some(val);
+                    }
+                    NumericConfig::Percent { value } | NumericConfig::Range { value, .. } => {
+                        value.$bound = val;
+                    }
+                }
+                if !msg.is_empty() {
+                    self.$message = Some(msg.to_string());
+                }
+                self
+            }
+
+            #[doc = concat!("[`", stringify!($bound), "`](Self::", stringify!($bound), ")")]
+            /// with an integer bound, kept exact on an integer field: through
+            /// `f64`, a bound past 2^53 would be rounded.
+            pub fn $exact(self, val: i64, msg: &str) -> Self {
+                let mut field = self.$bound(val as f64, msg);
+                if let NumericConfig::Integer { $bound, .. } = &mut field.config {
+                    *$bound = Some(val);
+                }
+                field
+            }
+        }
+    };
+}
+
+bound_builder!(min, min_message, min_i64, "Minimum accepted value.");
+bound_builder!(max, max_message, max_i64, "Maximum accepted value.");
 
 impl NumericField {
     /// The message given to `min` / `max` for this bound, else the default.

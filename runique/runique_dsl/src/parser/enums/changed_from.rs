@@ -7,7 +7,6 @@ use syn::{Ident, Result, Token, parse::ParseStream};
 use crate::{
     ast::{EnumBackingType, EnumVariant},
     message::say,
-    parser::sql_identifier::validate_enum_type_name,
 };
 
 /// The optional `[changed_from: "old"]` after a variant.
@@ -47,17 +46,6 @@ pub(in crate::parser) fn parse_changed_from(
         return Err(attrs.error(say(error::ENUM_CHANGED_FROM_ALONE, &[variant])));
     }
     Ok(Some(old.value()))
-}
-
-/// The optional `as "Name"` after the name of an enum.
-pub(in crate::parser) fn parse_given_name(input: ParseStream) -> Result<Option<syn::LitStr>> {
-    if !input.peek(Token![as]) {
-        return Ok(None);
-    }
-    input.parse::<Token![as]>()?;
-    let given: syn::LitStr = input.parse()?;
-    validate_enum_type_name(&given)?;
-    Ok(Some(given))
 }
 
 /// A `changed_from` names a stored value the enum no longer has, once: a

@@ -9,12 +9,13 @@ use syn::{
 };
 
 use super::{
-    changed_from::{parse_changed_from, parse_given_name, validate_changed_from},
+    changed_from::{parse_changed_from, validate_changed_from},
     variant_values::{validate_int_values, validate_string_aliases},
 };
 use crate::{
     ast::{EnumBackingType, EnumDef, EnumVariant},
     message::say,
+    parser::sql_identifier::optional_as_name,
 };
 
 impl Parse for EnumDef {
@@ -22,7 +23,7 @@ impl Parse for EnumDef {
         // Status: [Active, Inactive] or Status: String [Fix="fix"] or Priority: i32 [Low=1]
         // or Status as "OrderStatus": [Active, Inactive]
         let name: Ident = input.parse()?;
-        let given_name = parse_given_name(input)?;
+        let given_name = optional_as_name(input, error::INVALID_ENUM_TYPE_NAME)?;
         input.parse::<Token![:]>()?;
 
         let backing_type = parse_backing_type(input)?;

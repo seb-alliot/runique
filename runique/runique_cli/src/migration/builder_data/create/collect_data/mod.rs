@@ -14,7 +14,7 @@ use crate::migration::{
         enum_value, extension, index, key, table,
     },
     types::{EnumStorage, ParsedEnum, ParsedSchema},
-    utils::{following_renamed_enums, snapshot_of},
+    utils::{following_renamed_enums, into_couples, snapshot_of},
 };
 
 /// What the finds found to create.
@@ -82,24 +82,18 @@ impl CreateFound {
         renamed: &RenameFound,
     ) -> Self {
         let types = renamed.enum_types();
-        let mut found: Vec<Create> = enum_type::create::find(previous, current, &types)
-            .into_iter()
-            .map(Create::EnumType)
-            .collect();
+        let mut found: Vec<Create> =
+            into_couples(enum_type::create::find(previous, current, &types));
         let sides: Vec<_> = types.iter().map(RenameEnumType::sides).collect();
         for declared in current {
             if let Some(snapshot) =
                 snapshot_of(&declared.name, previous, &sides, |known| &known.name)
             {
-                found.extend(
-                    enum_value::create::find(
-                        snapshot,
-                        declared,
-                        &renamed.enum_values(&declared.name),
-                    )
-                    .into_iter()
-                    .map(Create::EnumValue),
-                );
+                found.extend(into_couples(enum_value::create::find(
+                    snapshot,
+                    declared,
+                    &renamed.enum_values(&declared.name),
+                )));
             }
         }
         Self(found)
@@ -113,12 +107,11 @@ impl CreateFound {
         snapshots: &[ParsedSchema],
         renamed: &RenameFound,
     ) -> Self {
-        Self(
-            table::create::find(schemas, snapshots, &renamed.tables())
-                .into_iter()
-                .map(Create::Table)
-                .collect(),
-        )
+        Self(into_couples(table::create::find(
+            schemas,
+            snapshots,
+            &renamed.tables(),
+        )))
     }
 
     /// What is created in the columns of a table, `previous` being its
@@ -130,17 +123,12 @@ impl CreateFound {
         renamed: &RenameFound,
     ) -> Self {
         let (prev_cols, curr_cols) = (column::by_name(previous), column::by_name(current));
-        Self(
-            column::create::find(
-                &current.table_name,
-                &prev_cols,
-                &curr_cols,
-                &renamed.columns(),
-            )
-            .into_iter()
-            .map(Create::Column)
-            .collect(),
-        )
+        Self(into_couples(column::create::find(
+            &current.table_name,
+            &prev_cols,
+            &curr_cols,
+            &renamed.columns(),
+        )))
     }
 
     /// The keys created in a table, `previous` being its snapshot and
@@ -152,12 +140,12 @@ impl CreateFound {
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Self {
-        Self(
-            key::create::find(previous, current, &renamed.tables(), &renamed.columns())
-                .into_iter()
-                .map(Create::Key)
-                .collect(),
-        )
+        Self(into_couples(key::create::find(
+            previous,
+            current,
+            &renamed.tables(),
+            &renamed.columns(),
+        )))
     }
 
     /// The indexes created in a table, `previous` being its snapshot and
@@ -169,23 +157,18 @@ impl CreateFound {
         current: &ParsedSchema,
         renamed: &RenameFound,
     ) -> Self {
-        Self(
-            index::create::find(previous, current, &renamed.indexes(), &renamed.columns())
-                .into_iter()
-                .map(Create::Index)
-                .collect(),
-        )
+        Self(into_couples(index::create::find(
+            previous,
+            current,
+            &renamed.indexes(),
+            &renamed.columns(),
+        )))
     }
 
     /// The extensions a table needs now, `previous` being its snapshot and
     /// `current` its model.
     pub fn collect_extensions(previous: &ParsedSchema, current: &ParsedSchema) -> Self {
-        Self(
-            extension::create::find(previous, current)
-                .into_iter()
-                .map(Create::Extension)
-                .collect(),
-        )
+        Self(into_couples(extension::create::find(previous, current)))
     }
 }
 

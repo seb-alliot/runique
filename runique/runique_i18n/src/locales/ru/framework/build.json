@@ -35,6 +35,7 @@
     "cache_control_invalid": "Недопустимое значение заголовка Cache-Control: '{}'",
     "media_root_unusable": "Не удаётся создать каталог MEDIA_ROOT '{}' или получить к нему доступ: {}",
     "secret_key_weak": "SECRET_KEY отсутствует, пуст, имеет значение по умолчанию или короче 32 символов",
+    "port_reserved": "PORT={} зарезервирован системой. Выберите другой порт, например 80, 443 или 3000.",
     "public_url_missing": "Публичный URL не задан: ссылки сброса строились бы из заголовка Host запроса",
     "acme_domain_missing": "ACME_ENABLED=true, но ACME_DOMAIN не задан",
     "acme_email_missing": "ACME_ENABLED=true, но ACME_EMAIL не задан",

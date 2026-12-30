@@ -60,7 +60,7 @@ messages! {
     fn staged_upload_directory_not_removed(%dir, %error) [WARN] => keys::framework::forms::log::STAGED_UPLOAD_DIRECTORY_NOT_REMOVED;
     fn upload_folder_not_swept(%dir, %error) [WARN] => keys::framework::forms::log::UPLOAD_FOLDER_NOT_SWEPT;
     fn abandoned_staging_directory_not_removed(%dir, %error) [WARN] => keys::framework::forms::log::ABANDONED_STAGING_DIRECTORY_NOT_REMOVED;
-    fn unsupported_column(%field, ?col_type) [DEBUG] => keys::framework::forms::log::UNSUPPORTED_COLUMN;
+    fn unsupported_column(%field, ?col_type) [forms.field] => keys::framework::forms::log::UNSUPPORTED_COLUMN;
     fn value_not_converted(%field, %raw, %error) [forms.field] => keys::framework::forms::log::CLEANED_CONVERSION_FAILED;
     fn validation_failed(?error) [forms.validate] => keys::framework::forms::log::VALIDATION_FAILED;
     fn form_write_failed(%error) [WARN] => keys::framework::forms::log::FORM_WRITE_FAILED;

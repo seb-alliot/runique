@@ -20,7 +20,7 @@ No middleware is configured through `.env`. In development (`RUNIQUE_ENV=dev`), 
 | `ACME_ENABLED` | `false` | Let's Encrypt certificates handled by Runique (`acme` feature) |
 | `ACME_DOMAIN`, `ACME_EMAIL` | — | Required when `ACME_ENABLED=true` |
 | `ACME_CERTS_DIR` | `./certs` | Certificate folder, an absolute path in production |
-| `RUST_LOG` | — | Log filter (`tracing`), overrides the default level (`debug` with `RUNIQUE_ENV=dev`, `warn` otherwise) |
+| `RUST_LOG` | — | Log filter (`tracing`), overrides the default level (`debug` with `DEBUG=true`, `info` with `RUNIQUE_ENV=dev`, `warn` otherwise) |
 | `RUNIQUE_LOG_FILE` | — | Adds a log file, with no recompiling |
 
 See [Network & HTTP](/docs/en/installation/network) for ACME.

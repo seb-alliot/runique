@@ -284,6 +284,7 @@ async fn run_fails_when_its_address_is_taken() {
         .await
         .expect("run returns at once when it cannot bind");
     let error = outcome.expect_err("the address is taken").to_string();
-    assert!(!error.is_empty());
+    assert!(error.contains(&format!("127.0.0.1:{port}")), "{error}");
+    assert!(error.contains("PORT"), "{error}");
     drop(taken);
 }

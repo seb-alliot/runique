@@ -17,11 +17,16 @@ use tracing_subscriber::{
 use super::{
     LogFormat, LogOutput, LogRotation, RuniqueLog,
     output::{
+        console_format::ConsoleEvent,
         destination,
         file_format::{FileFields, MarkdownEvent},
     },
 };
 use crate::config::env::{is_debug, is_dev};
+
+/// Lines another setting already turns on or off: those of Runique by their
+/// channel, the SQL queries by `DB_LOGGING`.
+const SET_ELSEWHERE: &str = "runique=debug,sqlx::query=debug";
 
 /// A log destination, with the least severe level it gets when it has one.
 #[derive(Debug, Clone)]
@@ -61,9 +66,8 @@ impl RuniqueLog {
             return Vec::new();
         }
 
-        // `DEBUG=true` has to let its channels through in production too.
         let filter = std::env::var("RUST_LOG").map_or_else(
-            |_| EnvFilter::new(self.default_filter(is_dev() || is_debug())),
+            |_| EnvFilter::new(self.default_filter(is_dev(), is_debug())),
             EnvFilter::new,
         );
 
@@ -80,7 +84,7 @@ impl RuniqueLog {
             outputs.push(LogOutput::file(path).into());
         }
 
-        let (layers, guards) = Self::build_layers(outputs);
+        let (layers, guards) = Self::build_layers(self.span_events(), outputs);
 
         let already_installed = tracing_subscriber::registry()
             .with(layers)
@@ -107,13 +111,18 @@ impl RuniqueLog {
     /// The filter used without `RUST_LOG`: one level for everything, and the
     /// one of `session.library` for `tower_sessions`, never louder than the
     /// first. A `subscriber_level` that names targets is kept as written.
-    pub(super) fn default_filter(&self, verbose: bool) -> String {
-        let general =
-            self.subscriber_level
-                .as_deref()
-                .unwrap_or(if verbose { "debug" } else { "warn" });
-        let Ok(loudest) = general.parse::<LevelFilter>() else {
-            return general.to_owned();
+    ///
+    /// `RUNIQUE_ENV=dev` without `DEBUG` asks for `info`, with [`SET_ELSEWHERE`]
+    /// open. `DEBUG=true` shows every `debug` line, in production too.
+    pub(super) fn default_filter(&self, dev: bool, debug: bool) -> String {
+        let (general, loudest) = match self.subscriber_level.as_deref() {
+            Some(level) => match level.parse() {
+                Ok(loudest) => (level.to_owned(), loudest),
+                Err(_) => return level.to_owned(),
+            },
+            None if debug => ("debug".to_owned(), LevelFilter::DEBUG),
+            None if dev => (format!("info,{SET_ELSEWHERE}"), LevelFilter::DEBUG),
+            None => ("warn".to_owned(), LevelFilter::WARN),
         };
         let sessions = self
             .session
@@ -125,11 +134,21 @@ impl RuniqueLog {
         format!("{general},tower_sessions={sessions}")
     }
 
+    /// The time each span took, one line when it closes: a request has its own,
+    /// so they follow `errors.request`.
+    pub(super) fn span_events(&self) -> FmtSpan {
+        match self.errors.as_ref().and_then(|errors| errors.request) {
+            Some(_) => FmtSpan::CLOSE,
+            None => FmtSpan::NONE,
+        }
+    }
+
     /// Builds one `fmt` layer per output plus the matching non-blocking file
     /// guards. Split out from [`init_subscriber`](Self::init_subscriber) so it can
     /// be exercised with a thread-local subscriber in tests (the global one can
     /// only be installed once per process).
     pub(super) fn build_layers(
+        span_events: FmtSpan,
         outputs: Vec<impl Into<Destination>>,
     ) -> (
         Vec<Box<dyn Layer<Registry> + Send + Sync>>,
@@ -142,10 +161,8 @@ impl RuniqueLog {
             let Destination { output, level } = destination.into();
             let layer: Box<dyn Layer<Registry> + Send + Sync> = match output {
                 LogOutput::Stdout => fmt::layer()
-                    // Read by a person: local time, to the second. The
-                    // files keep the offset and the fractions.
-                    .with_timer(ChronoLocal::new("%Y-%m-%d %H:%M:%S".to_owned()))
-                    .with_span_events(FmtSpan::CLOSE)
+                    .with_span_events(span_events.clone())
+                    .event_format(ConsoleEvent::new())
                     .boxed(),
                 LogOutput::File {
                     path,
@@ -171,7 +188,7 @@ impl RuniqueLog {
                         .with_timer(ChronoLocal::rfc_3339())
                         .with_ansi(false)
                         .with_writer(writer)
-                        .with_span_events(FmtSpan::CLOSE);
+                        .with_span_events(span_events.clone());
                     match format {
                         LogFormat::Json => layer.json().boxed(),
                         LogFormat::Text => layer.fmt_fields(FileFields::new()).boxed(),

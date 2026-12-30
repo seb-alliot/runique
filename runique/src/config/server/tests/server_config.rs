@@ -25,6 +25,17 @@ fn a_linked_host_is_answered_without_being_listed_twice() {
 }
 
 #[test]
+fn a_port_of_the_system_stops_the_build_unless_acme_sets_its_own() {
+    let mut server = ServerConfig::default();
+    assert!(server.validate().is_ok());
+    // SMTP: refused on every system.
+    server.listen.port = 25;
+    assert!(server.validate().is_err());
+    server.tls.certificate.automatic = true;
+    assert_eq!(server.validate().is_ok(), cfg!(feature = "acme"));
+}
+
+#[test]
 fn accepting_a_host_links_nothing() {
     let mut server = ServerConfig::default();
     server.domains.accepted_hosts = vec![".site.fr".into()];

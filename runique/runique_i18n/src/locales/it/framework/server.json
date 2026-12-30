@@ -30,6 +30,7 @@
     "stop": "ctrl + c per fermare"
   },
   "error": {
+    "cannot_listen": "Impossibile ascoltare su {}: {}. Controlli PORT e IP_SERVER nel .env e che nessun altro programma usi questa porta.",
     "acme_not_compiled": "ACME_ENABLED=true ma la feature `acme` non è compilata.",
     "acme_authorization_status": "stato di autorizzazione inatteso: {}",
     "acme_order_not_ready": "ordine ACME non pronto: {}",

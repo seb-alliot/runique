@@ -35,6 +35,7 @@
     "cache_control_invalid": "Ungültiger Wert für den Cache-Control-Header: '{}'",
     "media_root_unusable": "Das MEDIA_ROOT-Verzeichnis '{}' kann nicht erstellt oder geöffnet werden: {}",
     "secret_key_weak": "SECRET_KEY fehlt, ist leer, hat den Standardwert oder ist kürzer als 32 Zeichen",
+    "port_reserved": "PORT={} ist für das System reserviert. Wählen Sie einen anderen Port, zum Beispiel 80, 443 oder 3000.",
     "public_url_missing": "Keine öffentliche URL: Reset-Links würden aus dem Host-Header der Anfrage gebaut",
     "acme_domain_missing": "ACME_ENABLED=true, aber ACME_DOMAIN ist nicht gesetzt",
     "acme_email_missing": "ACME_ENABLED=true, aber ACME_EMAIL ist nicht gesetzt",

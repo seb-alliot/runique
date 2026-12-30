@@ -4,7 +4,7 @@
 
 | Variable | Défaut | Description |
 |----------|--------|-------------|
-| `RUNIQUE_ENV` | `prod` | `dev` ou `prod`, quelle que soit la casse ; absente ou inconnue, c'est `prod` (avec un avertissement si la valeur est inconnue). Lue **une seule fois** au démarrage. En `dev` : cookie de session sans `Secure`, niveau de log `debug` (sauf `RUST_LOG`), templates relus à chaque requête, en-têtes no-cache sur `localhost`, page d'accueil par défaut si `/` n'est pas déclaré, URL publique à `http://127.0.0.1:{PORT}` (`.with_public_url()` ignorée), hôtes autorisés non validés, pas de `upgrade-insecure-requests`, pas de SRI et fichiers statiques en `no-cache` pour que le CSS modifié se recharge sans redémarrer. En `prod` : contrôles de sécurité au démarrage (`SECRET_KEY`, `with_public_url`, mailer du reset, ACME). |
+| `RUNIQUE_ENV` | `prod` | `dev` ou `prod`, quelle que soit la casse ; absente ou inconnue, c'est `prod` (avec un avertissement si la valeur est inconnue). Lue **une seule fois** au démarrage. En `dev` : cookie de session sans `Secure`, niveau de log `info` (sauf `DEBUG=true` ou `RUST_LOG`), templates relus à chaque requête, en-têtes no-cache sur `localhost`, page d'accueil par défaut si `/` n'est pas déclaré, URL publique à `http://127.0.0.1:{PORT}` (`.with_public_url()` ignorée), hôtes autorisés non validés, pas de `upgrade-insecure-requests`, pas de SRI et fichiers statiques en `no-cache` pour que le CSS modifié se recharge sans redémarrer. En `prod` : contrôles de sécurité au démarrage (`SECRET_KEY`, `with_public_url`, mailer du reset, ACME). |
 | `DEBUG` | `false` | Affiche les pages d'erreur détaillées et allume tous les canaux de log (voir [Tracing](/docs/fr/configuration/tracing)), lu **une seule fois** au démarrage. Accepte `true`/`1`/`yes`/`on` et `false`/`0`/`no`/`off`, quelle que soit la casse. Fonctionne aussi avec `RUNIQUE_ENV=prod` pour diagnostiquer un problème en direct : déconseillé, car tous les visiteurs voient alors ces pages (un avertissement s'affiche au démarrage). |
 | `BASE_DIR` | `.` | Répertoire racine de l'application |
 | `TIME_ZONE` | `UTC` | Fuseau horaire du site, sous la forme région/ville (`Europe/Paris`, `America/Toronto`). Un nom qui n'est pas un fuseau arrête le démarrage. L'administration affiche à cette heure les dates qui portent leur fuseau (colonnes `timestamp_tz`) ; une colonne `timestamp` classique reste affichée telle qu'elle est stockée. Dans un template : `{{ date \| date(format="%d/%m/%Y %H:%M", timezone=timezone) }}`. Dans le code : `config.timezone`. |
@@ -95,7 +95,7 @@ ALTER USER 'mon_site'@'localhost' WITH MAX_USER_CONNECTIONS 15;
 
 | Variable | Défaut | Description |
 |----------|--------|-------------|
-| `DB_LOGGING` | `false` | Active les logs SQL (`true`, `1`, `yes`) |
+| `DB_LOGGING` | `false` | Écrit chaque requête SQL dans les logs, sans ses valeurs (`true`, `1`, `yes`). Visible avec `RUNIQUE_ENV=dev` ou `DEBUG=true` ; en production sans `DEBUG`, elle reste cachée, sauf si `RUST_LOG` contient `sqlx::query=debug` |
 
 ---
 

@@ -35,6 +35,7 @@
     "cache_control_invalid": "无效的 Cache-Control 头值：'{}'",
     "media_root_unusable": "无法创建或访问 MEDIA_ROOT 目录 '{}'：{}",
     "secret_key_weak": "SECRET_KEY 缺失、为空、为默认值或少于 32 个字符",
+    "port_reserved": "PORT={} 为系统保留端口。请选择其他端口，例如 80、443 或 3000。",
     "public_url_missing": "没有公开 URL：重置链接将根据请求的 Host 头生成",
     "acme_domain_missing": "ACME_ENABLED=true 但未设置 ACME_DOMAIN",
     "acme_email_missing": "ACME_ENABLED=true 但未设置 ACME_EMAIL",

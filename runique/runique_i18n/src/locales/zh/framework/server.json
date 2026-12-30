@@ -30,6 +30,7 @@
     "stop": "按 Ctrl + C 停止"
   },
   "error": {
+    "cannot_listen": "无法监听 {}：{}。请检查 .env 中的 PORT 和 IP_SERVER，并确认没有其他程序占用该端口。",
     "acme_not_compiled": "ACME_ENABLED=true，但未编译 `acme` 功能。",
     "acme_authorization_status": "意外的授权状态：{}",
     "acme_order_not_ready": "ACME 订单未就绪：{}",

@@ -35,6 +35,7 @@
     "cache_control_invalid": "Valeur d'en-tête Cache-Control invalide : '{}'",
     "media_root_unusable": "Impossible de créer ou d'accéder au dossier MEDIA_ROOT '{}' : {}",
     "secret_key_weak": "SECRET_KEY est absente, vide, à sa valeur par défaut, ou fait moins de 32 caractères",
+    "port_reserved": "PORT={} est réservé au système. Choisissez un autre port, par exemple 80, 443 ou 3000.",
     "public_url_missing": "Aucune URL publique : les liens de reset seraient construits à partir de l'en-tête Host de la requête",
     "acme_domain_missing": "ACME_ENABLED=true mais ACME_DOMAIN n'est pas défini",
     "acme_email_missing": "ACME_ENABLED=true mais ACME_EMAIL n'est pas défini",

@@ -2,14 +2,14 @@
 //! entry parsing.
 use runique_i18n::keys::crates::dsl::error;
 use syn::{
-    Ident, LitStr, Result, Token,
+    Ident, Result, Token,
     parse::{Parse, ParseStream},
     punctuated::Punctuated,
 };
 
 use super::{
     keys::{foreign_key_action::parse_fk_action, several_fields::KEY_FIELDS},
-    sql_identifier::validate_key_name,
+    sql_identifier::optional_as_name,
 };
 use crate::{
     ast::{FkAction, RelationDef},
@@ -181,13 +181,8 @@ fn optional_keyword_then_ident(input: ParseStream, keyword: &str) -> Result<Opti
 
 /// The optional `as "name"` after the actions of a `belongs_to`.
 fn optional_key_name(input: ParseStream) -> Result<Option<String>> {
-    if !input.peek(Token![as]) {
-        return Ok(None);
-    }
-    input.parse::<Token![as]>()?;
-    let given: LitStr = input.parse()?;
-    validate_key_name(&given)?;
-    Ok(Some(given.value()))
+    let given = optional_as_name(input, error::INVALID_KEY_NAME)?;
+    Ok(given.map(|name| name.value()))
 }
 
 /// `as`, then the name the relation is given. `as` is a strict Rust keyword:

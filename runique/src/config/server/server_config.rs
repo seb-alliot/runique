@@ -49,6 +49,11 @@ impl ServerConfig {
 
     /// Refuses the settings no server can run with, whatever the mode.
     pub fn validate(&self) -> Result<(), BuildError> {
+        // The automatic certificate listens on 80 and 443, never on `PORT`.
+        let acme_active = cfg!(feature = "acme") && self.tls.certificate.automatic;
+        if !acme_active {
+            self.listen.validate()?;
+        }
         self.domains.validate()?;
         self.headers.validate()
     }

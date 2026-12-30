@@ -30,6 +30,7 @@
     "stop": "Strg + C zum Beenden"
   },
   "error": {
+    "cannot_listen": "Auf {} kann nicht gelauscht werden: {}. Prüfen Sie PORT und IP_SERVER in der .env und ob ein anderes Programm diesen Port verwendet.",
     "acme_not_compiled": "ACME_ENABLED=true, aber das Feature `acme` ist nicht einkompiliert.",
     "acme_authorization_status": "unerwarteter Autorisierungsstatus: {}",
     "acme_order_not_ready": "ACME-Bestellung nicht bereit: {}",

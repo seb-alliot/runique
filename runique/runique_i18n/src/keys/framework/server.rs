@@ -4,6 +4,7 @@ pub mod error {
     pub const ACME_NO_HTTP_CHALLENGE: &str = "framework.server.error.acme_no_http_challenge";
     pub const ACME_NOT_COMPILED: &str = "framework.server.error.acme_not_compiled";
     pub const ACME_ORDER_NOT_READY: &str = "framework.server.error.acme_order_not_ready";
+    pub const CANNOT_LISTEN: &str = "framework.server.error.cannot_listen";
     pub const SECRET_KEY_DEFAULT: &str = "framework.server.error.secret_key_default";
 }
 pub mod hint {

@@ -4,7 +4,7 @@ use proc_macro2::Span;
 use runique_i18n::keys::crates::dsl::error;
 use syn::{Ident, Lit, LitStr, Result, Token, parse::ParseStream};
 
-use super::sql_identifier::{validate_index_name, validate_search_config};
+use super::sql_identifier::{optional_as_name, validate_sql_identifier};
 use crate::{
     ast::{IndexCondition, IndexGroup, IndexMethod, IndexTest, IndexValue},
     message::say,
@@ -49,13 +49,7 @@ fn parse_index(input: ParseStream) -> Result<IndexGroup> {
         }
     }
 
-    let mut name = None;
-    if input.peek(Token![as]) {
-        input.parse::<Token![as]>()?;
-        let given: LitStr = input.parse()?;
-        validate_index_name(&given)?;
-        name = Some(given.value());
-    }
+    let name = optional_as_name(input, error::INVALID_INDEX_NAME)?.map(|name| name.value());
     if name.is_none() && (method.is_some() || !condition.is_empty()) {
         return Err(syn::Error::new(place, say(error::INDEX_NAME_REQUIRED, &[])));
     }
@@ -135,7 +129,7 @@ fn parse_method(input: ParseStream) -> Result<IndexMethod> {
             let content;
             syn::parenthesized!(content in input);
             let config: LitStr = content.parse()?;
-            validate_search_config(&config)?;
+            validate_sql_identifier(&config, error::INVALID_SEARCH_CONFIG)?;
             if !content.is_empty() {
                 return Err(content.error(say(error::INDEX_METHOD_UNKNOWN, &[&content])));
             }

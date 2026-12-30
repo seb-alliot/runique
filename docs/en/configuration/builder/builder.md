@@ -166,7 +166,7 @@ RuniqueApp::builder(config)
 
 #### `subscriber_level`: subscriber level
 
-Default: `"debug"` if `RUNIQUE_ENV=dev`, otherwise `"warn"`. The `RUST_LOG` environment variable always takes priority.
+Default: `"debug"` if `DEBUG=true`, `"info"` if `RUNIQUE_ENV=dev`, otherwise `"warn"`. In dev, the channels set to `DEBUG` and the queries of `DB_LOGGING=true` show too. The `RUST_LOG` environment variable always takes priority.
 
 ```rust
 RuniqueApp::builder(config)

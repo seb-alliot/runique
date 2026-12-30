@@ -18,12 +18,14 @@ use runique_i18n::keys::framework::subprocess::log::{HEADERS_DROPPED, NOT_OWNED,
 
 use super::*;
 use hyper_util::rt::TokioIo;
+use serial_test::serial;
 use tokio::net::TcpStream;
 
 use crate::{
     auth::{
         gate::test_support::fixtures::pk, permissions::rank::Rank, user::current_user::CurrentUser,
     },
+    log::{RuniqueLog, log_init, reset_log_for_test},
     security::{csrf::CsrfToken, hosts::trusted_proxies::ClientIp},
 };
 use crate::{
@@ -410,12 +412,16 @@ async fn only_the_declared_header_reaches_the_upstream() {
 }
 
 #[tokio::test]
+#[serial]
 async fn a_dropped_header_is_logged_by_name_without_its_value() {
+    reset_log_for_test();
+    log_init(RuniqueLog::new().subprocess(|s| s.headers(tracing::Level::DEBUG)));
     let api = Upstream::new(upstream().await).unwrap();
     let mut req = request(Method::GET, "/echo", "");
     req.headers_mut()
         .insert("x-user-id", HeaderValue::from_static("typed-value"));
     let (status, logged) = forwarded_and_logged(&api, req).await;
+    reset_log_for_test();
     assert_eq!(status, StatusCode::OK);
     assert!(logged.contains(&*t(HEADERS_DROPPED)), "{logged}");
     assert!(logged.contains("x-user-id"), "{logged}");

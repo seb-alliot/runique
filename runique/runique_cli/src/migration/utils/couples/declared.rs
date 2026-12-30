@@ -2,7 +2,8 @@
 //! once.
 
 /// Declares the couples of a variant: the enum, the table each couple is
-/// inside ([`Couple`](super::couple::Couple)), and on each struct that holds
+/// inside ([`Couple`](super::couple::Couple)), the couple each struct found
+/// makes (`From`), and on each struct that holds
 /// them (`read from`) one method per kind, handing its couples back.
 ///
 /// - `whole`: a couple that is inside no table;
@@ -31,6 +32,10 @@ macro_rules! couples {
             $( $( $Value($value), )+ )?
         }
 
+        $( $( couples!(@from $Couples $Whole $whole); )+ )?
+        $( couples!(@from $Couples $Inside $inside); )+
+        $( $( couples!(@from $Couples $Value $value); )+ )?
+
         impl $crate::migration::utils::Couple for $Couples {
             fn table(&self) -> Option<&str> {
                 match self {
@@ -38,6 +43,13 @@ macro_rules! couples {
                     $( $Couples::$Inside(found) => Some(&found.table), )+
                     $( $( $Couples::$Value(_) => None, )+ )?
                 }
+            }
+        }
+    };
+    (@from $Couples:ident $Kind:ident $found:ty) => {
+        impl From<$found> for $Couples {
+            fn from(found: $found) -> Self {
+                $Couples::$Kind(found)
             }
         }
     };

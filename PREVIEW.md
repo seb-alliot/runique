@@ -164,6 +164,32 @@ The target is `runique::log::<theme>`: `admin`, `auth`, `builder`, `db`, `errors
 
 **Migrate:** in `RUST_LOG`, replace the module with the theme: `RUST_LOG=runique::log::admin=debug`. A filter on `runique` alone doesn't change.
 
+### `RUNIQUE_ENV=dev` no longer shows the `debug` lines of libraries
+
+**Status:** In progress
+
+**Before**
+
+Without `RUST_LOG`, `RUNIQUE_ENV=dev` showed every `debug` line, even with `DEBUG=false`: those of the libraries, those of the project, and the content of the rich texts read by `html5ever`.
+
+**After**
+
+| `.env` | General level |
+|---|---|
+| `DEBUG=true` | `debug` |
+| `RUNIQUE_ENV=dev` and `DEBUG=false` | `info` |
+| production and `DEBUG=false` | `warn` |
+
+In dev, a channel set to `DEBUG` in `with_log` and the queries of `DB_LOGGING=true` still show. On the console, a query is labelled `SQL` instead of `DEBUG`.
+
+Three lines now need `DEBUG=true`, or their channel set by hand:
+
+- how long a span took, when it closes (`close time.busy=…`), those of the project included: `errors.request`;
+- a column without a field of its own, shown as a text field: `forms.field`;
+- the headers not passed on to the external process: `subprocess.headers`, a new channel.
+
+**Migrate:** to see the `debug!` lines of the project again in dev, set `DEBUG=true`, or `RUST_LOG=info,my_project=debug` for those alone.
+
 ### Log files have a format
 
 **Status:** In progress
@@ -287,6 +313,25 @@ A form without files, or a JSON body read by `Request`, was limited to 2 MiB wit
 `RUNIQUE_MAX_FORM_KB` sets that limit, in KiB. Without it, 2048, as before. This body is read into memory: a high limit multiplies the memory one request can take.
 
 **Migrate:** nothing.
+
+### A `PORT` reserved for the system is refused
+
+**Status:** Stable
+
+**Before**
+
+`PORT` accepted any value from 0 to 65535. When the port could not be opened, the terminal had already announced a running server.
+
+**After**
+
+`.build()` refuses a port reserved for the system:
+
+- Linux and macOS: 0 to 1023, except 80 and 443;
+- Windows: 0 and the ports of its own services, including 135, 139, 445, 3389, 5985 and 5986.
+
+With `ACME_ENABLED=true` and the `acme` feature, `PORT` is not checked: the server listens on 80 and 443. A port already in use gives an error naming the address, `PORT` and `IP_SERVER`, and the startup message only appears once the port is open.
+
+**Migrate:** a project listening on a refused port picks another one in its `.env`, for example `PORT=3000`.
 
 ### Two middlewares on the same slot
 

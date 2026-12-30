@@ -30,6 +30,7 @@
     "stop": "停止するには Ctrl + C"
   },
   "error": {
+    "cannot_listen": "{} で待ち受けできません: {}。.env の PORT と IP_SERVER を確認し、他のプログラムがこのポートを使用していないか確認してください。",
     "acme_not_compiled": "ACME_ENABLED=true ですが、`acme` フィーチャーがコンパイルされていません。",
     "acme_authorization_status": "予期しない認可ステータス：{}",
     "acme_order_not_ready": "ACME の注文が準備できていません：{}",
