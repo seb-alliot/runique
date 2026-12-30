@@ -159,7 +159,7 @@ my_crate4 = { git = "https://github.com/user/my_crate", rev = "a1b2c3d" }
 utils = { path = "../utils" }
 
 # Local during development, crates.io when publishing
-derive_form = { path = "../derive_form", version = "4.0.0" }
+derive_form = { path = "../derive_form", version = "4.1.0-preview" }
 
 # Rename a dependency: it is used under the name `json` in the code
 json = { package = "serde_json", version = "1.0" }
@@ -328,7 +328,7 @@ Used by `build.rs`, a program compiled and run **before** your crate (generate c
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = "0.59"
+windows-sys = "0.101"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }
@@ -533,7 +533,7 @@ Careful: a field or an enum variant under `#[cfg]` changes the **shape** of the 
 
 ```toml
 [package.metadata.docs.rs]
-features = ["all-databases"]
+features = ["all-databases", "admin", "acme"]
 # or: all-features = true
 ```
 
@@ -681,14 +681,18 @@ A workspace groups several packages that share a single `Cargo.lock` and a singl
 [workspace]
 members = [
     "runique/runique_dsl",
+    "runique/runique_i18n",
+    "runique/runique_atomic",
     "runique/derive_form",
     "runique",
+    "runique/runique_cli",
     "demo-app",
+    "demo-app/migration",
 ]
-resolver = "3"
+resolver = "2"
 
 [workspace.package]
-version = "4.0.0"
+version = "4.1.0-preview"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
@@ -696,7 +700,7 @@ license = "MIT"
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
-derive_form = { path = "runique/derive_form", version = "4.0.0" }
+derive_form = { path = "runique/derive_form", version = "4.1.0-preview" }
 ```
 
 `members` accepts wildcards (`members = ["crates/*"]`) and `exclude` removes folders.
@@ -736,7 +740,7 @@ cargo build --workspace --exclude demo-app
 
 ### 10.4 Publishing order
 
-A member that depends on another through `path` must also give a `version` to be publishable. You publish in dependency order: for Runique, `runique_dsl`, then `derive_form`, then `runique`.
+A member that depends on another through `path` must also give a `version` to be publishable. You publish in dependency order: for Runique, `runique_i18n`, then `runique_dsl` and `runique_atomic`, then `derive_form`, then `runique`, then `runique-cli`.
 
 ---
 
@@ -749,12 +753,13 @@ A member that depends on another through `path` must also give a `version` to be
 
 # Explicit: different name or path
 [lib]
-name = "runique"
+name = "my_lib"
 path = "src/lib.rs"
 
+# The `runique` command, in the Cargo.toml of the `runique-cli` crate
 [[bin]]
 name = "runique"
-path = "src/bin/runique.rs"
+path = "src/main.rs"
 
 [[example]]
 name = "demo"

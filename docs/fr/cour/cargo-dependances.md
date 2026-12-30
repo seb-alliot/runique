@@ -159,7 +159,7 @@ ma_crate4 = { git = "https://github.com/user/ma_crate", rev = "a1b2c3d" }
 utils = { path = "../utils" }
 
 # Local pendant le développement, crates.io à la publication
-derive_form = { path = "../derive_form", version = "4.0.0" }
+derive_form = { path = "../derive_form", version = "4.1.0-preview" }
 
 # Renommer une dépendance : on l'utilise sous le nom `json` dans le code
 json = { package = "serde_json", version = "1.0" }
@@ -328,7 +328,7 @@ Utilisées par `build.rs`, un programme compilé et exécuté **avant** ta crate
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = "0.59"
+windows-sys = "0.101"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }
@@ -533,7 +533,7 @@ Attention : un champ ou une variante d'enum sous `#[cfg]` change la **forme** du
 
 ```toml
 [package.metadata.docs.rs]
-features = ["all-databases"]
+features = ["all-databases", "admin", "acme"]
 # ou : all-features = true
 ```
 
@@ -681,14 +681,18 @@ Un workspace regroupe plusieurs packages qui partagent un seul `Cargo.lock` et u
 [workspace]
 members = [
     "runique/runique_dsl",
+    "runique/runique_i18n",
+    "runique/runique_atomic",
     "runique/derive_form",
     "runique",
+    "runique/runique_cli",
     "demo-app",
+    "demo-app/migration",
 ]
-resolver = "3"
+resolver = "2"
 
 [workspace.package]
-version = "4.0.0"
+version = "4.1.0-preview"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT"
@@ -696,7 +700,7 @@ license = "MIT"
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
-derive_form = { path = "runique/derive_form", version = "4.0.0" }
+derive_form = { path = "runique/derive_form", version = "4.1.0-preview" }
 ```
 
 `members` accepte des jokers (`members = ["crates/*"]`) et `exclude` retire des dossiers.
@@ -736,7 +740,7 @@ cargo build --workspace --exclude demo-app
 
 ### 10.4 Ordre de publication
 
-Un membre qui dépend d'un autre par `path` doit aussi donner une `version` pour être publiable. On publie dans l'ordre des dépendances : chez Runique, `runique_dsl`, puis `derive_form`, puis `runique`.
+Un membre qui dépend d'un autre par `path` doit aussi donner une `version` pour être publiable. On publie dans l'ordre des dépendances : chez Runique, `runique_i18n`, puis `runique_dsl` et `runique_atomic`, puis `derive_form`, puis `runique`, puis `runique-cli`.
 
 ---
 
@@ -749,12 +753,13 @@ Un membre qui dépend d'un autre par `path` doit aussi donner une `version` pour
 
 # Explicite : nom ou chemin différent
 [lib]
-name = "runique"
+name = "ma_lib"
 path = "src/lib.rs"
 
+# La commande `runique`, dans le Cargo.toml de la crate `runique-cli`
 [[bin]]
 name = "runique"
-path = "src/bin/runique.rs"
+path = "src/main.rs"
 
 [[example]]
 name = "demo"
