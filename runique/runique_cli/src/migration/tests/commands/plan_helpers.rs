@@ -130,7 +130,7 @@ pub(crate) fn files_of(state: &ReadState, storage: EnumStorage) -> Result<Vec<(S
     let sorted = SortOrder::of(state, &diff);
     Ok(run_files("20260101_000000", &diff, &sorted, storage)
         .into_iter()
-        .map(|(changes, module)| (module, changes.content(storage)))
+        .map(|(changes, module)| (module, changes.content()))
         .collect())
 }
 
@@ -158,9 +158,5 @@ pub(super) fn written_from(
     migrations_path: &str,
     starting_points: &[String],
 ) -> Plan {
-    written(
-        &from_point(listed, starting_points),
-        migrations_path,
-        EnumStorage::Database,
-    )
+    written(&from_point(listed, starting_points), migrations_path)
 }

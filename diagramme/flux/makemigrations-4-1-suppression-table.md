@@ -43,4 +43,4 @@ sequenceDiagram
 ## Le retour
 
 Le fichier `drop` écrit son propre `down` depuis le snapshot : table, index, clés. Ses types enum
-sont revenus avant elle, par leur fichier. La table revient vide. Le snapshot, lui, n'est pas remis par `migration down` (A1).
+sont revenus avant elle, par leur fichier. La table revient vide. Le snapshot est remis par `migration down`.

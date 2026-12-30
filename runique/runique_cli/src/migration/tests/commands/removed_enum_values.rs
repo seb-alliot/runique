@@ -155,9 +155,8 @@ fn a_merged_value_is_written_with_the_value_its_rows_take(engine: &TestEngine) {
         !up.contains("rename_enum_value") && !up.contains("add_enum_value"),
         "{up}"
     );
-    assert_eq!(
+    assert!(
         down.contains(r#"add_enum_value(manager, "genre", "Policier")"#),
-        matches!(engine.engine, DatabaseEngine::PostgreSQL),
         "{down}"
     );
 }

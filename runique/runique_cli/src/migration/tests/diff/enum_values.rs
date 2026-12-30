@@ -1,4 +1,4 @@
-use crate::{db::DatabaseEngine, migration::tests::*};
+use crate::migration::tests::*;
 
 /// The enum of a model, as `makemigrations` finds it.
 fn status(src: &str) -> ParsedEnum {
@@ -186,32 +186,24 @@ fn enum_rename_is_handed_to_the_runtime_with_its_places() {
     // The file names the operation; which engine runs it, and so whether the
     // type or the rows are written, is read when the migration runs.
     let (renamed, created, deleted) = found(&status(ENUM_V1), &status(ENUM_RENAMED));
-    for engine in [
-        DatabaseEngine::PostgreSQL,
-        DatabaseEngine::MySQL,
-        DatabaseEngine::SQLite,
-    ] {
-        let sql = generate_enum_alter_file(
-            "status",
-            &renamed.enum_values("status"),
-            &created.enum_values("status"),
-            &deleted.enum_values("status"),
-            EnumStorage::of(&engine),
-        );
-        assert!(
-            sql.contains(
-                r#"runique_cli::migration::runtime::rename_enum_value(manager, "status", "Published", "Release", &[("post", "status")]).await?;"#
-            ),
-            "{sql}"
-        );
-        assert!(!sql.contains("get_database_backend()"), "{sql}");
-    }
+    let sql = generate_enum_alter_file(
+        &renamed.enum_values("status"),
+        &created.enum_values("status"),
+        &deleted.enum_values("status"),
+    );
+    assert!(
+        sql.contains(
+            r#"runique_cli::migration::runtime::rename_enum_value(manager, "status", "Published", "Release", &[("post", "status")]).await?;"#
+        ),
+        "{sql}"
+    );
+    assert!(!sql.contains("get_database_backend()"), "{sql}");
     // The table's own file holds nothing about it.
     assert!(compare(&parse_model(ENUM_V1), &parse_model(ENUM_RENAMED)).is_empty());
 }
 
 #[test]
-fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
+fn enum_create_type_is_in_the_file_of_the_enum_only() {
     // The type is the enum's to create, once, before the tables: the file
     // that creates a table holds neither its creation nor its drop.
     let schema = parse_model(ENUM_V2);
@@ -223,25 +215,19 @@ fn enum_create_type_is_in_the_file_of_the_enum_on_postgres_only() {
     assert!(!table.contains("drop_enum_type"), "{table}");
 
     let created = created_type(ENUM_V2);
-    let on_postgres =
-        generate_enum_create_file(&created, EnumStorage::of(&DatabaseEngine::PostgreSQL));
+    let file = generate_enum_create_file(&created);
     assert!(
-        on_postgres.contains(
+        file.contains(
             r#"runique_cli::migration::runtime::create_enum_type(manager, "status", &["Draft", "Published", "Archived"]).await?;"#
         ),
-        "{on_postgres}"
+        "{file}"
     );
     assert!(
-        on_postgres.contains(
+        file.contains(
             r#"runique_cli::migration::runtime::drop_enum_type(manager, "status").await?;"#
         ),
-        "down() hands the type over to be dropped once unused:\n{on_postgres}"
+        "down() hands the type over to be dropped once unused:\n{file}"
     );
-    for engine in [DatabaseEngine::MySQL, DatabaseEngine::SQLite] {
-        let elsewhere = generate_enum_create_file(&created, EnumStorage::of(&engine));
-        assert!(!elsewhere.contains("create_enum_type"), "{elsewhere}");
-        assert!(!elsewhere.contains("drop_enum_type"), "{elsewhere}");
-    }
 }
 
 #[test]

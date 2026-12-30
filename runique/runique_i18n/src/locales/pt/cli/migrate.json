@@ -6,6 +6,10 @@
     "snapshots_upgraded": "{} snapshot(s) atualizado(s) para registrar o comprimento das colunas (sem migração).",
     "running": "Executando 'migrate {}' com o crate de migrações '{}'...",
     "complete_down": "Reversão concluída.",
+    "down_undone": "Migração(ões) desfeita(s), os seus ficheiros foram eliminados:\n  {}",
+    "down_before_failure": "Desfeita(s) antes do erro, os seus ficheiros foram eliminados:\n  {}",
+    "down_kept": "Desfeita(s) na base, mas escrita(s) à mão: o seu ficheiro fica, e o próximo `runique migration up` vai aplicá-las de novo:\n  {}",
+    "down_names_left": "`changed_from` a repor à mão (nome no modelo <- nome de volta na base):\n  {}",
     "crate_created": "Crate de migrações criado em '{}'."
   },
   "error": {
@@ -13,6 +17,12 @@
     "sqlite_key_name": "{}: o SQLite não guarda os nomes das chaves estrangeiras, e esta migração, gerada por uma versão anterior do Runique, remove `{}` pelo nome. Exclua-a e execute `runique makemigrations` novamente. Esta migração não alterou nada.",
     "engine_unsupported": "Motor de banco de dados não suportado para esta operação: {}.",
     "foreign_keys_broken": "A execução deixa linhas cuja chave estrangeira não aponta para nenhuma linha, em: {}. Nada foi aplicado.",
+    "mysql_undone": "O MySQL guarda cada alteração de uma tabela assim que é feita: o Runique desfez as desta migração. As tabelas estão como antes dela.",
+    "mysql_different": "O MySQL guarda cada alteração de uma tabela assim que é feita: o Runique desfez as desta migração, mas estas tabelas não voltaram a ser como antes dela: {}\n  {}",
+    "mysql_rows_not_back": "O que esta migração fez às linhas não é desfeito, em: {}",
+    "mysql_not_undone": "O MySQL guarda cada alteração de uma tabela assim que é feita, e o Runique não sabe desfazer uma instrução desta migração: {}\nAs alterações feitas antes do erro ficaram.",
+    "mysql_not_seen": "O MySQL guarda cada alteração de uma tabela assim que é feita, e esta migração fez algumas que o Runique não viu (`execute_unprepared`). As alterações feitas antes do erro ficaram.",
+    "mysql_not_read": "O MySQL guarda cada alteração de uma tabela assim que é feita, e o Runique não conseguiu ler as tabelas de novo: {}\nVerifique-as: podem ter ficado alterações desta migração.",
     "rebuild_column_missing": "{}: a coluna `{}` não existe nesta tabela. Esta migração não alterou nada.",
     "rebuild_key_missing": "{}: esta tabela não tem chave estrangeira na coluna `{}`. Esta migração não alterou nada.",
     "rebuild_not_carried": "{}: para alterar uma coluna, o SQLite precisa reconstruir a tabela, e o Runique não consegue manter `{}` com segurança (gatilho, restrição escrita à mão na coluna, comentário). Reconstrua a tabela à mão. Esta migração não alterou nada.",
@@ -25,6 +35,7 @@
     "column_without_value": "Tabela `{}`: a coluna «{}» volta a ser obrigatória, e há linhas sem valor nela.\nNenhum valor foi dado para elas. Execute `runique migration down` num terminal: o comando pede-o.",
     "enum_rows_without_value": "Enum `{}`: há linhas com o valor «{}», que sai do enum.\nNenhum valor foi dado para elas. Execute `runique migration down` num terminal: o comando pede-o.",
     "extension_not_created": "Não foi possível criar a extensão `{}`: {}\nSe a conta da base de dados não tem esse direito, peça a um administrador que execute `CREATE EXTENSION` uma vez nesta base e volte a executar `runique migration up`.",
+    "down_change_unknown": "{}: o Runique não consegue ler o que `{}` muda nesta migração, por isso não pode repor os snapshots. Nada foi desfeito.",
     "down_values_missing": "Há linhas que precisam de um valor, e nenhum foi dado:\n{}\nExecute `runique migration down` num terminal e responda às perguntas. Nada foi desfeito.",
     "down_no_common_value": "Tabela `{}`: a coluna «{}» volta a ser obrigatória, mas nenhum valor serve para todas as linhas que não têm um. Dê a essas linhas o seu valor e execute o comando de novo. Nada foi desfeito.",
     "down_value_held": "«{}» já está numa linha da tabela `{}`, e a sua coluna «{}» é única. Nada foi desfeito."

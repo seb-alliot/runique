@@ -9,6 +9,8 @@
 mod engines;
 mod generated;
 mod list;
+mod rolled_back;
+mod stopped_halfway;
 mod structure;
 mod written;
 
@@ -267,6 +269,11 @@ macro_rules! on_each_engine {
             #[tokio::test]
             async fn mysql() {
                 check(stringify!($case), Engine::Mysql).await;
+            }
+
+            #[tokio::test]
+            async fn mysql_stopped_halfway() {
+                stopped_halfway::check(stringify!($case)).await;
             }
 
             #[tokio::test]

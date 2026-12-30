@@ -16,15 +16,6 @@ const GONE: &str = r#"model! { Gone, table: "gone", pk: id => i32, enums: { Size
 pub(super) const FRESH: &str = r#"model! { Fresh, table: "fresh", pk: id => i32, enums: { Mood: [Happy, Sad] },
     { mood: choice [enum(Mood), required] } }"#;
 
-/// What an enum file runs on `engine`: PostgreSQL has a type to keep, the
-/// others have text.
-pub(super) fn on_postgres(engine: &TestEngine, steps: &[&str]) -> Vec<String> {
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => strings(steps),
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => Vec::new(),
-    }
-}
-
 // Every kind of file of a run, each in its place: the enums that are created,
 // the enums that are renamed, the values added to an enum, the tables that
 // are renamed, the tables, the values renamed in the rows of an enum kept as
@@ -107,16 +98,13 @@ fn the_files_of_a_run_come_in_their_stages(engine: &TestEngine) {
     let enum_file = |ending: &str| both(&migration(&path, ending));
     assert_eq!(
         enum_file("create_mood_enum"),
-        (
-            on_postgres(engine, &["create enum mood"]),
-            on_postgres(engine, &["drop enum mood"])
-        )
+        (strings(&["create enum mood"]), strings(&["drop enum mood"]))
     );
     assert_eq!(
         enum_file("rename_category_enum"),
         (
-            on_postgres(engine, &["rename enum genre category"]),
-            on_postgres(engine, &["rename enum category genre"])
+            strings(&["rename enum genre category"]),
+            strings(&["rename enum category genre"])
         )
     );
     let renamed = (
@@ -134,16 +122,16 @@ fn the_files_of_a_run_come_in_their_stages(engine: &TestEngine) {
             )
         ),
         DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert_eq!(enum_file("extend_style_enum"), (vec![], removed));
+            assert_eq!(
+                enum_file("extend_style_enum"),
+                (strings(&["add value style Haiku"]), removed)
+            );
             assert_eq!(enum_file("alter_style_enum"), renamed);
         }
     }
     assert_eq!(
         enum_file("drop_size_enum"),
-        (
-            on_postgres(engine, &["drop enum size"]),
-            on_postgres(engine, &["create enum size"])
-        )
+        (strings(&["drop enum size"]), strings(&["create enum size"]))
     );
 }
 on_every_engine!(the_files_of_a_run_come_in_their_stages);
@@ -159,14 +147,14 @@ const BOOKS_OF_THREE: &str = r#"model! { Book, table: "books", pk: id => i32, en
 // (`changed_from`); a value a column uses is taken out only when the model
 // says which value its rows take. Merged, it is written on every engine, like
 // a renamed one, with each place that holds it; its way back gives it back
-// to the type on PostgreSQL.
+// to the enum.
 fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngine) {
     let places = r#"&[("books", "genre"), ("books_genres", "value")]"#;
     let rename = |from: &str, to: &str| format!(r#"rename value genre {from} {to}"#);
     let cases: [(&str, Vec<String>, Vec<String>); 4] = [
         (
             "[Roman, Policier, Poesie, Essai]",
-            on_postgres(engine, &["add value genre Essai"]),
+            strings(&["add value genre Essai"]),
             strings(&["remove value genre Essai"]),
         ),
         (
@@ -177,18 +165,18 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
         (
             r#"[Roman [changed_from: "Poesie"], Policier]"#,
             strings(&["merge value genre Poesie Roman"]),
-            on_postgres(engine, &["add value genre Poesie"]),
+            strings(&["add value genre Poesie"]),
         ),
         (
             r#"[Novel [changed_from: "Roman"], Poesie [changed_from: "Policier"], Essai]"#,
             [
-                on_postgres(engine, &["add value genre Essai"]),
+                strings(&["add value genre Essai"]),
                 vec![rename("Roman", "Novel")],
                 strings(&["merge value genre Policier Poesie"]),
             ]
             .concat(),
             [
-                on_postgres(engine, &["add value genre Policier"]),
+                strings(&["add value genre Policier"]),
                 vec![rename("Novel", "Roman")],
                 strings(&["remove value genre Essai"]),
             ]
@@ -233,7 +221,7 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
             assert!(up.contains(&rename_text("Roman", "Novel")), "{up}");
             assert!(down.contains(&rename_text("Novel", "Roman")), "{down}");
         }
-        if values.contains("Essai") && matches!(engine.engine, DatabaseEngine::PostgreSQL) {
+        if values.contains("Essai") {
             assert!(
                 up.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
                 "{up}"
@@ -255,9 +243,6 @@ fn the_values_of_an_enum_are_added_then_renamed_then_taken_out(engine: &TestEngi
                 )),
                 "{up}"
             );
-        }
-        if up_steps.is_empty() {
-            assert!(up.contains("Nothing to run on this engine"), "{up}");
         }
     }
 }

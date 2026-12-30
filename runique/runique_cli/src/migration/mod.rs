@@ -5,6 +5,8 @@
 //! - `orchestrator`: `makemigrations`, step by step;
 //! - `builder_data`: the data builder, which reads the models and the
 //!   snapshots and says what there is to act on;
+//! - `builder_rollback`: what a migration changed, taken back where the
+//!   database doesn't do it by itself;
 //! - `data`: each type a migration acts on, by action;
 //! - `up`, `down`: the commands `migration up` and `migration down`, each
 //!   with its steps;
@@ -19,6 +21,7 @@
 //! `runique::schema`.
 
 pub(crate) mod builder_data;
+pub(crate) mod builder_rollback;
 pub(crate) mod data;
 pub(crate) mod down;
 pub(crate) mod orchestrator;

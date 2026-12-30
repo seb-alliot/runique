@@ -3,15 +3,15 @@
 //! it runs, and `down` is `up` read backwards.
 //!
 //! ```rust,ignore
-//! BuilderPlan::plan(storage)
+//! BuilderPlan::new()
 //!     .rename_column("books", "genre", "style")
 //!     .delete_column("books", &former)   // put last, whatever the order of the calls
 //!     .create_enum_value("genre", "Essai")
 //!     .build()
 //! ```
 //!
-//! A migration planned for the way a database keeps its enums holds what
-//! there is to run on it and nothing else (`Instruction::runs_on`).
+//! A migration holds the same calls on every engine: a call that has nothing
+//! to do on one of them says so itself when it runs.
 mod builder_plan;
 mod create_column;
 mod create_cycle_keys;

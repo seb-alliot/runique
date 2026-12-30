@@ -48,7 +48,8 @@ pub(super) fn state(migrated: &[Model], models: &[Model]) -> ReadState {
 }
 
 /// The text of `generated/{name}.rs`: the migrations of the case for each
-/// way an engine keeps an enum, once when they are the same.
+/// way an engine keeps an enum, whose files don't run in the same order, once
+/// when they are the same.
 pub(super) fn written(case: &Case) -> String {
     let of = |storage: EnumStorage| {
         [
@@ -56,14 +57,7 @@ pub(super) fn written(case: &Case) -> String {
             ("after", state(case.before, case.after)),
             ("expected", state(&[], case.after)),
         ]
-        .map(|(step, mut state)| {
-            for (table, column, value) in case.fill {
-                state.fill(table, column, value);
-            }
-            let files =
-                files_of(&state, storage).unwrap_or_else(|e| panic!("{}: {e:?}", case.name));
-            module(step, &files)
-        })
+        .map(|(step, state)| module(step, &filled(case, state, storage)))
         .concat()
     };
     let (database, text) = (of(EnumStorage::Database), of(EnumStorage::Text));
@@ -72,6 +66,23 @@ pub(super) fn written(case: &Case) -> String {
     } else {
         format!("pub mod database {{\n{database}}}\npub mod text {{\n{text}}}\n")
     }
+}
+
+/// The migrations of `state`, given the values of the case.
+pub(super) fn filled(
+    case: &Case,
+    mut state: ReadState,
+    storage: EnumStorage,
+) -> Vec<(String, String)> {
+    for (table, column, value) in case.fill {
+        state.fill(table, column, value);
+    }
+    files_of(&state, storage).unwrap_or_else(|e| panic!("{}: {e:?}", case.name))
+}
+
+/// The migrations of the change of `case`: the name of each and its content.
+pub(super) fn files_of_the_change(case: &Case, storage: EnumStorage) -> Vec<(String, String)> {
+    filled(case, state(case.before, case.after), storage)
 }
 
 fn module(step: &str, files: &[(String, String)]) -> String {

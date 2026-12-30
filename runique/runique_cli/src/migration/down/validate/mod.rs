@@ -1,5 +1,9 @@
 //! `migration down` 3: the rows can take one value, and each has it, before
-//! the database is touched.
+//! the database is touched; then what the database rolled back.
+mod rolled_back;
+
+pub(super) use rolled_back::rolled_back;
+
 use anyhow::Result;
 
 use crate::{

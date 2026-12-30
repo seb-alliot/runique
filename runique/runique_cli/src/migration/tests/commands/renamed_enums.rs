@@ -37,8 +37,8 @@ pub(super) fn enums_recorded(path: &str) -> Vec<String> {
 
 // The enum of two columns takes another name in the model: one migration,
 // the enum's, before any table, that renames it. Nothing is created, and no
-// table has a migration of its own. Where the column is text (MySQL, SQLite)
-// the rename has nothing to run, and is still what makes the snapshots follow.
+// table has a migration of its own. The file is the same on every engine, and
+// is what makes the snapshots follow.
 fn a_renamed_enum_is_one_migration_that_renames_it(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
@@ -49,19 +49,10 @@ fn a_renamed_enum_is_one_migration_that_renames_it(engine: &TestEngine) {
     assert_eq!(migration_names(&path)[3..], ["rename_category_enum"]);
     let of_enum = migration(&path, "rename_category_enum");
     let up = of_enum.split("async fn down").next().unwrap();
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => assert!(
-            up.contains(r#"runtime::rename_enum_type(manager, "genre", "category").await?;"#),
-            "{of_enum}"
-        ),
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert!(
-                of_enum.contains("Nothing to run on this engine"),
-                "{of_enum}"
-            );
-            assert!(!of_enum.contains("rename_enum_type"), "{of_enum}");
-        }
-    }
+    assert!(
+        up.contains(r#"runtime::rename_enum_type(manager, "genre", "category").await?;"#),
+        "{of_enum}"
+    );
     assert!(!of_enum.contains("create_enum_type"), "{of_enum}");
     // Waiting: the snapshots still tell what the database has.
     assert_eq!(enums_recorded(&path), ["genre"]);

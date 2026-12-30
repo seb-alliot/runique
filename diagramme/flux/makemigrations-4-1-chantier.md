@@ -123,8 +123,10 @@ sequenceDiagram
     else
         DN->>CR: launch_crate down -n (nombre appliqué)
         CR->>DB: sections down, de la dernière à la première
+        DN->>DB: statut relu, ce qui a été défait
     end
-    Note over DN,DB: la base seulement : ni snapshot, ni fichier, ni lib.rs (A1)
+    DN->>DN: un lot : snapshots, changed_from, lib.rs, fichiers supprimés
+    DN-->>D: migrations défaites
 ```
 
 Transactions : les mêmes qu'à l'aller, par `run_migrator`.
@@ -138,10 +140,10 @@ Reprend un lot coupé, puis lance la crate avec `status` : l'affichage est celui
 | Sujet | État |
 |---|---|
 | `M-B6`, les valeurs du `down` | décidé le 2026-12-19 : le défaut, sinon une question en console posée par `migration down`, sinon échec ; jamais de repli en `nullable`. Codé, tests verts le 2026-12-19 |
-| A1, les fichiers après un `down` | décidé : une fois la base revenue en arrière, snapshots ramenés par la section `down`, fichiers défaits retirés de `lib.rs` et supprimés, en un seul lot |
+| A1, les fichiers après un `down` | codé le 2026-12-30 : [down/apply](../../runique/runique_cli/src/migration/down/apply/), [builder_rollback](../../runique/runique_cli/src/migration/builder_rollback/) |
 | écarts avec Django | listés dans [divergences-django.md](divergences-django.md), à reprendre une fois tout codé |
 | clé primaire changée | refusée sur les trois moteurs |
-| MySQL, compensation après un échec | dans le chantier (décidé le 2026-12-19), rien d'écrit. Aujourd'hui, un `up` ou un `down` qui échoue au milieu garde ce qui est passé ; un index déjà créé bloque la relance |
+| MySQL, compensation après un échec | codée le 2026-12-30 : la migration qui échoue est défaite, celles d'avant restent. Les lignes ne reviennent pas. [builder_rollback/mysql](../../runique/runique_cli/src/migration/builder_rollback/mysql/) |
 | `migration status` | affichage propre à Runique non écrit |
 | fichiers « Not written yet » hors de `down/` | six, à écrire ou à supprimer, voir [existant](makemigrations-4-1-existant.md#fichiers-vides) |
 

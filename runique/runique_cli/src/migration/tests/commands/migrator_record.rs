@@ -234,17 +234,20 @@ on_every_engine!(without_the_table_a_run_writes_nothing);
 
 // A run that fails: PostgreSQL and SQLite take everything back, the record
 // with it. MySQL keeps what was applied before the failure, and so must its
-// record, written all the same, while the error given back is the run's.
+// record, written all the same, while the error given back is the run's,
+// with what was undone of the migration that failed.
 fn a_failed_run_is_recorded_only_where_the_engine_keeps_it(engine: &TestEngine) {
     block_on(async {
         let db = connect(engine).await;
 
         let failure = RuniqueMigrator(Failing).up(&db, None).await.unwrap_err();
 
-        assert_eq!(
-            failure.to_string(),
-            DbErr::Custom("the migration fails".to_owned()).to_string()
-        );
+        let failure = failure.to_string();
+        let own = DbErr::Custom("the migration fails".to_owned()).to_string();
+        match engine.engine {
+            DatabaseEngine::MySQL => assert!(failure.starts_with(&format!("{own}\n")), "{failure}"),
+            _ => assert_eq!(failure, own),
+        }
         let manager = SchemaManager::new(&db);
         match engine.engine {
             DatabaseEngine::MySQL => {

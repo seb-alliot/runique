@@ -6,6 +6,10 @@
     "snapshots_upgraded": "已更新 {} 个快照以记录列长度（无迁移）。",
     "running": "正在执行 'migrate {}'（迁移 crate '{}'）...",
     "complete_down": "回滚完成。",
+    "down_undone": "已回滚的迁移，其文件已删除：\n  {}",
+    "down_before_failure": "在出错前已回滚，其文件已删除：\n  {}",
+    "down_kept": "已在数据库中回滚，但由手工编写：其文件保留，下一次 `runique migration up` 会重新应用：\n  {}",
+    "down_names_left": "需要手动写回的 `changed_from`（模型中的名称 <- 数据库中恢复的名称）：\n  {}",
     "crate_created": "已在 '{}' 创建迁移 crate。"
   },
   "error": {
@@ -13,6 +17,12 @@
     "sqlite_key_name": "{}：SQLite 不保留外键的名称，而这个由早期版本的 Runique 生成的迁移按名称删除 `{}`。请删除它并重新运行 `runique makemigrations`。此迁移未做任何更改。",
     "engine_unsupported": "此操作不支持该数据库引擎：{}。",
     "foreign_keys_broken": "运行会留下外键未指向任何行的记录，位于：{}。未应用任何更改。",
+    "mysql_undone": "MySQL 会立即保存对表的每次更改：Runique 已撤销此迁移的更改。各表与迁移之前相同。",
+    "mysql_different": "MySQL 会立即保存对表的每次更改：Runique 已撤销此迁移的更改，但以下表未恢复到迁移之前的状态：{}\n  {}",
+    "mysql_rows_not_back": "此迁移对行所做的更改未被撤销，涉及：{}",
+    "mysql_not_undone": "MySQL 会立即保存对表的每次更改，而 Runique 无法撤销此迁移中的一条语句：{}\n出错前所做的更改仍然存在。",
+    "mysql_not_seen": "MySQL 会立即保存对表的每次更改，而此迁移做了一些 Runique 没有看到的更改（`execute_unprepared`）。出错前所做的更改仍然存在。",
+    "mysql_not_read": "MySQL 会立即保存对表的每次更改，而 Runique 无法重新读取各表：{}\n请检查它们：此迁移的更改可能仍然存在。",
     "rebuild_column_missing": "{}：此表中不存在列 `{}`。此迁移未更改任何内容。",
     "rebuild_key_missing": "{}：此表的列 `{}` 上没有外键。此迁移未做任何更改。",
     "rebuild_not_carried": "{}：要修改列，SQLite 必须重建该表，而 Runique 无法安全地保留 `{}`（触发器、手写的列约束、注释）。请手动重建该表。此迁移未更改任何内容。",
@@ -25,6 +35,7 @@
     "column_without_value": "表 `{}`：列“{}”重新变为必填，但有些行没有值。\n没有为这些行指定值。请在终端中运行 `runique migration down`：命令会询问该值。",
     "enum_rows_without_value": "枚举 `{}`：有些行的值是“{}”，而该值将离开枚举。\n没有为这些行指定值。请在终端中运行 `runique migration down`：命令会询问该值。",
     "extension_not_created": "无法创建扩展 `{}`：{}\n如果数据库账号没有权限，请让管理员在此数据库上执行一次 `CREATE EXTENSION`，然后重新运行 `runique migration up`。",
+    "down_change_unknown": "{}：Runique 无法读取此迁移中 `{}` 所做的更改，因此无法还原快照。没有回滚任何内容。",
     "down_values_missing": "有些行需要一个值，但没有指定：\n{}\n请在终端中运行 `runique migration down` 并回答问题。没有回滚任何内容。",
     "down_no_common_value": "表 `{}`：列“{}”重新变为必填，但没有一个值适合所有缺少值的行。请先为这些行设置各自的值，然后重新运行命令。没有回滚任何内容。",
     "down_value_held": "“{}”已存在于表 `{}` 的某一行中，而其列“{}”是唯一的。没有回滚任何内容。"

@@ -17,11 +17,7 @@ impl ExecutionPlan {
         self,
         orchestrator: &BuilderOrchestrator<'_>,
     ) -> Migration {
-        let files = written(
-            &self.files,
-            orchestrator.migrations_path(),
-            orchestrator.enum_storage(),
-        );
+        let files = written(&self.files, orchestrator.migrations_path());
         Migration {
             plan: self,
             files,

@@ -1,5 +1,5 @@
 use syn::{
-    BinOp, Expr, ExprCall, ExprIf, ExprLit, ExprMethodCall, ImplItemFn, Lit,
+    Expr, ExprCall, ExprIf, ExprMethodCall, ImplItemFn,
     visit::{self, Visit},
 };
 
@@ -9,7 +9,9 @@ use crate::migration::{
         collect_chain, column_of_def, extract_alias_new_str_inner, extract_all_str_args,
         method_names_in_expr,
     },
-    types::EnumPlace,
+    builder_rollback::changes::arguments::{
+        SqliteTest, function_called, items, places_of, sqlite_test, string, table_of, two_names,
+    },
 };
 
 /// Reads the `down` of a migration, statement after statement.
@@ -31,7 +33,7 @@ impl<'ast> Visit<'ast> for DownVisitor {
     /// What is written for every engine but SQLite says the whole change;
     /// its `else` says it again in the steps SQLite needs.
     fn visit_expr_if(&mut self, condition: &'ast ExprIf) {
-        if leaves_sqlite_out(&condition.cond) {
+        if sqlite_test(&condition.cond) == Some(SqliteTest::Others) {
             self.visit_block(&condition.then_branch);
         } else {
             visit::visit_expr_if(self, condition);
@@ -138,40 +140,10 @@ impl DownVisitor {
     }
 }
 
-/// Whether `condition` is the test a migration leaves SQLite out with.
-fn leaves_sqlite_out(condition: &Expr) -> bool {
-    let Expr::Binary(test) = condition else {
-        return false;
-    };
-    matches!(test.op, BinOp::Ne(_))
-        && matches!(&*test.right, Expr::Path(engine)
-            if engine.path.segments.last().is_some_and(|name| name.ident == "Sqlite"))
-}
-
-/// The table `.table(Alias::new(..))` names.
-fn table_of(chain: &[&ExprMethodCall]) -> Option<String> {
-    chain
-        .iter()
-        .find(|call| call.method == "table")
-        .and_then(|call| extract_alias_new_str_inner(call.args.first()?))
-}
-
-/// The two names `call` is given, the former one first.
-fn two_names(call: &ExprMethodCall) -> Option<(String, String)> {
-    let mut names = call.args.iter().map(extract_alias_new_str_inner);
-    Some((names.next()??, names.next()??))
-}
-
 /// What a call to the `runtime` does, when it says something of the rows.
 fn runtime_action(call: &ExprCall) -> Option<Action> {
-    let Expr::Path(function) = &*call.func else {
-        return None;
-    };
-    let arguments: Vec<&Expr> = call.args.iter().collect();
-    match (
-        function.path.segments.last()?.ident.to_string().as_str(),
-        &arguments[..],
-    ) {
+    let (function, arguments) = function_called(call)?;
+    match (function.as_str(), &arguments[..]) {
         ("fill_empty_rows", [_, _, table, column]) => Some(Action::ColumnToFill {
             table: string(table)?,
             column: column_of_def(column)?,
@@ -196,41 +168,4 @@ fn runtime_action(call: &ExprCall) -> Option<Action> {
         }),
         _ => None,
     }
-}
-
-fn string(expr: &Expr) -> Option<String> {
-    match expr {
-        Expr::Lit(ExprLit {
-            lit: Lit::Str(text),
-            ..
-        }) => Some(text.value()),
-        _ => None,
-    }
-}
-
-/// The items of `&[..]`.
-fn items(expr: &Expr) -> Option<impl Iterator<Item = &Expr>> {
-    let Expr::Reference(list) = expr else {
-        return None;
-    };
-    let Expr::Array(list) = &*list.expr else {
-        return None;
-    };
-    Some(list.elems.iter())
-}
-
-/// The places of an enum: `&[("books", "genre"), ..]`.
-fn places_of(expr: &Expr) -> Option<Vec<EnumPlace>> {
-    items(expr)?
-        .map(|place| {
-            let Expr::Tuple(place) = place else {
-                return None;
-            };
-            let mut names = place.elems.iter().map(string);
-            Some(EnumPlace {
-                table: names.next()??,
-                column: names.next()??,
-            })
-        })
-        .collect()
 }

@@ -111,7 +111,6 @@ classDiagram
         Rename
         +order() Order
         +inverse() Option~Instruction~
-        +runs_on(storage) bool
     }
     ExecutionPlan *-- RunFile
     RunFile *-- FileChanges

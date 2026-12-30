@@ -6,6 +6,10 @@
     "snapshots_upgraded": "{} Snapshot(s) aktualisiert, um Spaltenlängen zu speichern (keine Migration).",
     "running": "Führe 'migrate {}' mit dem Migrations-Crate '{}' aus...",
     "complete_down": "Rücksetzung abgeschlossen.",
+    "down_undone": "Zurückgenommene Migration(en), ihre Dateien sind gelöscht:\n  {}",
+    "down_before_failure": "Vor dem Fehler zurückgenommen, ihre Dateien sind gelöscht:\n  {}",
+    "down_kept": "In der Datenbank zurückgenommen, aber von Hand geschrieben: Ihre Datei bleibt, und das nächste `runique migration up` wendet sie wieder an:\n  {}",
+    "down_names_left": "`changed_from`, die von Hand wieder einzutragen sind (Name im Modell <- Name wieder in der Datenbank):\n  {}",
     "crate_created": "Migrations-Crate in '{}' erstellt."
   },
   "error": {
@@ -13,6 +17,12 @@
     "sqlite_key_name": "{}: SQLite behält die Namen der Fremdschlüssel nicht, und diese mit einer früheren Version von Runique erzeugte Migration entfernt `{}` über den Namen. Löschen Sie sie und führen Sie `runique makemigrations` erneut aus. Diese Migration hat nichts geändert.",
     "engine_unsupported": "Datenbank-Engine für diesen Vorgang nicht unterstützt: {}.",
     "foreign_keys_broken": "Der Lauf hinterlässt Zeilen, deren Fremdschlüssel auf keine Zeile zeigt, in: {}. Nichts wurde angewendet.",
+    "mysql_undone": "MySQL behält jede Änderung einer Tabelle, sobald sie gemacht ist: Runique hat die dieser Migration zurückgenommen. Die Tabellen sind wie vor ihr.",
+    "mysql_different": "MySQL behält jede Änderung einer Tabelle, sobald sie gemacht ist: Runique hat die dieser Migration zurückgenommen, aber diese Tabellen sind nicht wie vor ihr: {}\n  {}",
+    "mysql_rows_not_back": "Was diese Migration mit den Zeilen gemacht hat, ist nicht zurückgenommen, in: {}",
+    "mysql_not_undone": "MySQL behält jede Änderung einer Tabelle, sobald sie gemacht ist, und Runique kann eine Anweisung dieser Migration nicht zurücknehmen: {}\nDie Änderungen vor dem Fehler sind geblieben.",
+    "mysql_not_seen": "MySQL behält jede Änderung einer Tabelle, sobald sie gemacht ist, und diese Migration hat welche gemacht, die Runique nicht gesehen hat (`execute_unprepared`). Die Änderungen vor dem Fehler sind geblieben.",
+    "mysql_not_read": "MySQL behält jede Änderung einer Tabelle, sobald sie gemacht ist, und Runique konnte die Tabellen nicht erneut lesen: {}\nPrüfen Sie sie: Änderungen dieser Migration können geblieben sein.",
     "rebuild_column_missing": "{}: Die Spalte `{}` existiert in dieser Tabelle nicht. Diese Migration hat nichts geändert.",
     "rebuild_key_missing": "{}: Diese Tabelle hat keinen Fremdschlüssel auf der Spalte `{}`. Diese Migration hat nichts geändert.",
     "rebuild_not_carried": "{}: Um eine Spalte zu ändern, muss SQLite die Tabelle neu aufbauen, und Runique kann `{}` nicht sicher übernehmen (Trigger, von Hand geschriebene Einschränkung der Spalte, Kommentar). Bauen Sie die Tabelle von Hand neu auf. Diese Migration hat nichts geändert.",
@@ -25,6 +35,7 @@
     "column_without_value": "Tabelle `{}`: Die Spalte „{}“ wird wieder zur Pflichtspalte, und Zeilen haben darin keinen Wert.\nFür sie wurde kein Wert angegeben. Führen Sie `runique migration down` in einem Terminal aus: Der Befehl fragt danach.",
     "enum_rows_without_value": "Enum `{}`: Zeilen enthalten den Wert „{}“, der das Enum verlässt.\nFür sie wurde kein Wert angegeben. Führen Sie `runique migration down` in einem Terminal aus: Der Befehl fragt danach.",
     "extension_not_created": "Die Erweiterung `{}` konnte nicht angelegt werden: {}\nWenn das Datenbankkonto das nicht darf, lassen Sie einen Administrator `CREATE EXTENSION` einmal auf dieser Datenbank ausführen und starten Sie `runique migration up` erneut.",
+    "down_change_unknown": "{}: Runique kann nicht lesen, was `{}` in dieser Migration ändert, und kann die Snapshots daher nicht zurücksetzen. Es wurde nichts zurückgenommen.",
     "down_values_missing": "Zeilen brauchen einen Wert, und es wurde keiner angegeben:\n{}\nFühren Sie `runique migration down` in einem Terminal aus und beantworten Sie die Fragen. Es wurde nichts zurückgenommen.",
     "down_no_common_value": "Tabelle `{}`: Die Spalte „{}“ wird wieder zur Pflichtspalte, aber kein einzelner Wert passt für alle Zeilen ohne Wert. Geben Sie diesen Zeilen ihren Wert und führen Sie den Befehl erneut aus. Es wurde nichts zurückgenommen.",
     "down_value_held": "„{}“ steht schon in einer Zeile der Tabelle `{}`, und ihre Spalte „{}“ ist eindeutig. Es wurde nichts zurückgenommen."

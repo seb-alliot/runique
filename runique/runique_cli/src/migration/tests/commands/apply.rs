@@ -777,15 +777,13 @@ fn up_stops_on_a_migration_lib_does_not_name(engine: &TestEngine) {
 }
 on_every_engine!(up_stops_on_a_migration_lib_does_not_name);
 
-// Neither `down` nor `status` records anything: the tags stay.
-fn down_and_status_record_nothing(engine: &TestEngine) {
+// `status` touches no file. `down` on a migration that waits takes it out of
+// the project, without launching the crate.
+fn status_changes_nothing_and_down_takes_the_migration_out(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, migrations) = crate_project(&dir);
     fs::write(format!("{entities}/user.rs"), USERS).unwrap();
-    run_on(&entities, &migrations, false, engine).unwrap();
-    let waiting = sources(&dir);
-
-    for command in [Command::Down(1), Command::Status] {
+    let run = |command: Command| {
         command_on(
             command,
             &entities,
@@ -795,10 +793,57 @@ fn down_and_status_record_nothing(engine: &TestEngine) {
             &AtomicBool::new(false),
         )
         .unwrap();
-        assert_eq!(sources(&dir), waiting, "{command:?}");
-    }
+    };
+    run_on(&entities, &migrations, false, engine).unwrap();
+    let waiting = sources(&dir);
+
+    run(Command::Status);
+    assert_eq!(sources(&dir), waiting);
+
+    forget_launch(&dir);
+    run(Command::Down(1));
+    assert!(launched(&dir).is_none(), "the crate was launched");
+    assert!(lib_modules(&migrations).unwrap().is_empty());
+    assert!(generated(&migrations).is_empty());
+    assert_eq!(
+        fs::read_to_string(format!("{entities}/user.rs")).unwrap(),
+        USERS
+    );
 }
-on_every_engine!(down_and_status_record_nothing);
+on_every_engine!(status_changes_nothing_and_down_takes_the_migration_out);
+
+// The crate fails and the database still holds the migration: the files
+// still have it, and the error of the crate is the one given back.
+fn a_down_that_fails_leaves_the_files_of_what_is_still_applied(engine: &TestEngine) {
+    let dir = TempDir::new();
+    let (entities, migrations) = crate_project(&dir);
+    fs::write(format!("{entities}/user.rs"), USERS).unwrap();
+    run_on(&entities, &migrations, false, engine).unwrap();
+    record_in_database(&migrations, engine);
+    let before = sources(&dir);
+    exit_with(&dir, 3);
+
+    let refused = command_on(
+        Command::Down(1),
+        &entities,
+        &migrations,
+        &engine.url,
+        engine.features,
+        &AtomicBool::new(false),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        refused.to_string(),
+        tf(
+            runique_i18n::keys::cli::migrate::error::FAILED,
+            &["down", "Some(3)"]
+        )
+    );
+    let _ = fs::remove_file(dir.join("migration/exit_code"));
+    assert_eq!(sources(&dir), before);
+}
+on_every_engine!(a_down_that_fails_leaves_the_files_of_what_is_still_applied);
 
 // Nothing waits: the crate is started, and neither the migrations nor the
 // entities are touched, even when the entities folder is gone.

@@ -1,9 +1,8 @@
 //! A table dropped.
 use super::{
     super::*,
-    enum_stages::on_postgres,
     key_actions::{OWNER, inline_key},
-    statement_steps::{applied_models, both, steps, written},
+    statement_steps::{applied_models, both, steps, strings, written},
 };
 
 pub(super) const CHILD_WITH_ENUM: &str = r#"model! { Child, table: "child", pk: id => i32, enums: { Kind: [Big, Small] },
@@ -50,15 +49,11 @@ fn a_dropped_table_comes_back_from_its_way_back(engine: &TestEngine) {
     let of_enum = migration(&path, "drop_kind_enum");
     assert_eq!(
         both(&of_enum),
-        (
-            on_postgres(engine, &["drop enum kind"]),
-            on_postgres(engine, &["create enum kind"])
-        )
+        (strings(&["drop enum kind"]), strings(&["create enum kind"]))
     );
-    assert_eq!(
+    assert!(
         of_enum
             .contains(r#"runtime::create_enum_type(manager, "kind", &["Big", "Small"]).await?;"#),
-        matches!(engine.engine, DatabaseEngine::PostgreSQL),
         "{of_enum}"
     );
     let modules = written(&path);

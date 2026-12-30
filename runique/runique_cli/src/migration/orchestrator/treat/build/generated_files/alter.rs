@@ -32,7 +32,7 @@ pub(in crate::migration::orchestrator::treat::build) fn alter_plan(
     updated: &UpdateAnswer,
     deleted: &DeleteAnswer,
 ) -> BuilderPlan {
-    let mut plan = BuilderPlan::for_every_engine();
+    let mut plan = BuilderPlan::new();
 
     // The table takes its new name, then the indexes and keys named after
     // the former one take theirs.

@@ -1,8 +1,6 @@
 use crate::migration::builder_data::read::treat::*;
 
-pub(in crate::migration::builder_data::read::treat) fn extract_seaorm_fk(
-    expr: &Expr,
-) -> Option<ParsedFk> {
+pub(crate) fn extract_seaorm_fk(expr: &Expr) -> Option<ParsedFk> {
     let chain = collect_chain(expr);
     let mut name: Option<String> = None;
     let mut table: Option<String> = None;

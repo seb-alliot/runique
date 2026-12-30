@@ -16,12 +16,9 @@
 use std::fs;
 
 use runique::sea_orm::ConnectionTrait;
-use runique_cli::{
-    db::DatabaseEngine,
-    migration::{
-        CreateFound, DeleteFound, EnumStorage, RenameFound, enums_of_schemas,
-        generate_enum_alter_file, previous_enums, scan_entities,
-    },
+use runique_cli::migration::{
+    CreateFound, DeleteFound, RenameFound, enums_of_schemas, generate_enum_alter_file,
+    previous_enums, scan_entities,
 };
 use sea_query::{Alias, extension::postgres::Type};
 use serial_test::serial;
@@ -73,25 +70,19 @@ fn the_rename_is_written_once_for_the_enum_with_every_place() {
         ("Roman", "Novel")
     );
 
-    for engine in [
-        DatabaseEngine::PostgreSQL,
-        DatabaseEngine::MySQL,
-        DatabaseEngine::SQLite,
+    let file = generate_enum_alter_file(&values, &[], &[]);
+    let up = file.split("async fn down").next().unwrap();
+    // Once on the way up, whatever the number of tables.
+    assert_eq!(up.matches("rename_enum_value").count(), 1, "{file}");
+    assert!(
+        up.contains(r#"rename_enum_value(manager, "genre", "Roman", "Novel", &["#),
+        "{file}"
+    );
+    for place in [
+        r#"("sh_books_genres", "value")"#,
+        r#"("sh_books_moods", "value")"#,
     ] {
-        let file = generate_enum_alter_file("genre", &values, &[], &[], EnumStorage::of(&engine));
-        let up = file.split("async fn down").next().unwrap();
-        // Once on the way up, whatever the number of tables.
-        assert_eq!(up.matches("rename_enum_value").count(), 1, "{file}");
-        assert!(
-            up.contains(r#"rename_enum_value(manager, "genre", "Roman", "Novel", &["#),
-            "{file}"
-        );
-        for place in [
-            r#"("sh_books_genres", "value")"#,
-            r#"("sh_books_moods", "value")"#,
-        ] {
-            assert!(up.contains(place), "{place} in {file}");
-        }
+        assert!(up.contains(place), "{place} in {file}");
     }
 }
 

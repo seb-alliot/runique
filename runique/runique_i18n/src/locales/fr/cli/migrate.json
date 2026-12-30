@@ -6,6 +6,10 @@
     "snapshots_upgraded": "{} snapshot(s) mis à jour pour enregistrer les longueurs de colonnes (aucune migration).",
     "running": "Exécution de 'migrate {}' avec le crate de migrations '{}'...",
     "complete_down": "Retour arrière terminé.",
+    "down_undone": "Migration(s) annulée(s), leurs fichiers sont supprimés :\n  {}",
+    "down_before_failure": "Annulée(s) avant l'erreur, leurs fichiers sont supprimés :\n  {}",
+    "down_kept": "Annulée(s) en base, mais écrite(s) à la main : leur fichier reste, et le prochain `runique migration up` les appliquera de nouveau :\n  {}",
+    "down_names_left": "`changed_from` à remettre à la main (nom dans le modèle <- nom revenu en base) :\n  {}",
     "crate_created": "Crate de migrations créé dans '{}'."
   },
   "error": {
@@ -13,6 +17,12 @@
     "sqlite_key_name": "{} : SQLite ne garde pas le nom des clés étrangères, et cette migration, générée par une version antérieure de Runique, retire `{}` par son nom. Supprimez-la et relancez `runique makemigrations`. Cette migration n'a rien modifié.",
     "engine_unsupported": "Moteur de base de données non pris en charge pour cette opération : {}.",
     "foreign_keys_broken": "Le lancement laisse des lignes dont la clé étrangère ne pointe vers aucune ligne, dans : {}. Rien n'a été appliqué.",
+    "mysql_undone": "MySQL garde chaque changement de table dès qu'il est fait : Runique a défait ceux de cette migration. Les tables sont comme avant elle.",
+    "mysql_different": "MySQL garde chaque changement de table dès qu'il est fait : Runique a défait ceux de cette migration, mais ces tables ne sont pas revenues comme avant elle : {}\n  {}",
+    "mysql_rows_not_back": "Ce que cette migration a fait aux lignes n'est pas annulé, dans : {}",
+    "mysql_not_undone": "MySQL garde chaque changement de table dès qu'il est fait, et Runique ne sait pas défaire une instruction de cette migration : {}\nLes changements faits avant l'erreur sont restés.",
+    "mysql_not_seen": "MySQL garde chaque changement de table dès qu'il est fait, et cette migration en a fait que Runique n'a pas vus (`execute_unprepared`). Les changements faits avant l'erreur sont restés.",
+    "mysql_not_read": "MySQL garde chaque changement de table dès qu'il est fait, et Runique n'a pas pu relire les tables : {}\nVérifiez-les : des changements de cette migration ont pu rester.",
     "rebuild_column_missing": "{} : la colonne `{}` n'existe pas dans cette table. Cette migration n'a rien modifié.",
     "rebuild_key_missing": "{} : cette table n'a pas de clé étrangère sur la colonne `{}`. Cette migration n'a rien modifié.",
     "rebuild_not_carried": "{} : pour modifier une colonne, SQLite doit reconstruire la table, et Runique ne peut pas reprendre `{}` sans risque (déclencheur, contrainte écrite à la main sur la colonne, commentaire). Reconstruisez la table à la main. Cette migration n'a rien modifié.",
@@ -25,6 +35,7 @@
     "column_without_value": "Table `{}` : la colonne « {} » redevient obligatoire, et des lignes n'y ont pas de valeur.\nAucune valeur n'a été donnée pour elles. Lancez `runique migration down` dans un terminal : la commande la demande.",
     "enum_rows_without_value": "Enum `{}` : des lignes portent la valeur « {} », qui sort de l'enum.\nAucune valeur n'a été donnée pour elles. Lancez `runique migration down` dans un terminal : la commande la demande.",
     "extension_not_created": "L'extension `{}` n'a pas pu être créée : {}\nSi le compte de la base n'en a pas le droit, faites lancer `CREATE EXTENSION` une fois sur cette base par un administrateur, puis relancez `runique migration up`.",
+    "down_change_unknown": "{} : Runique ne peut pas lire ce que `{}` change dans cette migration, donc ne peut pas ramener les snapshots en arrière. Rien n'a été annulé.",
     "down_values_missing": "Des lignes ont besoin d'une valeur, et aucune n'a été donnée :\n{}\nLancez `runique migration down` dans un terminal et répondez à ses questions. Rien n'a été annulé.",
     "down_no_common_value": "Table `{}` : la colonne « {} » redevient obligatoire, mais aucune valeur ne peut convenir à toutes les lignes qui n'en ont pas. Donnez leur valeur à ces lignes, puis relancez la commande. Rien n'a été annulé.",
     "down_value_held": "« {} » est déjà dans une ligne de la table `{}`, et sa colonne « {} » est unique. Rien n'a été annulé."

@@ -6,6 +6,10 @@
     "snapshots_upgraded": "{} snapshot(s) actualizado(s) para registrar la longitud de las columnas (sin migración).",
     "running": "Ejecutando 'migrate {}' con el crate de migraciones '{}'...",
     "complete_down": "Reversión completada.",
+    "down_undone": "Migración(es) deshecha(s), sus archivos se han eliminado:\n  {}",
+    "down_before_failure": "Deshecha(s) antes del error, sus archivos se han eliminado:\n  {}",
+    "down_kept": "Deshecha(s) en la base, pero escrita(s) a mano: su archivo se queda, y el próximo `runique migration up` las aplicará de nuevo:\n  {}",
+    "down_names_left": "`changed_from` que hay que volver a poner a mano (nombre en el modelo <- nombre de nuevo en la base):\n  {}",
     "crate_created": "Crate de migraciones creado en '{}'."
   },
   "error": {
@@ -13,6 +17,12 @@
     "sqlite_key_name": "{}: SQLite no conserva los nombres de las claves foráneas, y esta migración, generada por una versión anterior de Runique, quita `{}` por su nombre. Elimínela y vuelva a ejecutar `runique makemigrations`. Esta migración no ha modificado nada.",
     "engine_unsupported": "Motor de base de datos no compatible con esta operación: {}.",
     "foreign_keys_broken": "La ejecución deja filas cuya clave foránea no apunta a ninguna fila, en: {}. No se ha aplicado nada.",
+    "mysql_undone": "MySQL guarda cada cambio de una tabla en cuanto se hace: Runique ha deshecho los de esta migración. Las tablas están como antes de ella.",
+    "mysql_different": "MySQL guarda cada cambio de una tabla en cuanto se hace: Runique ha deshecho los de esta migración, pero estas tablas no han quedado como antes de ella: {}\n  {}",
+    "mysql_rows_not_back": "Lo que esta migración hizo con las filas no se deshace, en: {}",
+    "mysql_not_undone": "MySQL guarda cada cambio de una tabla en cuanto se hace, y Runique no sabe deshacer una instrucción de esta migración: {}\nLos cambios hechos antes del error se han quedado.",
+    "mysql_not_seen": "MySQL guarda cada cambio de una tabla en cuanto se hace, y esta migración ha hecho algunos que Runique no ha visto (`execute_unprepared`). Los cambios hechos antes del error se han quedado.",
+    "mysql_not_read": "MySQL guarda cada cambio de una tabla en cuanto se hace, y Runique no ha podido volver a leer las tablas: {}\nCompruébelas: pueden quedar cambios de esta migración.",
     "rebuild_column_missing": "{}: la columna `{}` no existe en esta tabla. Esta migración no ha modificado nada.",
     "rebuild_key_missing": "{}: esta tabla no tiene ninguna clave foránea en la columna `{}`. Esta migración no ha modificado nada.",
     "rebuild_not_carried": "{}: para modificar una columna, SQLite debe reconstruir la tabla, y Runique no puede conservar `{}` de forma segura (disparador, restricción escrita a mano en la columna, comentario). Reconstruya la tabla a mano. Esta migración no ha modificado nada.",
@@ -25,6 +35,7 @@
     "column_without_value": "Tabla `{}`: la columna «{}» vuelve a ser obligatoria, y hay filas sin valor en ella.\nNo se ha dado ningún valor para ellas. Ejecute `runique migration down` en un terminal: el comando lo pide.",
     "enum_rows_without_value": "Enum `{}`: hay filas con el valor «{}», que sale del enum.\nNo se ha dado ningún valor para ellas. Ejecute `runique migration down` en un terminal: el comando lo pide.",
     "extension_not_created": "No se pudo crear la extensión `{}`: {}\nSi la cuenta de la base de datos no tiene permiso, pida a un administrador que ejecute `CREATE EXTENSION` una vez en esta base y vuelva a ejecutar `runique migration up`.",
+    "down_change_unknown": "{}: Runique no puede leer lo que `{}` cambia en esta migración, así que no puede devolver los snapshots a su estado anterior. No se ha deshecho nada.",
     "down_values_missing": "Hay filas que necesitan un valor, y no se ha dado ninguno:\n{}\nEjecute `runique migration down` en un terminal y responda a sus preguntas. No se ha deshecho nada.",
     "down_no_common_value": "Tabla `{}`: la columna «{}» vuelve a ser obligatoria, pero ningún valor sirve para todas las filas que no tienen. Dé su valor a esas filas y vuelva a ejecutar el comando. No se ha deshecho nada.",
     "down_value_held": "«{}» ya está en una fila de la tabla `{}`, y su columna «{}» es única. No se ha deshecho nada."

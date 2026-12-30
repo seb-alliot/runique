@@ -3,34 +3,18 @@ use super::super::{
     instruction::{Instruction, body},
     wrap_in_file,
 };
-use crate::migration::{types::EnumStorage, utils::Direction};
+use crate::migration::utils::Direction;
 
+#[derive(Default)]
 pub(in crate::migration::orchestrator::treat::build) struct BuilderPlan {
-    storage: Option<EnumStorage>,
     instructions: Vec<Instruction>,
-    when_nothing_runs: String,
 }
 
 impl BuilderPlan {
-    /// A migration written for a database that keeps its enums as
-    /// `storage`, the project's.
-    pub(in crate::migration::orchestrator::treat::build) fn plan(storage: EnumStorage) -> Self {
-        Self::with(Some(storage))
-    }
-
-    /// A migration that holds every case, for a file that is not written
-    /// for an engine: what differs between engines is then told apart when
-    /// the migration runs.
-    pub(in crate::migration::orchestrator::treat::build) fn for_every_engine() -> Self {
-        Self::with(None)
-    }
-
-    fn with(storage: Option<EnumStorage>) -> Self {
-        Self {
-            storage,
-            instructions: Vec::new(),
-            when_nothing_runs: String::new(),
-        }
+    /// A migration that holds every case, whatever the engine: what differs
+    /// between engines is told apart when the migration runs.
+    pub(in crate::migration::orchestrator::treat::build) fn new() -> Self {
+        Self::default()
     }
 
     pub(super) fn case(&mut self, instruction: Instruction) -> &mut Self {
@@ -40,35 +24,19 @@ impl BuilderPlan {
 
     // ── What surrounds the cases ────────────────────────────────────────────
 
-    /// What `up` holds when no case has anything to run on the engine: a
-    /// note, the migration being still written for what applying it records.
-    pub(in crate::migration::orchestrator::treat::build) fn when_nothing_runs(
-        &mut self,
-        note: String,
-    ) -> &mut Self {
-        self.when_nothing_runs = note;
-        self
-    }
-
     /// The cases of `up`, each where it runs.
     pub(in crate::migration::orchestrator::treat::build) fn up(&self) -> String {
-        body(&self.instructions, Direction::Up, self.storage)
+        body(&self.instructions, Direction::Up)
     }
 
     /// The way back: `up` read backwards, each case replaced by its inverse.
     pub(in crate::migration::orchestrator::treat::build) fn down(&self) -> String {
-        body(&self.instructions, Direction::Down, self.storage)
+        body(&self.instructions, Direction::Down)
     }
 
     /// The migration file.
     pub(in crate::migration::orchestrator::treat::build) fn build(&self) -> String {
-        let up = self.up();
-        let up = if up.is_empty() {
-            &self.when_nothing_runs
-        } else {
-            &up
-        };
-        wrap_in_file(up, &self.down())
+        wrap_in_file(&self.up(), &self.down())
     }
 }
 
@@ -146,7 +114,7 @@ mod tests {
 
         macro_rules! same {
             ($method:ident($($arg:expr),*), $instruction:expr) => {{
-                let mut builder = BuilderPlan::for_every_engine();
+                let mut builder = BuilderPlan::new();
                 builder.$method($($arg),*);
                 let written = write(&$instruction);
                 assert!(!written.is_empty(), stringify!($method));
@@ -358,7 +326,7 @@ mod tests {
     #[test]
     fn the_cases_run_in_their_order_whatever_the_order_of_the_calls() {
         let (former, fresh) = (column("former"), column("fresh"));
-        let mut plan = BuilderPlan::for_every_engine();
+        let mut plan = BuilderPlan::new();
         plan.delete_column("books", &former)
             .create_column("books", &fresh)
             .rename_column("books", "title", "name")
@@ -382,7 +350,7 @@ mod tests {
     #[test]
     fn down_is_up_read_backwards() {
         let former = column("former");
-        let mut plan = BuilderPlan::for_every_engine();
+        let mut plan = BuilderPlan::new();
         plan.rename_table("shelf", "books")
             .delete_column("books", &former);
         let down = plan.down();
@@ -393,70 +361,5 @@ mod tests {
         assert!(!down.contains("drop_column"), "{down}");
         // The table goes back from its new name to the former one.
         assert!(at(&down, r#"Alias::new("books")"#) < at(&down, r#"Alias::new("shelf")"#));
-    }
-
-    // Planned for the way a database keeps its enums, the migration holds
-    // what there is to run on it; for every engine, all of it.
-    #[test]
-    fn a_plan_for_an_engine_holds_what_that_engine_runs() {
-        let values = vec!["Roman".to_string()];
-        fn fill(plan: &mut BuilderPlan, values: &[String]) {
-            plan.create_enum_type("genre", values).rename_enum_value(
-                "genre",
-                "Roman",
-                "Novel",
-                &[],
-            );
-        }
-        let holds = |text: &str| {
-            (
-                text.contains("create_enum_type"),
-                text.contains("rename_enum_value"),
-            )
-        };
-
-        let mut every = BuilderPlan::for_every_engine();
-        fill(&mut every, &values);
-        assert_eq!(holds(&every.up()), (true, true));
-
-        let mut postgres = BuilderPlan::plan(EnumStorage::Database);
-        fill(&mut postgres, &values);
-        assert_eq!(holds(&postgres.up()), (true, true));
-
-        let mut text = BuilderPlan::plan(EnumStorage::Text);
-        fill(&mut text, &values);
-        assert_eq!(holds(&text.up()), (false, true));
-        // The way back is filtered too: no type to drop there.
-        assert!(!text.down().contains("drop_enum_type"));
-        assert!(postgres.down().contains("drop_enum_type"));
-    }
-
-    // The note stands in for `up` only when nothing runs there.
-    #[test]
-    fn the_note_is_written_only_when_nothing_runs() {
-        let values = vec!["Roman".to_string()];
-        let note = || "        // NOTHING HERE\n".to_string();
-
-        let mut nothing = BuilderPlan::plan(EnumStorage::Text);
-        nothing
-            .create_enum_type("genre", &values)
-            .when_nothing_runs(note());
-        let file = nothing.build();
-        assert!(file.contains("// NOTHING HERE"), "{file}");
-        assert!(file.contains("_manager: &SchemaManager"), "{file}");
-
-        let mut something = BuilderPlan::plan(EnumStorage::Database);
-        something
-            .create_enum_type("genre", &values)
-            .when_nothing_runs(note());
-        let file = something.build();
-        assert!(!file.contains("// NOTHING HERE"), "{file}");
-        assert!(file.contains("create_enum_type"), "{file}");
-
-        // Without a note, a migration where nothing runs is still a file.
-        let mut silent = BuilderPlan::plan(EnumStorage::Text);
-        silent.create_enum_type("genre", &values);
-        let file = silent.build();
-        assert!(file.contains("async fn up(&self, _manager"), "{file}");
     }
 }

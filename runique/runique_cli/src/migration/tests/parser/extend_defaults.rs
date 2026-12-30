@@ -87,7 +87,6 @@ fn extend_enum_is_created_by_its_own_migration_on_postgres() {
     assert_eq!(found[0].name, "role");
     let created = generate_enum_create_file(
         &CreateFound::collect_enums(&[], &found, &RenameFound::default()).enum_types()[0],
-        EnumStorage::of(&crate::db::DatabaseEngine::PostgreSQL),
     );
     assert!(
         created

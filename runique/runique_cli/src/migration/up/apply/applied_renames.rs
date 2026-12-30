@@ -188,8 +188,6 @@ fn collect_values(tokens: TokenStream, enum_targets: &[String], ranges: &mut Vec
 fn collect(tokens: TokenStream, ranges: &mut Vec<Range<usize>>) {
     let trees: Vec<TokenTree> = tokens.into_iter().collect();
     let skipped = enums_block(&trees).map(proc_macro2::Group::span_open);
-    let comma =
-        |tree: &TokenTree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ',');
     for (at, tree) in trees.iter().enumerate() {
         if let TokenTree::Group(group) = tree {
             let is_enums =
@@ -197,24 +195,65 @@ fn collect(tokens: TokenStream, ranges: &mut Vec<Range<usize>>) {
             if !is_enums {
                 collect(group.stream(), ranges);
             }
-        } else if let [
-            TokenTree::Ident(word),
-            TokenTree::Punct(colon),
-            TokenTree::Literal(old),
-            after @ ..,
-        ] = &trees[at..]
-            && word == "changed_from"
-            && colon.as_char() == ':'
-        {
-            let mut range = word.span().byte_range().start..old.span().byte_range().end;
-            if let Some(next) = after.first().filter(|tree| comma(tree)) {
-                range.end = next.span().byte_range().end;
-            } else if let Some(previous) = trees[..at].last().filter(|tree| comma(tree)) {
-                range.start = previous.span().byte_range().start;
-            }
+        } else if let Some(range) = directive_at(&trees, at) {
             ranges.push(range);
         }
     }
+}
+
+/// Where the `changed_from: "old"` that starts at the tree `at` is, with the
+/// comma that sets it apart.
+pub(crate) fn directive_at(trees: &[TokenTree], at: usize) -> Option<Range<usize>> {
+    let comma =
+        |tree: &TokenTree| matches!(tree, TokenTree::Punct(punct) if punct.as_char() == ',');
+    let [
+        TokenTree::Ident(word),
+        TokenTree::Punct(colon),
+        TokenTree::Literal(old),
+        after @ ..,
+    ] = trees.get(at..)?
+    else {
+        return None;
+    };
+    if word != "changed_from" || colon.as_char() != ':' {
+        return None;
+    }
+    let mut range = word.span().byte_range().start..old.span().byte_range().end;
+    if let Some(next) = after.first().filter(|tree| comma(tree)) {
+        range.end = next.span().byte_range().end;
+    } else if let Some(previous) = trees[..at].last().filter(|tree| comma(tree)) {
+        range.start = previous.span().byte_range().start;
+    }
+    Some(range)
+}
+
+/// `range` with the blanks that go with it: its whole line when it had it to
+/// itself, the blanks that followed when it ends with its comma.
+pub(crate) fn with_its_blanks(source: &str, range: &Range<usize>) -> Range<usize> {
+    let (mut start, mut end) = (range.start, range.end);
+    // What the line holds before the directive, and after it once the
+    // blanks are passed.
+    let before = source[..start].rsplit('\n').next().unwrap_or_default();
+    let line_start = start.saturating_sub(before.len());
+    let after = &source[end..];
+    let rest = after.trim_start_matches([' ', '\t']);
+    let blanks = after.len().saturating_sub(rest.len());
+    let line_end = if rest.starts_with("\r\n") {
+        Some(2)
+    } else if rest.starts_with('\n') {
+        Some(1)
+    } else {
+        None
+    };
+    if let Some(line_break) = line_end
+        && before.trim().is_empty()
+    {
+        start = line_start;
+        end = end.saturating_add(blanks).saturating_add(line_break);
+    } else if source[..end].ends_with(',') {
+        end = end.saturating_add(blanks);
+    }
+    start..end
 }
 
 /// `source` without `ranges`. A directive that had its line to itself takes
@@ -224,29 +263,7 @@ fn cut(source: &str, ranges: &[Range<usize>]) -> String {
     let mut out = String::with_capacity(source.len());
     let mut kept_from = 0;
     for range in ranges {
-        let (mut start, mut end) = (range.start, range.end);
-        // What the line holds before the directive, and after it once the
-        // blanks are passed.
-        let before = source[..start].rsplit('\n').next().unwrap_or_default();
-        let line_start = start.saturating_sub(before.len());
-        let after = &source[end..];
-        let rest = after.trim_start_matches([' ', '\t']);
-        let blanks = after.len().saturating_sub(rest.len());
-        let line_end = if rest.starts_with("\r\n") {
-            Some(2)
-        } else if rest.starts_with('\n') {
-            Some(1)
-        } else {
-            None
-        };
-        if let Some(line_break) = line_end
-            && before.trim().is_empty()
-        {
-            start = line_start;
-            end = end.saturating_add(blanks).saturating_add(line_break);
-        } else if source[..end].ends_with(',') {
-            end = end.saturating_add(blanks);
-        }
+        let Range { start, end } = with_its_blanks(source, range);
         // Two directives that share a comma: what is already gone stays gone.
         let start = start.max(kept_from);
         out.push_str(&source[kept_from..start]);

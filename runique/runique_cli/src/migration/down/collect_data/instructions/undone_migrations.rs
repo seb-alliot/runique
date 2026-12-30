@@ -52,7 +52,7 @@ mod tests {
             generate_enum_alter_file,
             instruction::{Create, Delete, Instruction, Modify, Rename, write},
         },
-        types::{ColumnType, EnumPlace, EnumStorage, ParsedColumn},
+        types::{ColumnType, EnumPlace, ParsedColumn},
         utils::treat::down,
     };
 
@@ -215,8 +215,7 @@ mod tests {
             to: "Novel".into(),
             places: vec![place()],
         };
-        let file =
-            generate_enum_alter_file("Genre", &[renamed], &[added], &[], EnumStorage::Database);
+        let file = generate_enum_alter_file(&[renamed], &[added], &[]);
         assert_eq!(
             actions_of(&file).unwrap(),
             [

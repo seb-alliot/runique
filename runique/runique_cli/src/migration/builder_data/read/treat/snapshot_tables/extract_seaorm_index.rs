@@ -4,9 +4,7 @@ use crate::migration::{builder_data::read::treat::*, types::ParsedCondition};
 
 /// The index an `Index::create()` chain defines, as `index::create` writes
 /// it.
-pub(in crate::migration::builder_data::read::treat) fn extract_seaorm_index(
-    expr: &Expr,
-) -> Option<ParsedIndex> {
+pub(crate) fn extract_seaorm_index(expr: &Expr) -> Option<ParsedIndex> {
     let chain = collect_chain(expr);
     let mut name: Option<String> = None;
     let mut index = ParsedIndex::default();

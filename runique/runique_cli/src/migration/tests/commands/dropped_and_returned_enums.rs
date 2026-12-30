@@ -2,7 +2,6 @@
 use std::{fs, path::Path};
 
 use super::{
-    super::*,
     enum_migrations::{BOOKS, books_applied, genre_recorded, migration, migration_names},
     enums_beside_other_changes::NOVEL,
     renamed_tables::up_and_down,
@@ -52,17 +51,14 @@ fn a_dropped_table_brings_its_enum_back_with_the_values_it_has(engine: &TestEngi
     assert_eq!(migration_names(&path).last().unwrap(), "drop_genre_enum");
     let dropping = migration(&path, "drop_genre_enum");
     let (up, down) = up_and_down(&dropping);
-    let of_type = matches!(engine.engine, DatabaseEngine::PostgreSQL);
-    assert_eq!(
+    assert!(
         up.contains(r#"runtime::drop_enum_type(manager, "genre").await?;"#),
-        of_type,
         "{dropping}"
     );
-    assert_eq!(
+    assert!(
         down.contains(
             r#"runtime::create_enum_type(manager, "genre", &["Roman", "Policier", "Essai"]).await?;"#
         ),
-        of_type,
         "{dropping}"
     );
 }

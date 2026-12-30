@@ -392,14 +392,13 @@ pub struct Migration;
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    async fn up(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-        // Nothing to run on this engine for the enum "genre":
-        // applied, this migration records it.
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::create_enum_type(manager, "genre", &["Roman", "Essai"]).await?;
         Ok(())
     }
 
-    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::drop_enum_type(manager, "genre").await?;
         Ok(())
     }
 }
@@ -653,14 +652,13 @@ pub struct Migration;
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    async fn up(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-        // Nothing to run on this engine for the enum "genre":
-        // applied, this migration records it.
+    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::create_enum_type(manager, "genre", &["Novel", "Essai"]).await?;
         Ok(())
     }
 
-    async fn down(&self, _manager: &SchemaManager) -> Result<(), DbErr> {
-
+    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
+        runique_cli::migration::runtime::drop_enum_type(manager, "genre").await?;
         Ok(())
     }
 }

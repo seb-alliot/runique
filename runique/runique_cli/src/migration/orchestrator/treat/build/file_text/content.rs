@@ -4,20 +4,16 @@ impl FileChanges {
     /// The migration the file holds, written from what it changes. No
     /// snapshot: `migration up` writes it once the migration is applied, or
     /// removes it once a drop is.
-    pub(crate) fn content(&self, storage: EnumStorage) -> String {
+    pub(crate) fn content(&self) -> String {
         match self {
-            Self::CreateEnum(created) => generate_enum_create_file(created, storage),
-            Self::RenameEnum(renamed) => generate_enum_rename_file(renamed, storage),
+            Self::CreateEnum(created) => generate_enum_create_file(created),
+            Self::RenameEnum(renamed) => generate_enum_rename_file(renamed),
             Self::AddEnumValues {
-                name,
-                renamed,
-                created,
-            } => generate_enum_alter_file(name, renamed, created, &[], storage),
+                renamed, created, ..
+            } => generate_enum_alter_file(renamed, created, &[]),
             Self::EnumValues {
-                name,
-                renamed,
-                deleted,
-            } => generate_enum_alter_file(name, renamed, &[], deleted, storage),
+                renamed, deleted, ..
+            } => generate_enum_alter_file(renamed, &[], deleted),
             Self::CreateTable { table, cycle } => generate_create_file_in_cycle(table, cycle),
             // The first line is what `migration up` reads to take the former
             // snapshot away.
@@ -48,7 +44,7 @@ impl FileChanges {
                 cycle,
                 renamed,
             } => generate_drop_file(table, cycle, renamed),
-            Self::DropEnum(deleted) => generate_enum_drop_file(deleted, storage),
+            Self::DropEnum(deleted) => generate_enum_drop_file(deleted),
         }
     }
 }
@@ -86,7 +82,7 @@ mod tests {
         };
 
         assert_eq!(
-            file.content(EnumStorage::Database),
+            file.content(),
             format!("{}{change}", renamed_table_line("shop"))
         );
     }

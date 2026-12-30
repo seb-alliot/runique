@@ -379,6 +379,30 @@ Un projet qui n'appelle jamais `.with_csp()` reçoit la posture stricte.
 
 **Migrer :** remplacer `c.policy(SecurityPolicy::strict())` par `c.strict(|t| t)` et `c.policy(SecurityPolicy::permissive())` par `c.permissive(|t| t)`. Le code qui bâtissait une `SecurityPolicy` à la main déplace chaque directive vers son élément, ou vers `.from("…")` pour un hôte nommé.
 
+### En-têtes `Cross-Origin-*` réglables, `X-XSS-Protection` retiré
+
+**Statut :** Stable
+
+**Avant**
+
+Chaque page partait avec `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` et `X-XSS-Protection: 1; mode=block`, sans réglage. `require-corp` bloquait les images, scripts et polices d'un autre site qui ne l'autorisait pas, même permis par la CSP.
+
+**Après**
+
+| En-tête | Méthode | Par défaut |
+| --- | --- | --- |
+| `Cross-Origin-Embedder-Policy` | `with_embedder_policy` | `EmbedderPolicy::Off`, pas envoyé |
+| `Cross-Origin-Opener-Policy` | `with_opener_policy` | `OpenerPolicy::SameOrigin` |
+| `Cross-Origin-Resource-Policy` | `with_resource_policy` | `ResourcePolicy::SameOrigin` |
+
+```rust
+.middleware(|m| m.with_opener_policy(OpenerPolicy::SameOriginAllowPopups))
+```
+
+`SameOriginAllowPopups` garde le lien avec une fenêtre de connexion ou de paiement ouverte par la page. `Off` retire l'en-tête. `X-XSS-Protection` n'est plus envoyé.
+
+**Migrer :** une page qui emploie `SharedArrayBuffer` a besoin de `with_embedder_policy(EmbedderPolicy::RequireCorp)`. Sinon, rien.
+
 ## Migrations et commande `runique`
 
 ### La commande est dans sa propre crate, `runique-cli`
@@ -570,6 +594,60 @@ Sans réponse ou sans terminal, la commande s'arrête et rien n'est annulé. Mê
 
 **Migrer :** rien dans les modèles. Les migrations déjà écrites gardent leur `down` d'avant. Une tâche sans terminal qui lance `migration down` échoue si des lignes ont besoin d'une valeur.
 
+### `migration down` ramène aussi les fichiers du projet
+
+**Statut :** Stable
+
+**Avant**
+
+`migration down` ne touchait que la base. Les snapshots, les fichiers de migration et `lib.rs` restaient tels quels, et la commande ne disait pas ce qu'elle avait annulé.
+
+**Après**
+
+Une fois la base revenue en arrière, la commande écrit en un seul lot, tout ou rien :
+
+- les snapshots, tels qu'ils étaient avant les migrations annulées ;
+- `lib.rs` sans ces migrations, et leurs fichiers supprimés ;
+- les `changed_from` que `migration up` avait retirés des modèles : le `makemigrations` suivant réécrit le même renommage, au lieu d'une suppression et d'une création.
+
+Elle liste ensuite les migrations annulées :
+
+```text
+Migration(s) annulée(s), leurs fichiers sont supprimés :
+  m20261230_101500_alter_books_table
+```
+
+Le reste des modèles ne change pas : `makemigrations` propose de nouveau ce qui vient d'être annulé.
+
+Une migration écrite à la main garde son fichier et sa place dans `lib.rs`. La commande la nomme, et le `migration up` suivant l'applique de nouveau.
+
+Si Runique ne sait pas lire ce que change une migration à annuler, la commande s'arrête avant de toucher à la base et nomme le fichier. Si le retour échoue en cours de route sous MySQL, les fichiers suivent ce qui a été annulé avant l'erreur.
+
+**Migrer :** rien à faire. Garder dans git les fichiers d'une migration qu'on veut appliquer de nouveau telle quelle après un `migration down`.
+
+### Sous MySQL, une migration qui échoue est défaite
+
+**Statut :** Stable
+
+**Avant**
+
+MySQL valide chaque changement de table dès qu'il est fait. Une migration arrêtée au milieu laissait ses premiers changements en place, et un index déjà créé bloquait la relance.
+
+**Après**
+
+Runique garde la définition des tables avant chaque migration. En cas d'erreur, à l'aller comme au retour, il rend aux tables que la migration a changées leurs colonnes, leurs index et leurs clés étrangères. Les migrations déjà terminées restent appliquées. Le message dit ce qui a été défait :
+
+```text
+MySQL garde chaque changement de table dès qu'il est fait : Runique a défait ceux de cette migration. Les tables sont comme avant elle.
+Ce que cette migration a fait aux lignes n'est pas annulé, dans : books.title
+```
+
+Les lignes ne reviennent pas : une colonne ou une table supprimée est recréée vide, et une valeur déjà écrite par la migration reste. Le message nomme les tables et les colonnes concernées.
+
+Une migration écrite à la main peut contenir une instruction que Runique ne sait pas suivre (une vue, un déclencheur, `execute_unprepared`). Rien n'est alors défait, et le message le dit.
+
+**Migrer :** rien à faire. Une crate `migration` qui n'emploie pas `RuniqueMigrator` garde le comportement de SeaORM.
+
 ### Les enums ont leurs propres migrations
 
 **Statut :** Stable
@@ -674,6 +752,56 @@ Seul le premier niveau de `src/entities/` était lu. Un modèle déplacé dans u
 Les sous-dossiers sont lus, à toute profondeur. `makemigrations` écrit lui-même `src/entities/mod.rs` : chaque fichier d'un sous-dossier y est déclaré par `#[path = "dossier/x.rs"] pub mod x;`, si bien que chaque entité reste `crate::entities::<nom>`. Ces lignes appartiennent à la commande et sont réécrites à chaque lancement ; le reste du fichier est gardé. Deux fichiers du même nom dans l'arbre sont refusés.
 
 **Migrer :** rien pour un projet à plat. Pour ranger un modèle, le déplacer dans un sous-dossier et lancer `runique makemigrations`.
+
+### Index partiels, index de recherche et extensions
+
+**Statut :** Stable
+
+**Avant**
+
+Un index de `meta:` portait sur toutes les lignes, et servait à trier et à comparer. Un index partiel, un index de recherche ou une extension PostgreSQL s'écrivait à la main dans une migration.
+
+**Après**
+
+```rust
+meta: {
+    unique_together: [(slug) where (deleted_at isnull) as "articles_slug_live"],
+    indexes: [
+        (title) using icontains as "articles_title_search",
+        (body) using full_text("simple") as "articles_body_words",
+    ],
+    extensions: ["unaccent"],
+}
+```
+
+- `where (…)` ne garde que les lignes qui passent tous les tests : `isnull`, `not_null`, `eq` et `ne`. La valeur comparée doit être du type du champ ; sinon, la compilation échoue.
+- `using contains` et `using icontains` accélèrent les recherches du même nom de `search!`, `using full_text("…")` une recherche plein texte avec la configuration PostgreSQL nommée. Ils ne vont que sur des textes, et jamais dans `unique_together`.
+- Un index qui a `where` ou `using` doit avoir un nom, donné par `as`.
+- `extensions` active des extensions de la base. `pg_trgm`, dont `contains` et `icontains` ont besoin, est activée sans être citée. `migration down` n'en retire aucune.
+
+`where` est refusé par `makemigrations` sous MySQL ; `using` et `extensions` n'existent que sous PostgreSQL.
+
+**Migrer :** rien. Si le compte de la base n'a pas le droit de créer une extension, `migration up` s'arrête en le disant : un administrateur lance `CREATE EXTENSION` une fois, puis la commande est relancée.
+
+### La clé primaire peut être un texte : `pk-string`
+
+**Statut :** En cours
+
+**Avant**
+
+`Pk` était un `i32`, un `i64` avec `big-pk` ou un `Uuid` avec `pk-uuid`.
+
+**Après**
+
+Avec la feature `pk-string`, `Pk` est un `String`. Une ligne créée sans clé reçoit le texte d'un UUIDv7. Une seule des trois features peut être active.
+
+```toml
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["postgres", "pk-string"] }
+```
+
+Avec la feature `admin`, `pk-string` ne compile pas encore.
+
+**Migrer :** rien. `Pk` n'est alors plus `Copy` : passer `&id` ou `id.clone()` là où il est relu.
 
 ### Types renommés
 

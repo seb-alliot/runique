@@ -32,6 +32,7 @@ mod removed_enum_values;
 mod removed_extend_block;
 mod renamed_enums;
 mod renamed_tables;
+mod rolled_back_files;
 mod run_stages;
 mod run_steps;
 mod shared_enum_names;

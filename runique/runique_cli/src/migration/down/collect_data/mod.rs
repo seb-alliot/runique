@@ -8,7 +8,7 @@ mod rows;
 mod status;
 
 pub(super) use from_master::from_master;
-pub(super) use instructions::{Action, Undone, undone};
+pub(super) use instructions::{Action, LeftInFiles, TakenBack, Undone, taken_back, undone};
 pub(super) use recover::recover;
 #[cfg(all(test, feature = "sqlite"))]
 pub(super) use rows::tests::{database, steps};

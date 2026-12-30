@@ -1,12 +1,10 @@
 //! Every instruction a migration can hold: an action, then the object it
-//! applies to. Four things are asked of an instruction, each by a `match`
+//! applies to. Three things are asked of an instruction, each by a `match`
 //! on the action then on the object:
 //!
 //! - [`write`]: its text, given to the one function that writes that case;
 //! - [`Instruction::order`]: when it runs in `up`;
 //! - [`Instruction::inverse`]: what undoes it (in `utils::treat::down`);
-//! - [`Instruction::runs_on`]: whether there is anything to run for it, by
-//!   the way the database keeps an enum;
 //! - [`body`]: a whole `up` or `down`, by its [`Direction`].
 //!
 //! A `down` is never written on its own: it is the `up` read backwards, each

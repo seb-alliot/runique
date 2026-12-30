@@ -7,7 +7,7 @@ use crate::migration::{
         enum_value::{create::CreateEnumValue, delete::DeleteEnumValue, rename::RenameEnumValue},
         table::rename::RenameTable,
     },
-    types::{EnumStorage, ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
+    types::{ParsedColumn, ParsedFk, ParsedIndex, ParsedSchema},
     utils::{
         Direction,
         treat::{down, up},
@@ -178,53 +178,17 @@ impl Instruction {
             },
         }
     }
-
-    /// Whether there is anything to run for this instruction on a database
-    /// that keeps an enum as `storage`. Kept as an object of its own, an
-    /// enum has a type to create, to rename, to give a value to and to drop;
-    /// kept as text, only a renamed, a merged or a removed value has something
-    /// to write, in the rows. Everything else runs everywhere.
-    pub(in crate::migration::orchestrator::treat::build) fn runs_on(
-        &self,
-        storage: EnumStorage,
-    ) -> bool {
-        match storage {
-            EnumStorage::Database => true,
-            EnumStorage::Text => !matches!(
-                self,
-                Instruction::Create(
-                    Create::EnumType(CreateEnumType { .. })
-                        | Create::EnumValue(CreateEnumValue { .. })
-                ) | Instruction::Delete(Delete::EnumType(DeleteEnumType { .. }))
-                    | Instruction::Rename(Rename::EnumType(RenameEnumType { .. }))
-            ),
-        }
-    }
 }
 
 /// A body of a migration, from the instructions of its `up` in any order:
 /// the branch its direction names (`utils::treat::up`, `utils::treat::down`), written.
-/// With a `storage`, the body holds
-/// what a database keeping its enums that way has something to run for and
-/// nothing else; without one it holds every instruction, for a file that is
-/// not written for an engine.
 pub(in crate::migration::orchestrator::treat::build) fn body(
     instructions: &[Instruction],
     direction: Direction,
-    storage: Option<EnumStorage>,
 ) -> String {
-    let wanted = |instruction: &Instruction| storage.is_none_or(|s| instruction.runs_on(s));
     match direction {
-        Direction::Up => up(instructions)
-            .into_iter()
-            .filter(|instruction| wanted(instruction))
-            .map(write)
-            .collect(),
-        Direction::Down => down(instructions)
-            .iter()
-            .filter(|instruction| wanted(instruction))
-            .map(write)
-            .collect(),
+        Direction::Up => up(instructions).into_iter().map(write).collect(),
+        Direction::Down => down(instructions).iter().map(write).collect(),
     }
 }
 
@@ -317,16 +281,15 @@ mod tests {
         "books_author_id_authors_fkey".to_string()
     }
 
-    /// One instruction with everything the four questions asked of it must
-    /// answer: its text, its place in `up`, its inverse (`None` when nothing
-    /// undoes it), and whether a text-column engine has anything to run.
+    /// One instruction with everything the three questions asked of it must
+    /// answer: its text, its place in `up` and its inverse (`None` when
+    /// nothing undoes it).
     struct Case {
         name: &'static str,
         instruction: Instruction,
         written: String,
         order: Order,
         inverse: Option<String>,
-        on_text_engines: bool,
     }
 
     fn cases(d: &Data, forward: &[&ParsedFk], cycle: &[(&str, &ParsedFk)]) -> Vec<Case> {
@@ -341,14 +304,13 @@ mod tests {
         };
         let mut out = Vec::new();
         macro_rules! case {
-            ($name:expr, $instruction:expr, $written:expr, $order:expr, $inverse:expr, $text:expr) => {
+            ($name:expr, $instruction:expr, $written:expr, $order:expr, $inverse:expr) => {
                 out.push(Case {
                     name: $name,
                     instruction: $instruction,
                     written: $written,
                     order: $order,
                     inverse: $inverse,
-                    on_text_engines: $text,
                 })
             };
         }
@@ -363,8 +325,7 @@ mod tests {
             }),
             data::table::create::write(&d.schema, forward, &[], File::Migration),
             Order::CreateTable,
-            Some(data::table::delete::write("books", false)),
-            true
+            Some(data::table::delete::write("books", false))
         );
         case!(
             "create column",
@@ -374,8 +335,7 @@ mod tests {
             }),
             data::column::create::write("books", title),
             Order::CreateColumns,
-            Some(data::column::delete::write("books", "title")),
-            true
+            Some(data::column::delete::write("books", "title"))
         );
         case!(
             "create key",
@@ -393,8 +353,7 @@ mod tests {
                 &key_name(),
                 key,
                 "authors"
-            )),
-            true
+            ))
         );
         case!(
             "create key in a snapshot",
@@ -407,8 +366,7 @@ mod tests {
             }),
             data::key::create::snapshot_key("books", &key_name(), key),
             Order::CreateKeys,
-            Some(data::key::delete::snapshot_key("books", &key_name())),
-            true
+            Some(data::key::delete::snapshot_key("books", &key_name()))
         );
         case!(
             "create cycle keys",
@@ -417,8 +375,7 @@ mod tests {
             }),
             data::key::create::cycle_keys(cycle),
             Order::CreateCycleKeys,
-            Some(data::key::delete::cycle_keys(cycle)),
-            true
+            Some(data::key::delete::cycle_keys(cycle))
         );
         case!(
             "create index",
@@ -429,8 +386,7 @@ mod tests {
             }),
             data::index::create::write("library", fk_index),
             Order::CreateIndexes,
-            Some(data::index::delete::write("library", fk_index)),
-            true
+            Some(data::index::delete::write("library", fk_index))
         );
         case!(
             "create index in a snapshot",
@@ -441,8 +397,7 @@ mod tests {
             }),
             data::index::create::write("library", fk_index),
             Order::CreateIndexes,
-            Some(data::index::delete::snapshot_index("library", fk_index)),
-            true
+            Some(data::index::delete::snapshot_index("library", fk_index))
         );
         case!(
             "create enum type",
@@ -452,24 +407,21 @@ mod tests {
             })),
             data::enum_type::create::write("genre", values),
             Order::CreateEnumTypes,
-            Some(data::enum_type::delete::write("genre")),
-            false
+            Some(data::enum_type::delete::write("genre"))
         );
         case!(
             "create enum value",
             Instruction::Create(Create::EnumValue(essai(places))),
             data::enum_value::create::write("genre", "Essai"),
             Order::CreateEnumValues,
-            Some(data::enum_value::remove::write(&essai(places))),
-            false
+            Some(data::enum_value::remove::write(&essai(places)))
         );
         case!(
             "delete added enum value",
             Instruction::Delete(Delete::AddedEnumValue(essai(places))),
             data::enum_value::remove::write(&essai(places)),
             Order::DeleteEnumValues,
-            Some(data::enum_value::create::write("genre", "Essai")),
-            true
+            Some(data::enum_value::create::write("genre", "Essai"))
         );
         case!(
             "delete table if exists",
@@ -479,8 +431,7 @@ mod tests {
             }),
             data::table::delete::write("books", true),
             Order::DeleteTable,
-            None,
-            true
+            None
         );
         case!(
             "delete table",
@@ -490,8 +441,7 @@ mod tests {
             }),
             data::table::delete::write("books", false),
             Order::DeleteTable,
-            None,
-            true
+            None
         );
         case!(
             "delete column",
@@ -501,8 +451,7 @@ mod tests {
             }),
             data::column::delete::write("books", "title"),
             Order::DeleteColumns,
-            Some(data::column::create::write("books", title)),
-            true
+            Some(data::column::create::write("books", title))
         );
         case!(
             "delete key",
@@ -520,8 +469,7 @@ mod tests {
                 &key_name(),
                 key,
                 "authors"
-            )),
-            true
+            ))
         );
         case!(
             "delete key in a snapshot",
@@ -534,8 +482,7 @@ mod tests {
             }),
             data::key::delete::snapshot_key("books", &key_name()),
             Order::DeleteKeys,
-            Some(data::key::create::snapshot_key("books", &key_name(), key)),
-            true
+            Some(data::key::create::snapshot_key("books", &key_name(), key))
         );
         case!(
             "delete cycle keys",
@@ -544,8 +491,7 @@ mod tests {
             }),
             data::key::delete::cycle_keys(cycle),
             Order::DeleteKeys,
-            Some(data::key::create::cycle_keys(cycle)),
-            true
+            Some(data::key::create::cycle_keys(cycle))
         );
         case!(
             "delete index",
@@ -556,8 +502,7 @@ mod tests {
             }),
             data::index::delete::write("library", fk_index),
             Order::DeleteIndexes,
-            Some(data::index::create::write("library", fk_index)),
-            true
+            Some(data::index::create::write("library", fk_index))
         );
         case!(
             "delete index in a snapshot",
@@ -568,8 +513,7 @@ mod tests {
             }),
             data::index::delete::snapshot_index("library", fk_index),
             Order::DeleteIndexes,
-            Some(data::index::create::write("library", fk_index)),
-            true
+            Some(data::index::create::write("library", fk_index))
         );
         case!(
             "delete enum type",
@@ -579,8 +523,7 @@ mod tests {
             })),
             data::enum_type::delete::write("genre"),
             Order::DeleteEnumTypes,
-            Some(data::enum_type::create::write("genre", values)),
-            false
+            Some(data::enum_type::create::write("genre", values))
         );
         case!(
             "delete enum value",
@@ -597,8 +540,7 @@ mod tests {
                 places: places.to_vec(),
             }),
             Order::DeleteEnumValues,
-            Some(data::enum_value::create::write("genre", "Essai")),
-            true
+            Some(data::enum_value::create::write("genre", "Essai"))
         );
         case!(
             "modify column",
@@ -609,8 +551,7 @@ mod tests {
             }),
             data::column::update::write("books", title, summary),
             Order::ModifyColumns,
-            Some(data::column::update::write("books", summary, title)),
-            true
+            Some(data::column::update::write("books", summary, title))
         );
         case!(
             "modify enum column",
@@ -621,8 +562,7 @@ mod tests {
             }),
             data::enum_column::update::write("books", title, &d.genre),
             Order::ModifyColumns,
-            Some(data::enum_column::update::write("books", &d.genre, title)),
-            true
+            Some(data::enum_column::update::write("books", &d.genre, title))
         );
         case!(
             "rename table",
@@ -632,8 +572,7 @@ mod tests {
             }),
             data::table::rename::write("books", "library"),
             Order::RenameTable,
-            Some(data::table::rename::write("library", "books")),
-            true
+            Some(data::table::rename::write("library", "books"))
         );
         case!(
             "rename column",
@@ -644,8 +583,7 @@ mod tests {
             }),
             data::column::rename::write("books", "title", "name"),
             Order::RenameColumns,
-            Some(data::column::rename::write("books", "name", "title")),
-            true
+            Some(data::column::rename::write("books", "name", "title"))
         );
         case!(
             "rename key",
@@ -670,8 +608,7 @@ mod tests {
                 "books_author_id_authors_fkey",
                 key,
                 "authors"
-            )),
-            true
+            ))
         );
         case!(
             "rename index",
@@ -682,8 +619,7 @@ mod tests {
             }),
             data::index::rename::write("library", fk_index, plain),
             Order::RenameIndexes,
-            Some(data::index::rename::write("library", plain, fk_index)),
-            true
+            Some(data::index::rename::write("library", plain, fk_index))
         );
         case!(
             "rename enum type",
@@ -693,8 +629,7 @@ mod tests {
             })),
             data::enum_type::rename::write("genre", "category"),
             Order::RenameEnumTypes,
-            Some(data::enum_type::rename::write("category", "genre")),
-            false
+            Some(data::enum_type::rename::write("category", "genre"))
         );
         case!(
             "rename enum value",
@@ -708,8 +643,7 @@ mod tests {
             Order::RenameEnumValues,
             Some(data::enum_value::rename::write(
                 "genre", "Novel", "Roman", places
-            )),
-            true
+            ))
         );
         out
     }
@@ -859,28 +793,6 @@ mod tests {
         });
     }
 
-    // Every arm of `runs_on`: an enum kept as an object of the database,
-    // everything runs; kept as text, nothing about an enum type, nor a value
-    // given to an enum.
-    #[test]
-    fn an_engine_runs_what_it_has_something_for() {
-        with_cases!(|cases| {
-            for case in &cases {
-                assert!(
-                    case.instruction.runs_on(EnumStorage::Database),
-                    "{}",
-                    case.name
-                );
-                assert_eq!(
-                    case.instruction.runs_on(EnumStorage::Text),
-                    case.on_text_engines,
-                    "{} as text",
-                    case.name
-                );
-            }
-        });
-    }
-
     fn instructions(d: &Data, kinds: &[&str]) -> Vec<Instruction> {
         kinds
             .iter()
@@ -918,10 +830,9 @@ mod tests {
             .collect()
     }
 
-    // `Up` puts the instructions in their order, whatever the order given;
-    // an engine takes out what it has nothing to run for.
+    // `Up` puts the instructions in their order, whatever the order given.
     #[test]
-    fn up_is_the_instructions_in_their_order_for_an_engine() {
+    fn up_is_the_instructions_in_their_order() {
         let d = Data::new();
         let given = instructions(
             &d,
@@ -939,11 +850,7 @@ mod tests {
             data::column::delete::write("books", "title"),
         ]
         .concat();
-        assert_eq!(body(&given, Direction::Up, None), expected);
-        assert_eq!(
-            body(&given, Direction::Up, Some(EnumStorage::Database)),
-            expected
-        );
+        assert_eq!(body(&given, Direction::Up), expected);
 
         let given = instructions(&d, &["rename value", "create column", "enum type"]);
         let all = [
@@ -952,31 +859,17 @@ mod tests {
             data::enum_value::rename::write("genre", "Roman", "Novel", &d.places),
         ]
         .concat();
-        let on_text = [
-            data::column::create::write("books", &d.summary),
-            data::enum_value::rename::write("genre", "Roman", "Novel", &d.places),
-        ]
-        .concat();
-        assert_eq!(body(&given, Direction::Up, None), all);
-        assert_eq!(
-            body(&given, Direction::Up, Some(EnumStorage::Database)),
-            all
-        );
-        assert_eq!(
-            body(&given, Direction::Up, Some(EnumStorage::Text)),
-            on_text
-        );
+        assert_eq!(body(&given, Direction::Up), all);
     }
 
     // `Down` runs that order backwards, each instruction replaced by its
-    // inverse, and leaves out what nothing undoes and what the engine has
-    // nothing to run for.
+    // inverse, and leaves out what nothing undoes.
     #[test]
-    fn down_is_up_backwards_with_inverses_for_an_engine() {
+    fn down_is_up_backwards_with_inverses() {
         let d = Data::new();
         let given = instructions(&d, &["delete column", "rename table"]);
         assert_eq!(
-            body(&given, Direction::Down, None),
+            body(&given, Direction::Down),
             [
                 data::column::create::write("books", &d.title),
                 data::table::rename::write("books", "shelf"),
@@ -991,20 +884,7 @@ mod tests {
             data::enum_type::delete::write("genre"),
         ]
         .concat();
-        let on_text = [
-            data::enum_value::rename::write("genre", "Novel", "Roman", &d.places),
-            data::column::delete::write("books", "summary"),
-        ]
-        .concat();
-        assert_eq!(body(&given, Direction::Down, None), all);
-        assert_eq!(
-            body(&given, Direction::Down, Some(EnumStorage::Database)),
-            all
-        );
-        assert_eq!(
-            body(&given, Direction::Down, Some(EnumStorage::Text)),
-            on_text
-        );
+        assert_eq!(body(&given, Direction::Down), all);
 
         // An added value comes before the column, which may take it as its
         // default, and leaves after it. It has rows to write on every engine.
@@ -1014,11 +894,9 @@ mod tests {
             data::enum_value::remove::write(&essai(&d.places)),
         ]
         .concat();
-        for storage in [None, Some(EnumStorage::Database), Some(EnumStorage::Text)] {
-            assert_eq!(body(&given, Direction::Down, storage), undone);
-        }
+        assert_eq!(body(&given, Direction::Down), undone);
         assert_eq!(
-            body(&given, Direction::Up, None),
+            body(&given, Direction::Up),
             [
                 data::enum_value::create::write("genre", "Essai"),
                 data::column::create::write("books", &d.summary),

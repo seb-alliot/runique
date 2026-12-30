@@ -44,7 +44,9 @@ Réécrit le 2026-12-19. Chemins relatifs à
 
 | Sujet | Fichier | Moteurs |
 |---|---|---|
-| les 52 cas, `up`, `down`, `up` | [tests/cases/](../../runique/runique_cli/src/migration/tests/cases/) | les trois |
+| les cas du banc, `up`, `down`, `up` | [tests/cases/](../../runique/runique_cli/src/migration/tests/cases/) | les trois |
+| les mêmes, arrêtés après chaque instruction | [stopped_halfway.rs](../../runique/runique_cli/src/migration/tests/cases/stopped_halfway.rs) | MySQL |
+| les fichiers après un `down` | [rolled_back_files.rs](../../runique/runique_cli/src/migration/tests/commands/rolled_back_files.rs) | les trois |
 | enum : ajout, renommage, fusion, retour | [test_enum_migrations_multi_db.rs](../../runique/tests/migration/test_enum_migrations_multi_db.rs) | les trois |
 | colonne obligatoire ajoutée | [test_required_column_multi_db.rs](../../runique/tests/migration/test_required_column_multi_db.rs) | les trois |
 | colonne rendue obligatoire | [test_made_required_multi_db.rs](../../runique/tests/migration/test_made_required_multi_db.rs) | les trois |
@@ -60,7 +62,6 @@ Une seule ligne, « Not written yet » :
 
 | Dossier | Fichiers |
 |---|---|
-| `down/` | `treat/snapshot`, `apply`, `apply/{journal,report,write_files}` |
-| `up/` | `treat/transaction` (déjà fait par `run_migrator`), `treat/compensation` |
+| `up/` | `treat/transaction` (déjà fait par `run_migrator`), `treat/compensation` (fait par `builder_rollback/mysql`) |
 | `utils/treat/destructive/` | `collect_data`, `apply` |
 | `builder_data/read/` | `collect_data/database`, `validate/anomalies` |

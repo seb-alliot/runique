@@ -64,9 +64,8 @@ pub(super) fn books_applied(dir: &TempDir, engine: &TestEngine) -> (String, Stri
     (entities, path)
 }
 
-// A new enum has its own migration, before the tables that use it: under
-// PostgreSQL it creates the type, which the files of the tables don't; under
-// MySQL and SQLite the column is text, and there is no type to create.
+// A new enum has its own migration, before the tables that use it: it
+// creates the type, which the files of the tables don't.
 fn a_new_enum_is_created_by_its_own_migration_before_its_tables(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = project(&dir);
@@ -85,12 +84,7 @@ fn a_new_enum_is_created_by_its_own_migration_before_its_tables(engine: &TestEng
     let of_enum = migration(&path, "create_genre_enum");
     assert!(has_marker(&of_enum, WAIT_MIGRATION));
     let created = r#"runtime::create_enum_type(manager, "genre", &["Roman", "Policier"]).await?;"#;
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => assert!(of_enum.contains(created), "{of_enum}"),
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert!(!of_enum.contains("create_enum_type"), "{of_enum}")
-        }
-    }
+    assert!(of_enum.contains(created), "{of_enum}");
     for table in ["create_books_table", "create_books_genres_table"] {
         let of_table = migration(&path, table);
         assert!(!of_table.contains("create_enum_type"), "{of_table}");
@@ -178,27 +172,15 @@ fn a_renamed_value_is_one_migration_of_the_enum_with_every_place(engine: &TestEn
 }
 on_every_engine!(a_renamed_value_is_one_migration_of_the_enum_with_every_place);
 
-// The enum is recorded by its migration on every engine. Where the column is
-// text (MySQL, SQLite), that migration has nothing to run when the enum is
-// created or given a value, and says so: without it the snapshot would keep
-// the former values, and the next rename would be taken for an addition.
-fn where_the_column_is_text_the_enum_is_still_recorded(engine: &TestEngine) {
+// The enum is recorded by its migration on every engine, where its column is
+// text too (MySQL, SQLite): without it the snapshot would keep the former
+// values, and the next rename would be taken for an addition.
+fn an_enum_is_recorded_by_its_migration(engine: &TestEngine) {
     let dir = TempDir::new();
     let (entities, path) = books_applied(&dir, engine);
 
     let created = migration(&path, "create_genre_enum");
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => {
-            assert!(created.contains("create_enum_type"), "{created}")
-        }
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert!(
-                created.contains("Nothing to run on this engine"),
-                "{created}"
-            );
-            assert!(!created.contains("create_enum_type"), "{created}");
-        }
-    }
+    assert!(created.contains("create_enum_type"), "{created}");
     assert_eq!(
         genre_recorded(&path),
         Some(vec!["Roman".to_string(), "Policier".to_string()])
@@ -211,13 +193,7 @@ fn where_the_column_is_text_the_enum_is_still_recorded(engine: &TestEngine) {
     .unwrap();
     run_on(&entities, &path, false, engine).unwrap();
     let added = migration(&path, "extend_genre_enum");
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => assert!(added.contains("add_enum_value"), "{added}"),
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert!(added.contains("Nothing to run on this engine"), "{added}");
-            assert!(!added.contains("add_enum_value"), "{added}");
-        }
-    }
+    assert!(added.contains("add_enum_value"), "{added}");
 
     applied(&entities, &path, engine);
     assert_eq!(
@@ -233,7 +209,7 @@ fn where_the_column_is_text_the_enum_is_still_recorded(engine: &TestEngine) {
         migration_names(&path)
     );
 }
-on_every_engine!(where_the_column_is_text_the_enum_is_still_recorded);
+on_every_engine!(an_enum_is_recorded_by_its_migration);
 
 // A project migrated before enums had snapshots: its enums are known from the
 // snapshots of its tables. They are not created again, and the next
@@ -330,18 +306,10 @@ fn a_created_enum_and_an_added_value_run_before_the_tables(engine: &TestEngine) 
         ]
     );
     let of_enum = migration(&path, "extend_genre_enum");
-    match engine.engine {
-        DatabaseEngine::PostgreSQL => assert!(
-            of_enum.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
-            "{of_enum}"
-        ),
-        DatabaseEngine::MySQL | DatabaseEngine::SQLite => {
-            assert!(
-                of_enum.contains("Nothing to run on this engine"),
-                "{of_enum}"
-            )
-        }
-    }
+    assert!(
+        of_enum.contains(r#"runtime::add_enum_value(manager, "genre", "Essai").await?;"#),
+        "{of_enum}"
+    );
 }
 on_every_engine!(a_created_enum_and_an_added_value_run_before_the_tables);
 

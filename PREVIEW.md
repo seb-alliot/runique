@@ -379,6 +379,30 @@ A project that never calls `.with_csp()` is served the strict posture.
 
 **Migrate:** replace `c.policy(SecurityPolicy::strict())` with `c.strict(|t| t)` and `c.policy(SecurityPolicy::permissive())` with `c.permissive(|t| t)`. Code that built a `SecurityPolicy` by hand moves each directive to its item, or to `.from("…")` for a named host.
 
+### `Cross-Origin-*` headers can be set, `X-XSS-Protection` removed
+
+**Status:** Stable
+
+**Before**
+
+Every page was sent with `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `X-XSS-Protection: 1; mode=block`, with no setting. `require-corp` blocked the images, scripts and fonts of any other site that didn't opt in, even when the CSP allowed them.
+
+**After**
+
+| Header | Method | Default |
+| --- | --- | --- |
+| `Cross-Origin-Embedder-Policy` | `with_embedder_policy` | `EmbedderPolicy::Off`, not sent |
+| `Cross-Origin-Opener-Policy` | `with_opener_policy` | `OpenerPolicy::SameOrigin` |
+| `Cross-Origin-Resource-Policy` | `with_resource_policy` | `ResourcePolicy::SameOrigin` |
+
+```rust
+.middleware(|m| m.with_opener_policy(OpenerPolicy::SameOriginAllowPopups))
+```
+
+`SameOriginAllowPopups` keeps the link with a sign-in or payment window the page opens. `Off` removes the header. `X-XSS-Protection` is no longer sent.
+
+**Migrate:** a page that uses `SharedArrayBuffer` needs `with_embedder_policy(EmbedderPolicy::RequireCorp)`. Otherwise, nothing.
+
 ## Migrations and the `runique` command
 
 ### The command has its own crate, `runique-cli`
@@ -570,6 +594,60 @@ Without an answer or a terminal, the command stops and nothing is rolled back. T
 
 **Migrate:** nothing in the models. Migrations already written keep their former `down`. A task without a terminal that runs `migration down` fails if rows need a value.
 
+### `migration down` also takes the project's files back
+
+**Status:** Stable
+
+**Before**
+
+`migration down` only touched the database. The snapshots, the migration files and `lib.rs` stayed as they were, and the command didn't say what it had rolled back.
+
+**After**
+
+Once the database is rolled back, the command writes in one batch, all or nothing:
+
+- the snapshots, as they were before the migrations rolled back;
+- `lib.rs` without these migrations, and their files deleted;
+- the `changed_from` that `migration up` had taken out of the models: the next `makemigrations` writes the same rename again, instead of a drop and a creation.
+
+It then lists the migrations rolled back:
+
+```text
+Rolled back migration(s), their files are deleted:
+  m20261230_101500_alter_books_table
+```
+
+The rest of the models doesn't change: `makemigrations` offers again what was just rolled back.
+
+A migration written by hand keeps its file and its place in `lib.rs`. The command names it, and the next `migration up` applies it again.
+
+If Runique can't read what a migration to roll back changes, the command stops before it touches the database and names the file. If the rollback fails partway under MySQL, the files follow what was rolled back before the error.
+
+**Migrate:** nothing to do. Keep in git the files of a migration you want to apply again as it is after a `migration down`.
+
+### Under MySQL, a migration that fails is undone
+
+**Status:** Stable
+
+**Before**
+
+MySQL commits each change of a table as soon as it is made. A migration stopped halfway left its first changes in place, and an index already created blocked the next run.
+
+**After**
+
+Runique keeps the definition of the tables before each migration. On an error, in `up` or in `down`, it gives the tables the migration changed their columns, their indexes and their foreign keys back. The migrations already finished stay applied. The message says what was undone:
+
+```text
+MySQL keeps each change of a table as soon as it is made: Runique undid those of this migration. The tables are as they were before it.
+What this migration did to the rows is not undone, in: books.title
+```
+
+The rows don't come back: a column or a table that was dropped is created again empty, and a value the migration already wrote stays. The message names the tables and the columns concerned.
+
+A migration written by hand may hold a statement Runique can't follow (a view, a trigger, `execute_unprepared`). Nothing is undone then, and the message says so.
+
+**Migrate:** nothing to do. A `migration` crate that doesn't use `RuniqueMigrator` keeps SeaORM's behavior.
+
 ### Enums have their own migrations
 
 **Status:** Stable
@@ -674,6 +752,56 @@ Only the first level of `src/entities/` was read. A model moved into a subfolder
 Subfolders are read, at any depth. `makemigrations` writes `src/entities/mod.rs` itself: each file in a subfolder is declared there with `#[path = "folder/x.rs"] pub mod x;`, so each entity stays `crate::entities::<name>`. These lines belong to the command and are rewritten at each run; the rest of the file is kept. Two files with the same name in the tree are refused.
 
 **Migrate:** nothing for a flat project. To file a model away, move it into a subfolder and run `runique makemigrations`.
+
+### Partial indexes, search indexes and extensions
+
+**Status:** Stable
+
+**Before**
+
+An index of `meta:` covered every row, and served to sort and compare. A partial index, a search index or a PostgreSQL extension was written by hand in a migration.
+
+**After**
+
+```rust
+meta: {
+    unique_together: [(slug) where (deleted_at isnull) as "articles_slug_live"],
+    indexes: [
+        (title) using icontains as "articles_title_search",
+        (body) using full_text("simple") as "articles_body_words",
+    ],
+    extensions: ["unaccent"],
+}
+```
+
+- `where (…)` only keeps the rows that pass every test: `isnull`, `not_null`, `eq` and `ne`. The value compared must be of the field's type; otherwise, compilation fails.
+- `using contains` and `using icontains` speed up the searches of the same name in `search!`, `using full_text("…")` a full-text search with the PostgreSQL configuration it names. They only go on texts, and never in `unique_together`.
+- An index with `where` or `using` must have a name, given by `as`.
+- `extensions` turns on extensions of the database. `pg_trgm`, which `contains` and `icontains` need, is turned on without being listed. `migration down` removes none.
+
+`where` is refused by `makemigrations` under MySQL; `using` and `extensions` only exist under PostgreSQL.
+
+**Migrate:** nothing. If the database account may not create an extension, `migration up` stops and says so: an administrator runs `CREATE EXTENSION` once, then the command is run again.
+
+### The primary key can be a text: `pk-string`
+
+**Status:** In progress
+
+**Before**
+
+`Pk` was an `i32`, an `i64` with `big-pk` or a `Uuid` with `pk-uuid`.
+
+**After**
+
+With the `pk-string` feature, `Pk` is a `String`. A row created without a key gets the text of a UUIDv7. Only one of the three features can be on.
+
+```toml
+runique = { git = "https://github.com/seb-alliot/runique", branch = "main", features = ["postgres", "pk-string"] }
+```
+
+With the `admin` feature, `pk-string` doesn't compile yet.
+
+**Migrate:** nothing. `Pk` is then no longer `Copy`: pass `&id` or `id.clone()` where it is read again.
 
 ### Renamed types
 

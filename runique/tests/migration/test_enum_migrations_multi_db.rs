@@ -2,8 +2,8 @@
 //! `RuniqueMigrator`, what the `main.rs` of a project's `migration` crate
 //! hands to `cli::run_cli`.
 //!
-//! Each migration here runs what the file `makemigrations` generates for
-//! that engine holds: the first test checks it against the generator, call
+//! Each migration here runs what the file `makemigrations` generates
+//! holds, the same for every engine: the first test checks it against the generator, call
 //! by call. Then the whole life of an enum goes through two launches and
 //! back, on PostgreSQL, MySQL and SQLite:
 //!
@@ -20,15 +20,12 @@
 //! URL in `.env.test`; without it, those tests return early.
 
 use runique::sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, TransactionTrait};
-use runique_cli::{
-    db::DatabaseEngine,
-    migration::{
-        CreateEnumType, CreateEnumValue, EnumPlace, EnumStorage, RenameEnumType, RenameEnumValue,
-        generate_enum_alter_file, generate_enum_create_file, generate_enum_rename_file,
-        runtime::{
-            RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, remove_enum_value,
-            rename_enum_type, rename_enum_value,
-        },
+use runique_cli::migration::{
+    CreateEnumType, CreateEnumValue, EnumPlace, RenameEnumType, RenameEnumValue,
+    generate_enum_alter_file, generate_enum_create_file, generate_enum_rename_file,
+    runtime::{
+        RuniqueMigrator, add_enum_value, create_enum_type, drop_enum_type, remove_enum_value,
+        rename_enum_type, rename_enum_value,
     },
 };
 use sea_orm_migration::{MigratorTraitSelf, prelude::*};
@@ -50,8 +47,7 @@ fn is_postgres(db: &impl ConnectionTrait) -> bool {
     db.get_database_backend() == DbBackend::Postgres
 }
 
-/// Whether the engine a migration runs on keeps an enum as a type: what
-/// `makemigrations` knows of the project's engine when it writes the file.
+/// Whether the engine a migration runs on keeps an enum as a type.
 fn typed(manager: &SchemaManager) -> bool {
     manager.get_database_backend() == DbBackend::Postgres
 }
@@ -69,17 +65,11 @@ impl MigrationName for CreateEnum {
 #[async_trait::async_trait]
 impl MigrationTrait for CreateEnum {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if typed(manager) {
-            create_enum_type(manager, GENRE, &VALUES).await?;
-        }
-        Ok(())
+        create_enum_type(manager, GENRE, &VALUES).await
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if typed(manager) {
-            drop_enum_type(manager, GENRE).await?;
-        }
-        Ok(())
+        drop_enum_type(manager, GENRE).await
     }
 }
 
@@ -150,21 +140,15 @@ impl MigrationName for RenameEnum {
 #[async_trait::async_trait]
 impl MigrationTrait for RenameEnum {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if typed(manager) {
-            rename_enum_type(manager, GENRE, CATEGORY).await?;
-        }
-        Ok(())
+        rename_enum_type(manager, GENRE, CATEGORY).await
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if typed(manager) {
-            rename_enum_type(manager, CATEGORY, GENRE).await?;
-        }
-        Ok(())
+        rename_enum_type(manager, CATEGORY, GENRE).await
     }
 }
 
-/// Adds a value where the enum is a type, and takes it out on every engine.
+/// Adds a value, which does nothing where the enum is a text, and takes it out.
 struct AddValue;
 
 impl MigrationName for AddValue {
@@ -176,10 +160,7 @@ impl MigrationName for AddValue {
 #[async_trait::async_trait]
 impl MigrationTrait for AddValue {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if typed(manager) {
-            add_enum_value(manager, CATEGORY, "Essai").await?;
-        }
-        Ok(())
+        add_enum_value(manager, CATEGORY, "Essai").await
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
@@ -295,43 +276,30 @@ fn the_migrations_of_this_file_run_what_the_generated_files_hold() {
     let add = r#"add_enum_value(manager, "rq_em_category", "Essai").await?;"#;
     let remove = r#"remove_enum_value(manager, self.name(), "rq_em_category", "Essai", &["Roman", "Policier"], &[("rq_em_books", "genre"), ("rq_em_moods", "value")]).await?;"#;
 
-    for (engine, typed) in [
-        (DatabaseEngine::PostgreSQL, true),
-        (DatabaseEngine::MySQL, false),
-        (DatabaseEngine::SQLite, false),
+    let files = [
+        generate_enum_create_file(&created),
+        generate_enum_rename_file(&renamed),
+        generate_enum_alter_file(&[], &value_added, &[]),
+        generate_enum_alter_file(&value_renamed, &[], &[]),
+    ];
+    for (file, call) in [
+        (&files[0], create),
+        (&files[0], drop),
+        (&files[1], rename),
+        (&files[1], rename_back),
+        (&files[2], add),
+        (&files[2], remove),
+        (&files[3], value),
+        (&files[3], value_back),
     ] {
-        let files = [
-            generate_enum_create_file(&created, EnumStorage::of(&engine)),
-            generate_enum_rename_file(&renamed, EnumStorage::of(&engine)),
-            generate_enum_alter_file(CATEGORY, &[], &value_added, &[], EnumStorage::of(&engine)),
-            generate_enum_alter_file(CATEGORY, &value_renamed, &[], &[], EnumStorage::of(&engine)),
-        ];
-        // What only an engine with enum types runs.
-        for (file, call) in [
-            (&files[0], create),
-            (&files[0], drop),
-            (&files[1], rename),
-            (&files[1], rename_back),
-            (&files[2], add),
-        ] {
-            assert_eq!(file.contains(call), typed, "{engine:?}: {call}\n{file}");
-        }
-        // What every engine runs.
-        for call in [value, value_back] {
-            assert!(files[3].contains(call), "{engine:?}: {call}\n{}", files[3]);
-        }
-        assert!(
-            files[2].contains(remove),
-            "{engine:?}: {remove}\n{}",
-            files[2]
-        );
-        // And nothing else: one call per line above, no other.
-        let calls: usize = files
-            .iter()
-            .map(|file| file.matches("runique_cli::migration::runtime::").count())
-            .sum();
-        assert_eq!(calls, if typed { 8 } else { 3 }, "{engine:?}");
+        assert!(file.contains(call), "{call}\n{file}");
     }
+    // And nothing else: one call per line above, no other.
+    let calls: usize = files
+        .iter()
+        .map(|file| file.matches("runique_cli::migration::runtime::").count())
+        .sum();
+    assert_eq!(calls, 8);
 }
 
 // ── On a real database ───────────────────────────────────────────────────────
@@ -606,7 +574,7 @@ async fn sqlite_a_failed_launch_leaves_the_rows_as_they_were() {
 
 // MySQL validates each statement as it runs: the rows the failed launch
 // wrote stay written, and the migrations before the one that failed stay
-// recorded. This is what its compensation is for.
+// recorded. Runique gives the tables their definition back, not the rows.
 #[tokio::test]
 #[serial]
 async fn mysql_a_failed_launch_keeps_what_it_already_wrote() {

@@ -11,7 +11,7 @@ pub(in crate::migration::orchestrator::treat::build) fn create_bodies(
 ) -> (String, String) {
     let table = schema.table_name.as_str();
     // A table finds its enums there: each has its own migration.
-    let mut creating = BuilderPlan::for_every_engine();
+    let mut creating = BuilderPlan::new();
     for extension in &schema.extensions {
         creating.create_extension(extension);
     }
@@ -27,7 +27,7 @@ pub(in crate::migration::orchestrator::treat::build) fn create_bodies(
     // and dropping one by name first fails on MySQL when it's still backing an
     // active FK constraint (error 1553) — the FK's own drop only happens implicitly with
     // the table, never explicitly before this point in a CREATE-table migration's down().
-    let mut dropping = BuilderPlan::for_every_engine();
+    let mut dropping = BuilderPlan::new();
     if !keys.closing.is_empty() {
         dropping.delete_cycle_keys(&keys.closing);
     }

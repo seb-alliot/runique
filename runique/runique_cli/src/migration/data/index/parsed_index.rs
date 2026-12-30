@@ -29,7 +29,7 @@ impl ParsedIndex {
 
     /// The index with its columns named by `now`, those of its condition
     /// too.
-    pub(super) fn with_columns(&self, now: impl Fn(&str) -> String) -> Self {
+    pub(crate) fn with_columns(&self, now: impl Fn(&str) -> String) -> Self {
         Self {
             columns: self.columns.iter().map(|name| now(name)).collect(),
             condition: self

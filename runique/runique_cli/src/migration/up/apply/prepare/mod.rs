@@ -21,7 +21,7 @@ pub use enum_snapshot_upgrades::enum_snapshot_upgrades;
 pub(crate) use extend_snapshot_content::extend_snapshot_content;
 pub use generate_enum_snapshot_file::generate_enum_snapshot_file;
 pub use generate_snapshot_file::generate_snapshot_file;
-use moved_table_snapshots::moved_table_snapshots;
+pub(crate) use moved_table_snapshots::moved_table_snapshots;
 pub(crate) use prepared_batch::Prepare;
 pub use snapshot_lengths_marker::SNAPSHOT_LENGTHS_MARKER;
 pub(crate) use snapshot_upgrades::snapshot_upgrades;

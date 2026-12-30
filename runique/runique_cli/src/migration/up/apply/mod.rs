@@ -10,6 +10,9 @@ mod scan_entities;
 mod without_marker;
 mod write_files;
 
+#[cfg(test)]
+pub(crate) use applied_renames::cleared_files;
+pub(crate) use applied_renames::{directive_at, with_its_blanks};
 pub(in crate::migration::up) use finish_migrations::apply;
 pub use migration_subject::dropped_table::dropped_table;
 pub use migration_subject::enum_target::enum_target;

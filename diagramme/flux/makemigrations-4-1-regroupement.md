@@ -132,7 +132,7 @@ bloquée le dit et attend ; elle n'est pas refusée.
 |---|---|---|
 | `makemigrations` coupé pendant l'écriture | un lot journalisé | repris par la commande suivante (`recover`) |
 | `up` échoue, PostgreSQL ou SQLite | rien | corriger et relancer |
-| `up` échoue, MySQL | ce qui est passé, inscrit pour les migrations complètes | relance ; bloquée par un index déjà créé |
+| `up` échoue, MySQL | les migrations terminées ; celle qui échoue est défaite, sauf ses lignes | corriger et relancer |
 | `up` réussi, coupé avant l'écriture des fichiers | migrations `NotFinished` | terminées par le `up` suivant |
 | `down` échoue, PostgreSQL ou SQLite | rien | corriger et relancer |
-| `down` échoue, MySQL | ce qui est passé | |
+| `down` échoue, MySQL | les migrations déjà défaites, fichiers compris ; celle qui échoue est remise, sauf ses lignes | corriger et relancer |

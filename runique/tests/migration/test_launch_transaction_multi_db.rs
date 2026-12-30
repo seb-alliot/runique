@@ -5,7 +5,8 @@
 //! per engine, is what the database keeps once the transaction is rolled
 //! back: nothing under PostgreSQL and SQLite, which undo schema changes;
 //! under MySQL each schema statement validates itself, so the launch stays
-//! half applied. That difference is why MySQL gets a compensation instead.
+//! half applied. That difference is why Runique undoes the migration that fails
+//! under MySQL.
 //!
 //! Second part: the same launch through `RuniqueMigrator`, what the
 //! `main.rs` of a project's `migration` crate hands to `cli::run_cli`. It is
@@ -303,10 +304,11 @@ async fn the_migrator_leaves_nothing_of_a_failed_launch_on_sqlite() {
     assert_eq!(after_a_failed_launch(By::Migrator, &db).await, nothing());
 }
 
-// No transaction on MySQL: what SeaORM does today, until the compensation.
+// No transaction on MySQL: the migration that failed is undone, the one
+// before it stays with its record.
 #[tokio::test]
 #[serial]
-async fn the_migrator_leaves_a_failed_launch_half_applied_on_mysql() {
+async fn the_migrator_undoes_the_migration_that_failed_on_mysql() {
     let Some(db) = db_mysql::connect().await else {
         return;
     };
@@ -314,7 +316,7 @@ async fn the_migrator_leaves_a_failed_launch_half_applied_on_mysql() {
         after_a_failed_launch(By::Migrator, &db).await,
         Left {
             first: true,
-            second: true,
+            second: false,
             recorded: vec![FIRST_NAME.to_owned()],
         }
     );

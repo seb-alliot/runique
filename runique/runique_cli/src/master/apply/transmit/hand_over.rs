@@ -2,7 +2,7 @@ use anyhow::Result;
 
 use super::{Command, Transmit};
 use crate::{
-    master::display::{Display, show_applied},
+    master::display::{Display, show_applied, show_rolled_back},
     migration::{down::down, orchestrator::run, status::status, up::up},
 };
 
@@ -22,7 +22,9 @@ impl Transmit {
                 Ok(())
             }
             Command::Up => show_applied(up(from_master).await?),
-            Command::Down { count } => down(from_master, count, &self.console).await,
+            Command::Down { count } => {
+                show_rolled_back(down(from_master, count, &self.console).await?)
+            }
             Command::Status => status(from_master).await,
             Command::CreateSuperuser => {
                 crate::create_superuser::wizard(
