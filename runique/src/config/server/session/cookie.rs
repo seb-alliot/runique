@@ -25,14 +25,22 @@ pub struct SessionCookie {
     lifetime: Duration,
     domain: Option<String>,
     https_only: bool,
+    from_links: bool,
 }
 
 impl SessionCookie {
-    pub(crate) fn new(lifetime: Duration, domain: Option<String>, https_only: bool) -> Self {
+    /// `from_links`: whether a link of another site carries the cookie.
+    pub(crate) fn new(
+        lifetime: Duration,
+        domain: Option<String>,
+        https_only: bool,
+        from_links: bool,
+    ) -> Self {
         Self {
             lifetime,
             domain,
             https_only,
+            from_links,
         }
     }
 
@@ -43,13 +51,19 @@ impl SessionCookie {
         self.domain.as_deref()
     }
 
-    /// The session layer over `store`. The cookie is out of reach of scripts
-    /// and of other sites, whatever the settings.
+    /// The session layer over `store`. Whatever the settings, the cookie is out
+    /// of reach of scripts, and never comes with a form or a call of another
+    /// site: at most with its links.
     pub(crate) fn layer<S: SessionStore>(self, store: S) -> SessionManagerLayer<S> {
+        let same_site = if self.from_links {
+            SameSite::Lax
+        } else {
+            SameSite::Strict
+        };
         let layer = SessionManagerLayer::new(store)
             .with_secure(self.https_only)
             .with_http_only(true)
-            .with_same_site(SameSite::Strict)
+            .with_same_site(same_site)
             .with_expiry(Expiry::OnInactivity(self.lifetime));
         match self.domain {
             Some(domain) => layer.with_name(SHARED_COOKIE).with_domain(domain),

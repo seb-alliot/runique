@@ -228,6 +228,24 @@ impl MiddlewareStaging {
         self
     }
 
+    /// Keeps visitors signed in when they arrive from another site: a link, or
+    /// the way back from a sign-in (Discord, Google) or a payment page.
+    ///
+    /// Defaults to `false`: the session cookie is `SameSite=Strict`, and a page
+    /// opened from another site sees nobody signed in. With `true` it is
+    /// `SameSite=Lax`: links carry it, the forms and calls of other sites still
+    /// don't, and the CSRF token is still checked. A `GET` route must then
+    /// change nothing: any site can link to it.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// .middleware(|m| m.with_session_from_links(true))
+    /// ```
+    pub fn with_session_from_links(mut self, kept: bool) -> Self {
+        self.server.session.kept_from_links = kept;
+        self
+    }
+
     /// Configures a custom session store (Redis, PostgreSQL, etc.)
     ///
     /// # Example

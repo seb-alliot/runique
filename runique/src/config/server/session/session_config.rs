@@ -25,6 +25,9 @@ pub struct SessionConfig {
     /// Signing in closes the account's sessions on other devices (default:
     /// `false`), set with `.with_exclusive_login()`.
     pub one_device_at_a_time: bool,
+    /// A visitor coming from another site's link keeps their session (default:
+    /// `false`), set with `.with_session_from_links()`.
+    pub kept_from_links: bool,
 }
 
 impl Default for SessionConfig {
@@ -36,6 +39,7 @@ impl Default for SessionConfig {
             new_sessions_refused_at_bytes: 256 * MIB,
             cleanup_every_seconds: 60,
             one_device_at_a_time: false,
+            kept_from_links: false,
         }
     }
 }

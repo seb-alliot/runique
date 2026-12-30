@@ -64,7 +64,12 @@ impl ServerConfig {
         } else {
             self.domains.session_domain()
         };
-        SessionCookie::new(self.session.visitor_duration, domain, !dev)
+        SessionCookie::new(
+            self.session.visitor_duration,
+            domain,
+            !dev,
+            self.session.kept_from_links,
+        )
     }
 
     /// The hosts a request may name, linked ones included.

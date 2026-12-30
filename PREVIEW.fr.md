@@ -253,6 +253,27 @@ Un visiteur connecté sur l'un l'est sur les autres. Leurs formulaires sont acce
 
 **Migrer :** rien.
 
+### La session gardée quand on arrive d'un autre site
+
+**Statut :** Stable
+
+**Avant**
+
+Le cookie de session était toujours en `SameSite=Strict`. Un visiteur connecté qui suivait un lien depuis un autre site, ou revenait d'une page de connexion ou de paiement externe, arrivait déconnecté.
+
+**Après**
+
+Rien ne change par défaut. Un site qui connecte ses membres par un service externe (Discord, Google) demande un cookie en `SameSite=Lax` :
+
+```rust
+.middleware(|m| m.with_session_from_links(true))
+```
+
+- Les liens des autres sites portent alors la session. Leurs formulaires et leurs appels ne la portent toujours pas, et le jeton CSRF reste vérifié.
+- Une route `GET` ne doit rien modifier : n'importe quel site peut y mener un visiteur connecté.
+
+**Migrer :** rien.
+
 ### La limite des formulaires sans fichier se règle
 
 **Statut :** Stable

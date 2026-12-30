@@ -253,6 +253,27 @@ A visitor signed in on one is signed in on the others. Their forms are accepted 
 
 **Migrate:** nothing.
 
+### The session kept when coming from another site
+
+**Status:** Stable
+
+**Before**
+
+The session cookie was always `SameSite=Strict`. A signed-in visitor following a link from another site, or coming back from an external sign-in or payment page, arrived signed out.
+
+**After**
+
+Nothing changes by default. A site that signs its members in through an external service (Discord, Google) asks for a `SameSite=Lax` cookie:
+
+```rust
+.middleware(|m| m.with_session_from_links(true))
+```
+
+- Links of other sites then carry the session. Their forms and calls still don't, and the CSRF token is still checked.
+- A `GET` route must change nothing: any site can send a signed-in visitor to it.
+
+**Migrate:** nothing.
+
 ### The limit of forms without files can be set
 
 **Status:** Stable
