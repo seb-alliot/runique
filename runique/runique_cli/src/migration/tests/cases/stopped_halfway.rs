@@ -2,7 +2,7 @@
 //! statements: the tables are given back as they were.
 use std::sync::{Arc, Mutex};
 
-use runique_i18n::{keys::cli::migrate::error, t, tf};
+use runique_i18n::{Lang, keys::cli::migrate::error, t, tf, with_lang};
 use sea_orm::{DbErr, Statement};
 use sea_orm_migration::{MigrationName, MigratorTrait, MigratorTraitSelf};
 use sea_query::{Alias, ColumnDef, Table};
@@ -199,8 +199,8 @@ async fn launched<M: MigratorTrait + Send + Sync>(
     migrator: M,
 ) -> Option<(String, Vec<String>, Vec<String>)> {
     let tried = Empty::create(Engine::Mysql, name).await?;
-    let refused = RuniqueMigrator(migrator)
-        .up(&tried.db, None)
+    // The messages are compared in English, whatever the system's language.
+    let refused = with_lang(Lang::En, RuniqueMigrator(migrator).up(&tried.db, None))
         .await
         .unwrap_err()
         .to_string();

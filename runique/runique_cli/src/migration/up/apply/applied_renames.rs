@@ -228,7 +228,8 @@ pub(crate) fn directive_at(trees: &[TokenTree], at: usize) -> Option<Range<usize
 }
 
 /// `range` with the blanks that go with it: its whole line when it had it to
-/// itself, the blanks that followed when it ends with its comma.
+/// itself; when it ends with its comma, the blanks that followed, or those
+/// before it at the end of a line or of a list.
 pub(crate) fn with_its_blanks(source: &str, range: &Range<usize>) -> Range<usize> {
     let (mut start, mut end) = (range.start, range.end);
     // What the line holds before the directive, and after it once the
@@ -251,14 +252,22 @@ pub(crate) fn with_its_blanks(source: &str, range: &Range<usize>) -> Range<usize
         start = line_start;
         end = end.saturating_add(blanks).saturating_add(line_break);
     } else if source[..end].ends_with(',') {
+        if line_end.is_some() || rest.starts_with([']', '}']) {
+            start = start.saturating_sub(blanks_at_the_end(before));
+        }
         end = end.saturating_add(blanks);
     }
     start..end
 }
 
+fn blanks_at_the_end(text: &str) -> usize {
+    text.len()
+        .saturating_sub(text.trim_end_matches([' ', '\t']).len())
+}
+
 /// `source` without `ranges`. A directive that had its line to itself takes
-/// the line with it; one cut with the comma after it takes the blanks that
-/// followed. Everything else is kept byte for byte.
+/// the line with it; one cut with the comma after it takes the blanks of one
+/// side ([`with_its_blanks`]). Everything else is kept byte for byte.
 fn cut(source: &str, ranges: &[Range<usize>]) -> String {
     let mut out = String::with_capacity(source.len());
     let mut kept_from = 0;
@@ -373,6 +382,26 @@ mod tests {
         assert_eq!(cleared(source, &model("bakery")).as_deref(), Some(expected));
     }
 
+    // Last on its line, after `table:`: no blank is left at the end.
+    #[test]
+    fn a_table_directive_at_the_end_of_a_line_leaves_no_blank() {
+        for line_break in ["\n", "\r\n", "  \n"] {
+            let file = |directive: &str, line_break: &str| {
+                format!(
+                    "model! {{\n    Shop,\n    table: \"bakery\",{directive}{line_break}    pk: id => i32,\n    {{ title: text }}\n}}\n"
+                )
+            };
+            assert_eq!(
+                cleared(
+                    &file(" changed_from: \"shop\",", line_break),
+                    &model("bakery")
+                ),
+                Some(file("", line_break.trim_start_matches(' '))),
+                "{line_break:?}"
+            );
+        }
+    }
+
     // Among the attributes of a field: first, last, alone, before a trailing
     // comma.
     #[test]
@@ -385,7 +414,7 @@ mod tests {
                 "[required, unique]",
             ),
             (r#"[changed_from: "label"]"#, "[]"),
-            (r#"[required, changed_from: "label",]"#, "[required, ]"),
+            (r#"[required, changed_from: "label",]"#, "[required,]"),
             (r#"[required , changed_from : "label"]"#, "[required ]"),
         ];
         for (attrs, left) in cases {
@@ -493,7 +522,7 @@ mod tests {
         // Sharing its line with something before: the line stays.
         assert_eq!(
             whole("x changed_from: \"a\",\npk", "changed_from: \"a\","),
-            "x \npk"
+            "x\npk"
         );
         // No comma taken: the blanks after it stay.
         assert_eq!(

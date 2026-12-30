@@ -105,22 +105,14 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
     // The index of the model, and the one of its key.
     for index in ["city", "owner_id"] {
         let (old, new) = (format!("idx_shop_{index}"), format!("idx_bakery_{index}"));
-        let created = up
-            .find(&format!(r#".name("{new}")"#))
-            .expect("created in up");
-        let dropped = up
-            .find(&format!(
-                r#"runtime::drop_index(manager, "bakery", "{old}")"#
-            ))
-            .expect("dropped in up");
-        assert!(created < dropped, "the new index before the old one goes");
-        assert!(down.contains(&format!(r#".name("{old}")"#)), "{down}");
-        assert!(
-            down.contains(&format!(
-                r#"runtime::drop_index(manager, "bakery", "{new}")"#
-            )),
-            "{down}"
-        );
+        for (body, from, to) in [(up, &old, &new), (down, &new, &old)] {
+            assert!(
+                body.contains(&format!(
+                    "rename_index(\n            manager,\n            \"bakery\",\n            \"{from}\",\n            Index::create()\n                .name(\"{to}\")"
+                )),
+                "{body}"
+            );
+        }
     }
     // Every index statement runs on the table as it is called at that moment.
     assert!(!up.contains(r#".table(Alias::new("shop"))"#), "{up}");
@@ -149,10 +141,10 @@ fn the_indexes_and_keys_of_a_renamed_table_take_its_name(engine: &TestEngine) {
 
     // In `up` the table is renamed first, in `down` last.
     let rename_up = up.find("rename_table").unwrap();
-    assert!(rename_up < up.find("create_index").unwrap());
+    assert!(rename_up < up.find("rename_index").unwrap());
     assert!(rename_up < up.find("rename_foreign_key").unwrap());
     let rename_down = down.find("rename_table").unwrap();
-    assert!(rename_down > down.rfind("drop_index").unwrap());
+    assert!(rename_down > down.rfind("rename_index").unwrap());
     assert!(rename_down > down.rfind("rename_foreign_key").unwrap());
 }
 on_every_engine!(the_indexes_and_keys_of_a_renamed_table_take_its_name);
@@ -190,7 +182,7 @@ fn the_key_of_a_table_pointing_to_a_renamed_one_follows(engine: &TestEngine) {
     );
     assert!(!product.contains("rename_table"), "{product}");
     // Its own index doesn't hold the renamed table's name: left alone.
-    assert!(!product.contains("create_index") && !product.contains("drop_index"));
+    assert!(!product.contains("create_index") && !product.contains("rename_index"));
 
     let order = run_order(&path);
     let at = |kind: &str| order.iter().position(|m| m.ends_with(kind)).unwrap();
@@ -395,11 +387,9 @@ fn a_list_table_follows_its_model_and_its_field(engine: &TestEngine) {
             "{up}"
         );
         assert!(
-            up.contains(&format!(r#".name("{table}_owner_id_value_uniq")"#)),
-            "{up}"
-        );
-        assert!(
-            up.contains(r#""books_genres_owner_id_value_uniq")"#),
+            up.contains(&format!(
+                "rename_index(\n            manager,\n            \"{table}\",\n            \"books_genres_owner_id_value_uniq\",\n            Index::create()\n                .name(\"{table}_owner_id_value_uniq\")"
+            )),
             "{up}"
         );
         assert!(!list.contains("drop_table") && !list.contains("create_table"));

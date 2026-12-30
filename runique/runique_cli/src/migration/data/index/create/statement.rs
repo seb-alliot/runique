@@ -8,6 +8,13 @@ use crate::migration::{
 /// The `create_index` statement itself, without any check around it. What it
 /// writes is what `extract_seaorm_index` reads back from a snapshot.
 pub(super) fn statement(table: &str, index: &ParsedIndex) -> String {
+    let index = definition(table, index, "                ");
+    by_manager("create_index", &index, "        ")
+}
+
+/// The `Index::create()` chain of `index`, each line after `indent`, left
+/// open for what closes it.
+pub(crate) fn definition(table: &str, index: &ParsedIndex, indent: &str) -> String {
     let mut lines = vec![
         "Index::create()".to_string(),
         format!("    .name(\"{}\")", index.name),
@@ -25,12 +32,11 @@ pub(super) fn statement(table: &str, index: &ParsedIndex) -> String {
     for condition in &index.condition {
         lines.push(format!("    .and_where({})", test(condition)));
     }
-    let statement = lines
+    lines
         .iter()
-        .map(|line| format!("                {line}"))
+        .map(|line| format!("{indent}{line}"))
         .collect::<Vec<_>>()
-        .join("\n");
-    by_manager("create_index", &statement, "        ")
+        .join("\n")
 }
 
 /// The column as the index holds it. PostgreSQL only uses an index for a

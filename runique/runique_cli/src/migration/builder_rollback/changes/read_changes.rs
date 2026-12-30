@@ -315,6 +315,20 @@ fn by_runtime(function: &str, arguments: &[&Expr]) -> Option<Option<Vec<SchemaCh
         ("drop_index", [_, table, name]) => one(string(table)
             .zip(string(name))
             .map(|(table, name)| SchemaChange::IndexDropped { table, name })),
+        ("rename_index", [_, table, from, index]) => Some(
+            string(table)
+                .zip(string(from))
+                .zip(extract_seaorm_index(index))
+                .map(|((table, name), index)| {
+                    vec![
+                        SchemaChange::IndexCreated {
+                            table: table.clone(),
+                            index,
+                        },
+                        SchemaChange::IndexDropped { table, name },
+                    ]
+                }),
+        ),
         ("add_foreign_key", [_, table, key]) => one(string(table)
             .zip(extract_seaorm_fk(key))
             .map(|(table, key)| SchemaChange::KeyAdded { table, key })),

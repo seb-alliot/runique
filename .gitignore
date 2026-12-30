@@ -51,3 +51,6 @@ tableau_suppression_table.md
 mutants.out/
 mutants.out.old/
 audit_securite_*.md
+
+# Python : compilation des scripts
+__pycache__/

@@ -54,10 +54,8 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
         up_steps,
         [
             "rename table shop bakery",
-            "add index idx_bakery_city",
-            "drop index idx_shop_city",
-            "add index idx_bakery_owner_id",
-            "drop index idx_shop_owner_id",
+            "rename index idx_shop_city idx_bakery_city",
+            "rename index idx_shop_owner_id idx_bakery_owner_id",
             "rename key shop_owner_id_owner_fkey bakery_owner_id_owner_fkey",
             "drop key shop_rival_id_rival_fkey",
             "drop index idx_shop_name",
@@ -85,10 +83,8 @@ fn an_altered_table_runs_its_statements_in_order_and_undoes_them_backwards(engin
             "add index idx_shop_name",
             "add key shop_rival_id_rival_fkey",
             "rename key bakery_owner_id_owner_fkey shop_owner_id_owner_fkey",
-            "add index idx_shop_owner_id",
-            "drop index idx_bakery_owner_id",
-            "add index idx_shop_city",
-            "drop index idx_bakery_city",
+            "rename index idx_bakery_owner_id idx_shop_owner_id",
+            "rename index idx_bakery_city idx_shop_city",
             "rename table bakery shop",
         ]
     );

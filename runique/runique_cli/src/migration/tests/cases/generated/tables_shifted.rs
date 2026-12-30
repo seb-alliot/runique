@@ -218,41 +218,41 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_racks_label")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_shelves_label",
+            Index::create()
+                .name("idx_racks_label")
+                .table(Alias::new("racks"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_shelves_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_shelves_author_id",
+            Index::create()
+                .name("idx_racks_author_id")
+                .table(Alias::new("racks"))
+                .col(Alias::new("author_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_racks_author_id")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("author_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_shelves_author_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_racks_book_id")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("book_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_shelves_book_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_shelves_book_id",
+            Index::create()
+                .name("idx_racks_book_id")
+                .table(Alias::new("racks"))
+                .col(Alias::new("book_id"))
+                .to_owned(),
+        )
+        .await?;
 
         runique_cli::migration::runtime::rename_foreign_key(
             manager,
@@ -313,41 +313,41 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_book_id")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("book_id"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_racks_book_id",
+            Index::create()
+                .name("idx_shelves_book_id")
+                .table(Alias::new("racks"))
+                .col(Alias::new("book_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_racks_book_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_racks_author_id",
+            Index::create()
+                .name("idx_shelves_author_id")
+                .table(Alias::new("racks"))
+                .col(Alias::new("author_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_author_id")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("author_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_racks_author_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_label")
-                    .table(Alias::new("racks"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "racks", "idx_racks_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "racks",
+            "idx_racks_label",
+            Index::create()
+                .name("idx_shelves_label")
+                .table(Alias::new("racks"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(
@@ -378,41 +378,41 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_label")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_books_label",
+            Index::create()
+                .name("idx_shelves_label")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_books_author_id",
+            Index::create()
+                .name("idx_shelves_author_id")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("author_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_author_id")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("author_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_author_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_parent_id")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("parent_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_parent_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_books_parent_id",
+            Index::create()
+                .name("idx_shelves_parent_id")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("parent_id"))
+                .to_owned(),
+        )
+        .await?;
 
         runique_cli::migration::runtime::rename_foreign_key(
             manager,
@@ -473,41 +473,41 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_parent_id")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("parent_id"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_shelves_parent_id",
+            Index::create()
+                .name("idx_books_parent_id")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("parent_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_shelves_parent_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_shelves_author_id",
+            Index::create()
+                .name("idx_books_author_id")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("author_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_author_id")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("author_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_shelves_author_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_label")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_shelves_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_shelves_label",
+            Index::create()
+                .name("idx_books_label")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(

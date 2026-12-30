@@ -1,11 +1,9 @@
-use runique_dsl::ast::{IndexTest, IndexValue};
-
 use super::tracked::{Snapshots, TrackedEnum, TrackedTable, named};
 use crate::migration::{
     builder_rollback::changes::SchemaChange,
     data::enum_type::written_name,
-    types::{ParsedColumn, ParsedEnum, ParsedIndex, ParsedSchema},
-    utils::enum_name_of,
+    types::{ParsedColumn, ParsedEnum, ParsedSchema},
+    utils::{enum_name_of, rename_value_of},
 };
 
 /// What taking back a migration changes: its `down`, with what only its
@@ -345,26 +343,20 @@ impl Snapshots {
     /// The defaults and the conditions that hold the value follow it, as
     /// they do in the database.
     fn rename_value(&mut self, name: &str, from: &str, to: &str) {
-        let renamed = |values: &mut Vec<String>| {
-            for value in values.iter_mut().filter(|value| *value == from) {
-                *value = to.to_string();
-            }
-        };
-        self.change_values(name, renamed);
         for (schema, columns) in self.tables_of_enum(name) {
-            for column in schema.columns.iter_mut() {
-                if columns.contains(&column.name)
-                    && column.default_value.as_deref() == Some(&format!("{from:?}"))
-                {
-                    column.default_value = Some(format!("{to:?}"));
-                }
-            }
-            for index in &mut schema.indexes {
-                rename_in_condition(index, &columns, from, to);
+            for column in &columns {
+                rename_value_of(schema, column, from, to);
             }
         }
         if let Some(known) = self.enum_named(name) {
-            renamed(&mut known.parsed.values);
+            for value in known
+                .parsed
+                .values
+                .iter_mut()
+                .filter(|value| *value == from)
+            {
+                *value = to.to_string();
+            }
             for (value, _) in known.values.iter_mut().chain(&mut known.merged) {
                 if value == from {
                     *value = to.to_string();
@@ -388,20 +380,6 @@ impl Snapshots {
 
 fn uses(column: &ParsedColumn, name: &str) -> bool {
     !column.enum_string_values.is_empty() && enum_name_of(column) == name
-}
-
-fn rename_in_condition(index: &mut ParsedIndex, columns: &[String], from: &str, to: &str) {
-    for condition in &mut index.condition {
-        if !columns.contains(&condition.column) {
-            continue;
-        }
-        if let IndexTest::Eq(IndexValue::Text(value)) | IndexTest::Ne(IndexValue::Text(value)) =
-            &mut condition.test
-            && value == from
-        {
-            *value = to.to_string();
-        }
-    }
 }
 
 /// The indexes and the keys on the column go with it, as they do in the

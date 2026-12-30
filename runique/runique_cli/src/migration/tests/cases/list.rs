@@ -1614,4 +1614,40 @@ pub(super) const CASES: &[Case] = &[
         engines: &[Engine::Postgres],
         ..Case::EMPTY
     },
+    Case {
+        name: "renamed_table_pointed_to_by_several_columns",
+        before: &[
+            (
+                "site",
+                r#"model! { Site, table: "sites", pk: id => i32, { country: text [required, max_length: 10], num: int [required] }, meta: { unique_together: [(country, num)] } }"#,
+            ),
+            (
+                "visit",
+                r#"model! { Visit, table: "visits", pk: id => i32, { country: text [required, max_length: 10], num: int [required] }, relations: { belongs_to: site via (country, num) to (country, num) [cascade] } }"#,
+            ),
+        ],
+        after: &[
+            (
+                "site",
+                r#"model! { Site, table: "places", changed_from: "sites", pk: id => i32, { country: text [required, max_length: 10], num: int [required] }, meta: { unique_together: [(country, num)] } }"#,
+            ),
+            (
+                "visit",
+                r#"model! { Visit, table: "visits", pk: id => i32, { country: text [required, max_length: 10], num: int [required] }, relations: { belongs_to: site via (country, num) to (country, num) [cascade] } }"#,
+            ),
+        ],
+        rows: &[
+            "INSERT INTO sites (id, country, num) VALUES (1, 'fr', 1)",
+            "INSERT INTO visits (id, country, num) VALUES (1, 'fr', 1)",
+        ],
+        changed: &[
+            ("SELECT country FROM places", &["fr"]),
+            ("SELECT country FROM visits", &["fr"]),
+        ],
+        undone: &[
+            ("SELECT country FROM sites", &["fr"]),
+            ("SELECT country FROM visits", &["fr"]),
+        ],
+        ..Case::EMPTY
+    },
 ];

@@ -66,32 +66,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_works_label")
-                    .table(Alias::new("works"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "works", "idx_books_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "works",
+            "idx_books_label",
+            Index::create()
+                .name("idx_works_label")
+                .table(Alias::new("works"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_label")
-                    .table(Alias::new("works"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "works", "idx_works_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "works",
+            "idx_works_label",
+            Index::create()
+                .name("idx_books_label")
+                .table(Alias::new("works"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(

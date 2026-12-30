@@ -159,32 +159,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("books_styles_owner_id_value_uniq")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("owner_id"))
-                    .col(Alias::new("value"))
-                    .unique()
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "books_genres_owner_id_value_uniq",
+            Index::create()
+                .name("books_styles_owner_id_value_uniq")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("owner_id"))
+                .col(Alias::new("value"))
+                .unique()
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "books_genres_owner_id_value_uniq").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_styles_value_owner_id")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("value"))
-                    .col(Alias::new("owner_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "idx_books_genres_value_owner_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "idx_books_genres_value_owner_id",
+            Index::create()
+                .name("idx_books_styles_value_owner_id")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("value"))
+                .col(Alias::new("owner_id"))
+                .to_owned(),
+        )
+        .await?;
 
         runique_cli::migration::runtime::rename_foreign_key(
             manager,
@@ -217,32 +217,32 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_genres_value_owner_id")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("value"))
-                    .col(Alias::new("owner_id"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "idx_books_styles_value_owner_id",
+            Index::create()
+                .name("idx_books_genres_value_owner_id")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("value"))
+                .col(Alias::new("owner_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "idx_books_styles_value_owner_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("books_genres_owner_id_value_uniq")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("owner_id"))
-                    .col(Alias::new("value"))
-                    .unique()
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "books_styles_owner_id_value_uniq").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "books_styles_owner_id_value_uniq",
+            Index::create()
+                .name("books_genres_owner_id_value_uniq")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("owner_id"))
+                .col(Alias::new("value"))
+                .unique()
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(
@@ -524,32 +524,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("books_styles_owner_id_value_uniq")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("owner_id"))
-                    .col(Alias::new("value"))
-                    .unique()
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "books_genres_owner_id_value_uniq",
+            Index::create()
+                .name("books_styles_owner_id_value_uniq")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("owner_id"))
+                .col(Alias::new("value"))
+                .unique()
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "books_genres_owner_id_value_uniq").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_styles_value_owner_id")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("value"))
-                    .col(Alias::new("owner_id"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "idx_books_genres_value_owner_id").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "idx_books_genres_value_owner_id",
+            Index::create()
+                .name("idx_books_styles_value_owner_id")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("value"))
+                .col(Alias::new("owner_id"))
+                .to_owned(),
+        )
+        .await?;
 
         runique_cli::migration::runtime::rename_foreign_key(
             manager,
@@ -582,32 +582,32 @@ impl MigrationTrait for Migration {
         )
         .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_genres_value_owner_id")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("value"))
-                    .col(Alias::new("owner_id"))
-                    .to_owned(),
-            )
-            .await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "idx_books_styles_value_owner_id",
+            Index::create()
+                .name("idx_books_genres_value_owner_id")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("value"))
+                .col(Alias::new("owner_id"))
+                .to_owned(),
+        )
+        .await?;
 
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "idx_books_styles_value_owner_id").await?;
-
-        manager
-            .create_index(
-                Index::create()
-                    .name("books_genres_owner_id_value_uniq")
-                    .table(Alias::new("books_styles"))
-                    .col(Alias::new("owner_id"))
-                    .col(Alias::new("value"))
-                    .unique()
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books_styles", "books_styles_owner_id_value_uniq").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books_styles",
+            "books_styles_owner_id_value_uniq",
+            Index::create()
+                .name("books_genres_owner_id_value_uniq")
+                .table(Alias::new("books_styles"))
+                .col(Alias::new("owner_id"))
+                .col(Alias::new("value"))
+                .unique()
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(

@@ -358,4 +358,5 @@ on_each_engine!(
     partial_index_enum_value_renamed,
     partial_index_enum_value_merged,
     search_indexes_added,
+    renamed_table_pointed_to_by_several_columns,
 );

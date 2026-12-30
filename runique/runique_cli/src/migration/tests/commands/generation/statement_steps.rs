@@ -5,7 +5,7 @@ use super::super::*;
 /// and the names it holds: `add column extra`, `rename table shop bakery`.
 pub(super) fn steps(body: &str) -> Vec<String> {
     // (what the statement starts with, names to skip, names to keep, verb)
-    const STATEMENTS: [(&str, usize, usize, &str); 24] = [
+    const STATEMENTS: [(&str, usize, usize, &str); 25] = [
         ("Table::create()", 0, 1, "create table"),
         ("Table::drop()", 0, 1, "drop table"),
         ("Table::rename()", 0, 2, "rename table"),
@@ -18,6 +18,7 @@ pub(super) fn steps(body: &str) -> Vec<String> {
         ("runtime::drop_unique(", 1, 1, "drop unique"),
         ("Index::create()", 0, 1, "add index"),
         ("runtime::drop_index(", 1, 1, "drop index"),
+        ("runtime::rename_index(", 1, 2, "rename index"),
         ("runtime::add_foreign_key(", 1, 1, "add key"),
         ("runtime::remove_foreign_key(", 1, 1, "drop key"),
         ("runtime::rename_foreign_key(", 1, 2, "rename key"),
@@ -47,6 +48,14 @@ pub(super) fn steps(body: &str) -> Vec<String> {
             // The primary key of several columns, inside its table: no
             // statement of its own.
             if body[..at].ends_with(".primary_key(") {
+                continue;
+            }
+            // The index a rename is given says its new name.
+            let given_to_a_rename = body[..at].rfind("runtime::").is_some_and(|call| {
+                body[call..].starts_with("runtime::rename_index(")
+                    && !body[call..at].contains(".await")
+            });
+            if start == "Index::create()" && given_to_a_rename {
                 continue;
             }
             found.push((at, format!("{verb} {}", names(at, skip, keep))));

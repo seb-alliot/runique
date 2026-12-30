@@ -5,8 +5,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use runique_cli::{
     Command, Paths, execute, new_project::create_new_project, test_runner::run_tests,
+    utils::project_language,
 };
-use runique_i18n::Lang;
 
 #[derive(Parser)]
 #[command(name = "runique", display_name = "runique-cli", version)]
@@ -84,18 +84,7 @@ enum MigrateAction {
 async fn main() -> Result<()> {
     dotenvy::dotenv().ok();
 
-    // The project's own translations first: `LANG=nl` names a language only
-    // once its folder is read.
-    if let Err(error) = runique_i18n::load_project(&runique_i18n::project_dir()) {
-        anyhow::bail!(
-            "{}",
-            runique_i18n::tf(
-                runique_i18n::keys::framework::build::error::LOCALES_INVALID,
-                &[error]
-            )
-        );
-    }
-    if let Some(lang) = Lang::from_dotenv().or_else(Lang::from_env) {
+    if let Some(lang) = project_language().map_err(anyhow::Error::msg)? {
         runique_i18n::set_lang(lang);
     }
 

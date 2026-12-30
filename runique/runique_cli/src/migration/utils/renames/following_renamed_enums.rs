@@ -1,13 +1,7 @@
-use runique_dsl::{
-    array_literal,
-    ast::{IndexTest, IndexValue},
-};
-
 use crate::migration::{
     builder_data::rename::RenameFound,
-    data::text,
-    types::{ColumnType, EnumStorage, ParsedSchema},
-    utils::enum_name_of,
+    types::{EnumStorage, ParsedSchema},
+    utils::{enum_name_of, rename_value_of},
 };
 
 /// `previous`, the snapshot of a table, with its enums as the database has
@@ -23,6 +17,7 @@ pub(crate) fn following_renamed_enums(
 ) -> ParsedSchema {
     let types = renamed.enum_types();
     let mut previous = previous.clone();
+    let mut columns: Vec<(String, String)> = Vec::new();
     for column in &mut previous.columns {
         if column.enum_string_values.is_empty() {
             continue;
@@ -32,55 +27,17 @@ pub(crate) fn following_renamed_enums(
             name = rename.to.clone();
             column.enum_name = Some(name.clone());
         }
-        if storage == EnumStorage::Text {
-            continue;
-        }
+        columns.push((column.name.clone(), name));
+    }
+    if storage == EnumStorage::Text {
+        return previous;
+    }
+    for (column, name) in columns {
         for rename in renamed.enum_values(&name) {
-            for value in &mut column.enum_string_values {
-                if *value == rename.from {
-                    *value = rename.to.clone();
-                }
-            }
-            let conditions = previous
-                .indexes
-                .iter_mut()
-                .flat_map(|index| &mut index.condition)
-                .filter(|condition| condition.column == column.name);
-            for condition in conditions {
-                if let IndexTest::Eq(IndexValue::Text(value))
-                | IndexTest::Ne(IndexValue::Text(value)) = &mut condition.test
-                    && *value == rename.from
-                {
-                    *value = rename.to.clone();
-                }
-            }
-            if column.default_value.as_deref() == Some(text(&rename.from).as_str()) {
-                column.default_value = Some(text(&rename.to));
-            }
-            if column.col_type == ColumnType::EnumArray {
-                column.default_value = column
-                    .default_value
-                    .as_deref()
-                    .map(|default| renamed_in_array(default, &rename.from, &rename.to));
-            }
+            rename_value_of(&mut previous, &column, &rename.from, &rename.to);
         }
     }
     previous
-}
-
-/// `default`, the one of an array as a definition writes it, with `to` in the
-/// place of `from`.
-fn renamed_in_array(default: &str, from: &str, to: &str) -> String {
-    let values = syn::parse_str::<syn::LitStr>(default)
-        .ok()
-        .and_then(|written| array_literal::read(&written.value()));
-    let Some(mut values) = values else {
-        return default.to_string();
-    };
-    for value in values.iter_mut().filter(|value| *value == from) {
-        *value = to.to_string();
-    }
-    text(&array_literal::write(&values))
 }
 
 #[cfg(test)]
@@ -88,7 +45,7 @@ mod tests {
     use super::*;
     use crate::migration::{
         builder_data::rename::Rename,
-        data::{enum_type::rename::RenameEnumType, enum_value::rename::RenameEnumValue},
+        data::{enum_type::rename::RenameEnumType, enum_value::rename::RenameEnumValue, text},
         types::ParsedColumn,
     };
 
@@ -147,19 +104,5 @@ mod tests {
             found(EnumStorage::Text),
             [held("Roman", "Roman"), held("Roman", "Essai")]
         );
-    }
-
-    #[test]
-    fn a_renamed_value_is_renamed_in_the_default_of_an_array() {
-        for (default, expected) in [
-            (r#"{"Roman","Essai"}"#, r#"{"Novel","Essai"}"#),
-            (r#"{"Essai"}"#, r#"{"Essai"}"#),
-            ("{}", "{}"),
-        ] {
-            assert_eq!(
-                renamed_in_array(&text(default), "Roman", "Novel"),
-                text(expected)
-            );
-        }
     }
 }

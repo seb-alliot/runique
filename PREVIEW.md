@@ -648,6 +648,20 @@ A migration written by hand may hold a statement Runique can't follow (a view, a
 
 **Migrate:** nothing to do. A `migration` crate that doesn't use `RuniqueMigrator` keeps SeaORM's behavior.
 
+### The messages of `migration up` and `down` follow the project's language
+
+**Status:** Stable
+
+**Before**
+
+The `runique` command spoke the language of `.env`, but the messages written while the migrations ran came out in English.
+
+**After**
+
+They all follow `LANG` in `.env`, or the system's language without it, with the translations of the project's `locales/` folder. An application that applies its migrations itself keeps the language it chose.
+
+**Migrate:** nothing to do.
+
 ### Enums have their own migrations
 
 **Status:** Stable
@@ -676,7 +690,7 @@ Under SQLite, adding or removing a `belongs_to` on an existing table stopped `mi
 
 SQLite rebuilds the table with the key, or without it. The index of a `belongs_to` is created under MySQL as elsewhere, and any index can be dropped.
 
-A renamed table has its own migration, `m<date>_rename_<table>_table.rs`, which comes before those of the other tables.
+A renamed table has its own migration, `m<date>_rename_<table>_table.rs`, which comes before those of the other tables. Its indexes take their new names, even when a foreign key points to one of them.
 
 **Migrate:** nothing in the models. Under SQLite, a migration written by a previous version that removes a key with `drop_foreign_key` is refused. If it is still waiting, delete it, remove its two lines from `lib.rs`, then run `makemigrations` again.
 

@@ -648,6 +648,20 @@ Une migration écrite à la main peut contenir une instruction que Runique ne sa
 
 **Migrer :** rien à faire. Une crate `migration` qui n'emploie pas `RuniqueMigrator` garde le comportement de SeaORM.
 
+### Les messages de `migration up` et `down` suivent la langue du projet
+
+**Statut :** Stable
+
+**Avant**
+
+La commande `runique` parlait la langue du `.env`, mais les messages écrits pendant l'exécution des migrations sortaient en anglais.
+
+**Après**
+
+Tous suivent `LANG` du `.env`, sinon celle du système, avec les traductions du dossier `locales/` du projet. Une application qui applique elle-même ses migrations garde la langue qu'elle a choisie.
+
+**Migrer :** rien à faire.
+
 ### Les enums ont leurs propres migrations
 
 **Statut :** Stable
@@ -676,7 +690,7 @@ Sous SQLite, ajouter ou retirer un `belongs_to` sur une table existante arrêtai
 
 SQLite reconstruit la table avec la clé, ou sans elle. L'index d'un `belongs_to` est créé sous MySQL comme ailleurs, et tout index peut être retiré.
 
-Une table renommée a sa propre migration, `m<date>_rename_<table>_table.rs`, qui passe avant celles des autres tables.
+Une table renommée a sa propre migration, `m<date>_rename_<table>_table.rs`, qui passe avant celles des autres tables. Ses index prennent leur nouveau nom, même quand une clé étrangère vise l'un d'eux.
 
 **Migrer :** rien dans les modèles. Sous SQLite, une migration écrite par une version précédente qui retire une clé par `drop_foreign_key` est refusée. Si elle attend encore, la supprimer, retirer ses deux lignes de `lib.rs`, puis relancer `makemigrations`.
 

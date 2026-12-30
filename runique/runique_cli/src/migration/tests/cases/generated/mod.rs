@@ -133,6 +133,8 @@ mod partial_index_enum_value_renamed;
 mod partial_index_enum_value_merged;
 #[rustfmt::skip]
 mod search_indexes_added;
+#[rustfmt::skip]
+mod renamed_table_pointed_to_by_several_columns;
 
 #[rustfmt::skip]
 pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
@@ -269,6 +271,8 @@ pub(super) fn migrations(case: &str, database: bool) -> Option<Migrations> {
         ("partial_index_enum_value_merged", false) => Migrations { before: partial_index_enum_value_merged::text::before::migrations(), after: partial_index_enum_value_merged::text::after::migrations(), expected: partial_index_enum_value_merged::text::expected::migrations() },
         ("search_indexes_added", true) => Migrations { before: search_indexes_added::database::before::migrations(), after: search_indexes_added::database::after::migrations(), expected: search_indexes_added::database::expected::migrations() },
         ("search_indexes_added", false) => Migrations { before: search_indexes_added::text::before::migrations(), after: search_indexes_added::text::after::migrations(), expected: search_indexes_added::text::expected::migrations() },
+        ("renamed_table_pointed_to_by_several_columns", true) => Migrations { before: renamed_table_pointed_to_by_several_columns::database::before::migrations(), after: renamed_table_pointed_to_by_several_columns::database::after::migrations(), expected: renamed_table_pointed_to_by_several_columns::database::expected::migrations() },
+        ("renamed_table_pointed_to_by_several_columns", false) => Migrations { before: renamed_table_pointed_to_by_several_columns::text::before::migrations(), after: renamed_table_pointed_to_by_several_columns::text::after::migrations(), expected: renamed_table_pointed_to_by_several_columns::text::expected::migrations() },
         _ => return None,
     })
 }

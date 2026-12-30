@@ -5,17 +5,18 @@ use anyhow::Result;
 use super::{extend_snapshot_content, generate_snapshot_file};
 use crate::migration::{
     ParsedEnum, ParsedSchema, builder_data::read::collect_data::snapshots as snapshot,
-    extend_snapshot_file_path, snapshot_file_path, table_snapshot_on_disk,
+    extend_snapshot_file_path, snapshot_file_path, table_snapshot_on_disk, utils::rename_value_of,
 };
 
 /// The snapshots of the tables `applied` enums are used by, when no migration
 /// of their own rewrites them (`rewritten`) or takes them away (`gone`): as
-/// (path, content), each with its enum columns as the enum is now, its name
-/// and its values. A renamed enum has no migration of its tables: without
-/// this, their snapshots would still name it as it was, and the rename would
-/// be found again.
+/// (path, content), each with its enum columns as the enum is now: its name,
+/// its values, and the defaults and conditions of indexes that hold a renamed
+/// one. A renamed enum has no migration of its tables: without this, their
+/// snapshots would still have it as it was, and the rename would be found
+/// again.
 ///
-/// Only the enum columns change: the rest of a snapshot is written back as it
+/// Only what follows the enum changes: the rest of a snapshot is written back as it
 /// was read, never from the model, which may hold changes not migrated yet.
 pub(crate) fn tables_following_their_enums(
     migrations_path: &str,
@@ -58,8 +59,11 @@ pub(crate) fn tables_following_their_enums(
                 .find(|schema| schema.table_name == place.table)
                 .and_then(|schema| schema.columns.iter().find(|c| c.name == place.column))
                 .and_then(|column| column.enum_name.clone());
-            if let Some(column) = followed[index]
-                .1
+            let schema = &mut followed[index].1;
+            for change in &found.changes {
+                rename_value_of(schema, &place.column, &change.from, &change.to);
+            }
+            if let Some(column) = schema
                 .columns
                 .iter_mut()
                 .find(|column| column.name == place.column)

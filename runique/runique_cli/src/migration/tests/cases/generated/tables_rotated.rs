@@ -152,32 +152,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("provisional_idx_0")
-                    .table(Alias::new("provisional"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "provisional", "idx_rooms_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "provisional",
+            "idx_rooms_label",
+            Index::create()
+                .name("provisional_idx_0")
+                .table(Alias::new("provisional"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_rooms_label")
-                    .table(Alias::new("provisional"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "provisional", "provisional_idx_0").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "provisional",
+            "provisional_idx_0",
+            Index::create()
+                .name("idx_rooms_label")
+                .table(Alias::new("provisional"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(
@@ -208,32 +208,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_rooms_label")
-                    .table(Alias::new("rooms"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "rooms", "idx_shelves_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "rooms",
+            "idx_shelves_label",
+            Index::create()
+                .name("idx_rooms_label")
+                .table(Alias::new("rooms"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_label")
-                    .table(Alias::new("rooms"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "rooms", "idx_rooms_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "rooms",
+            "idx_rooms_label",
+            Index::create()
+                .name("idx_shelves_label")
+                .table(Alias::new("rooms"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(
@@ -264,32 +264,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_label")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_books_label",
+            Index::create()
+                .name("idx_shelves_label")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_label")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_shelves_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_shelves_label",
+            Index::create()
+                .name("idx_books_label")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(
@@ -320,32 +320,32 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_label")
-                    .table(Alias::new("books"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books", "provisional_idx_0").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books",
+            "provisional_idx_0",
+            Index::create()
+                .name("idx_books_label")
+                .table(Alias::new("books"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .create_index(
-                Index::create()
-                    .name("provisional_idx_0")
-                    .table(Alias::new("books"))
-                    .col(Alias::new("label"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "books", "idx_books_label").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "books",
+            "idx_books_label",
+            Index::create()
+                .name("provisional_idx_0")
+                .table(Alias::new("books"))
+                .col(Alias::new("label"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(

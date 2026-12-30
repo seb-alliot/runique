@@ -26,6 +26,13 @@ pub fn set_default_lang(lang: Lang) {
     let _ = GLOBAL_LANG.compare_exchange(UNSET, lang.index(), Ordering::Relaxed, Ordering::Relaxed);
 }
 
+/// Whether a language was chosen, for the application or for the request being
+/// answered: until then, messages are in English.
+#[must_use]
+pub fn is_lang_set() -> bool {
+    current_index() != UNSET
+}
+
 /// Runs `work` in `lang`: inside it, [`current_lang`], [`t`] and [`tf`] answer
 /// in that language, whatever the application's own. For one request: a task
 /// spawned from `work` is another task, and is back to the application's.

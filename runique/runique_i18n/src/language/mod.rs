@@ -11,7 +11,7 @@ mod lang;
 mod lang_file;
 mod loaded_languages;
 mod translate;
-pub use current_language::{current_lang, set_default_lang, set_lang, with_lang};
+pub use current_language::{current_lang, is_lang_set, set_default_lang, set_lang, with_lang};
 pub(crate) use embedded_messages::{Messages, english, flatten, insert_at};
 pub(crate) use lang::ENGLISH;
 pub use lang::{Lang, LangId};

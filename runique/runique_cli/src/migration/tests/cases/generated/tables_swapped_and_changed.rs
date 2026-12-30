@@ -165,17 +165,17 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_shelves_note")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("note"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_note").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_books_note",
+            Index::create()
+                .name("idx_shelves_note")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("note"))
+                .to_owned(),
+        )
+        .await?;
 
         runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_books_label").await?;
         Ok(())
@@ -192,17 +192,17 @@ impl MigrationTrait for Migration {
             )
             .await?;
 
-        manager
-            .create_index(
-                Index::create()
-                    .name("idx_books_note")
-                    .table(Alias::new("shelves"))
-                    .col(Alias::new("note"))
-                    .to_owned(),
-            )
-            .await?;
-
-        runique_cli::migration::runtime::drop_index(manager, "shelves", "idx_shelves_note").await?;
+        runique_cli::migration::runtime::rename_index(
+            manager,
+            "shelves",
+            "idx_shelves_note",
+            Index::create()
+                .name("idx_books_note")
+                .table(Alias::new("shelves"))
+                .col(Alias::new("note"))
+                .to_owned(),
+        )
+        .await?;
 
         manager
             .rename_table(

@@ -172,6 +172,48 @@ fn a_renamed_value_is_one_migration_of_the_enum_with_every_place(engine: &TestEn
 }
 on_every_engine!(a_renamed_value_is_one_migration_of_the_enum_with_every_place);
 
+// The value is the default of its column and is in the condition of an index:
+// once applied, the snapshot holds it under its new name, and the command has
+// nothing left to write. Under MySQL, no index has a condition.
+fn a_renamed_value_is_followed_by_the_defaults_and_the_conditions(engine: &TestEngine) {
+    let condition = match engine.engine {
+        DatabaseEngine::MySQL => "",
+        _ => r#", meta: { indexes: [(title) where (genre eq "Roman") as "books_kept"] }"#,
+    };
+    let model = |values: &str, value: &str| {
+        format!(
+            r#"model! {{ Book, table: "books", pk: id => i32, enums: {{ Genre: {values} }},
+    {{ title: text [required], genre: choice [enum(Genre), default: "Roman"] }}{condition} }}"#
+        )
+        .replace(r#"default: "Roman""#, &format!("default: {value:?}"))
+        .replace(r#"eq "Roman""#, &format!("eq {value:?}"))
+    };
+    let dir = TempDir::new();
+    let (entities, path) = project(&dir);
+    fs::write(
+        format!("{entities}/book.rs"),
+        model("[Roman, Policier]", "Roman"),
+    )
+    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+
+    fs::write(
+        format!("{entities}/book.rs"),
+        model(NOVEL_DECLARED, "Novel"),
+    )
+    .unwrap();
+    run_on(&entities, &path, false, engine).unwrap();
+    applied(&entities, &path, engine);
+
+    let snapshot = fs::read_to_string(snapshot_file_path(&path, "books")).unwrap();
+    assert!(!snapshot.contains("Roman"), "{snapshot}");
+    let written = migration_names(&path);
+    run_on(&entities, &path, false, engine).unwrap();
+    assert_eq!(migration_names(&path), written);
+}
+on_every_engine!(a_renamed_value_is_followed_by_the_defaults_and_the_conditions);
+
 // The enum is recorded by its migration on every engine, where its column is
 // text too (MySQL, SQLite): without it the snapshot would keep the former
 // values, and the next rename would be taken for an addition.

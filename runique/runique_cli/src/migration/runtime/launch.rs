@@ -6,7 +6,7 @@ use sea_orm_migration::{
 };
 use sea_query::DynIden;
 
-use crate::migration::utils::{Direction, run_migrator};
+use crate::migration::utils::{Direction, in_project_language, run_migrator};
 
 /// A project's migrator with Runique's own `up` and `down`; everything else
 /// stays SeaORM's. The `main.rs` of the `migration` crate hands it to `run_cli`.
@@ -26,14 +26,14 @@ impl<M: MigratorTrait + Send + Sync> MigratorTraitSelf for RuniqueMigrator<M> {
     where
         C: IntoSchemaManagerConnection<'c>,
     {
-        run_migrator::<M, _>(db, Direction::Up, steps).await
+        in_project_language(run_migrator::<M, _>(db, Direction::Up, steps)).await
     }
 
     async fn down<'c, C>(&self, db: C, steps: Option<u32>) -> Result<(), DbErr>
     where
         C: IntoSchemaManagerConnection<'c>,
     {
-        run_migrator::<M, _>(db, Direction::Down, steps).await
+        in_project_language(run_migrator::<M, _>(db, Direction::Down, steps)).await
     }
 }
 
@@ -467,7 +467,7 @@ mod tests {
     }
 
     mod foreign_keys {
-        use runique_i18n::tf;
+        use runique_i18n::{Lang, tf};
         use sea_query::{Expr, ForeignKey, ForeignKeyAction, InsertStatement};
 
         use super::*;
@@ -692,7 +692,9 @@ mod tests {
         async fn a_run_that_breaks_a_key_is_refused_and_leaves_nothing() {
             let db = sqlite().await;
 
-            let failure = RuniqueMigrator(Orphaned).up(&db, None).await;
+            // `tf` below answers in English, whatever the system's language.
+            let failure =
+                runique_i18n::with_lang(Lang::En, RuniqueMigrator(Orphaned).up(&db, None)).await;
 
             assert_eq!(
                 failure.unwrap_err().to_string(),

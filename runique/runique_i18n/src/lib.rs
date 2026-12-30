@@ -7,5 +7,7 @@ pub mod keys;
 pub mod language;
 pub mod project_locales;
 
-pub use language::{Lang, LangId, current_lang, set_default_lang, set_lang, t, tf, with_lang};
+pub use language::{
+    Lang, LangId, current_lang, is_lang_set, set_default_lang, set_lang, t, tf, with_lang,
+};
 pub use project_locales::{LanguageReport, LocaleError, ProjectReport, load_project, project_dir};
