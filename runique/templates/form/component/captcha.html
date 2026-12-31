@@ -1,0 +1,71 @@
+{% component form.component.captcha(
+    field: map,
+    form: map,
+    readonly: map,
+    disabled: map,
+    kind: string,
+    url: string,
+    solved: bool,
+    texts: map,
+    @csp_nonce: string = none,
+) -%}
+<link rel="stylesheet" href="{% runique_static "css/captcha.css" %}">
+<div class="form-field captcha-field">
+    {% if field.label %}
+    <span class="field-label{% if field.error %} field-error{% endif %}" id="label_{{ form.name }}-{{ field.name }}">
+        {{ field.label }}
+        {% if field.is_required.choice %}
+            <span class="field-required text-danger" aria-hidden="true">*</span>
+        {% endif %}
+    </span>
+    {% endif %}
+
+    <div
+        class="captcha captcha-{{ kind }}{% if solved %} is-solved{% endif %}"
+        id="id_{{ form.name }}-{{ field.name }}"
+        role="group"
+        {% if field.label %}aria-labelledby="label_{{ form.name }}-{{ field.name }}"{% endif %}
+        aria-describedby="help_{{ form.name }}-{{ field.name }}"
+        data-captcha="{{ kind }}"
+        data-captcha-url="{{ url }}"
+        data-text-solved="{{ texts.solved }}"
+        data-text-failed="{{ texts.failed }}"
+        data-text-sound-failed="{{ texts.sound_failed }}"
+        data-text-unavailable="{{ texts.unavailable }}"
+        {% for key, value in field.html_attributes %}{{ key }}="{{ value }}" {% endfor %}
+    >
+        <input type="hidden" name="{{ field.name }}" value="{% if solved %}{{ field.value }}{% endif %}" data-captcha-value>
+        <p class="captcha-help" id="help_{{ form.name }}-{{ field.name }}">{{ texts.instructions }}</p>
+        <div class="captcha-stage" data-captcha-stage>
+            <canvas class="captcha-image" data-captcha-image aria-hidden="true"></canvas>
+            <canvas class="captcha-piece" data-captcha-piece aria-hidden="true"></canvas>
+        </div>
+        <div class="captcha-controls">
+            <input type="range" class="captcha-range" min="0" value="0" step="1" aria-label="{{ texts.horizontal }}" data-captcha-x>
+            {% if kind == "place" %}
+            <input type="range" class="captcha-range" min="0" value="0" step="1" aria-label="{{ texts.vertical }}" data-captcha-y>
+            {% endif %}
+            <button type="button" class="captcha-button" data-captcha-check>{{ texts.check }}</button>
+            <button type="button" class="captcha-button" data-captcha-renew>{{ texts.renew }}</button>
+            <button type="button" class="captcha-button" data-captcha-sound>{{ texts.sound }}</button>
+        </div>
+        <div class="captcha-sound">
+            <p class="captcha-help" id="sound_{{ form.name }}-{{ field.name }}">{{ texts.sound_instructions }}</p>
+            <div class="captcha-controls">
+                <button type="button" class="captcha-button" aria-describedby="sound_{{ form.name }}-{{ field.name }}" data-captcha-listen>{{ texts.listen }}</button>
+                <input type="text" class="captcha-code" inputmode="numeric" autocomplete="off" maxlength="4" size="6" aria-label="{{ texts.code }}" aria-describedby="sound_{{ form.name }}-{{ field.name }}" data-captcha-code>
+                <button type="button" class="captcha-button" data-captcha-check-code>{{ texts.check }}</button>
+                <button type="button" class="captcha-button" data-captcha-back>{{ texts.renew }}</button>
+            </div>
+        </div>
+        <p class="captcha-status" role="status" tabindex="-1" data-captcha-status>{% if solved %}{{ texts.solved }}{% endif %}</p>
+        <noscript>{{ texts.no_script }}</noscript>
+    </div>
+
+    {% if field.error %}
+    <span class="field-error-message">{{ field.error }}</span>
+    {% endif %}
+
+    <script{% if csp_nonce %} nonce="{{ csp_nonce }}"{% endif %} src="{% runique_static "js/captcha.js" %}" defer></script>
+</div>
+{%- endcomponent form.component.captcha %}

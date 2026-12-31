@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_images_empty": "captcha の画像フォルダー {} に画像がありません",
+    "captcha_image_unreadable": "captcha の画像 {} を読み込めません: {}",
     "subscriber_already_installed": "tracing subscriber は既にインストールされています。Runique のログ設定は無効です（RUST_LOG / with_log は効果がありません）",
     "external_outputs_ignored": "`with_log(|l| l.external())` が設定されています。設定されたログ出力は無視されます（アプリケーションが subscriber を所有します）",
     "validation_failed": "ビルド検証に失敗しました: {}",

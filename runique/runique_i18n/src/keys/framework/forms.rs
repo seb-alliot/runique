@@ -4,6 +4,8 @@ pub mod error {
     pub const AEGIS_QUERY: &str = "framework.forms.error.aegis_query";
     pub const BODY: &str = "framework.forms.error.body";
     pub const BODY_TOO_LARGE: &str = "framework.forms.error.body_too_large";
+    pub const CAPTCHA_NOT_SERVED: &str = "framework.forms.error.captcha_not_served";
+    pub const CAPTCHA_UNSOLVED: &str = "framework.forms.error.captcha_unsolved";
     pub const CHECKBOX_REQUIRED: &str = "framework.forms.error.checkbox_required";
     pub const CHOICE_INVALID: &str = "framework.forms.error.choice_invalid";
     pub const CHOICE_INVALID_VALUE: &str = "framework.forms.error.choice_invalid_value";
@@ -122,6 +124,15 @@ pub mod error {
     pub const VALUE_UNCONVERTIBLE: &str = "framework.forms.error.value_unconvertible";
 }
 pub mod hint {
+    pub const CAPTCHA_FAILED: &str = "framework.forms.hint.captcha_failed";
+    pub const CAPTCHA_NO_SCRIPT: &str = "framework.forms.hint.captcha_no_script";
+    pub const CAPTCHA_PLACE: &str = "framework.forms.hint.captcha_place";
+    pub const CAPTCHA_ROTATE: &str = "framework.forms.hint.captcha_rotate";
+    pub const CAPTCHA_SLIDE: &str = "framework.forms.hint.captcha_slide";
+    pub const CAPTCHA_SOLVED: &str = "framework.forms.hint.captcha_solved";
+    pub const CAPTCHA_SOUND: &str = "framework.forms.hint.captcha_sound";
+    pub const CAPTCHA_SOUND_FAILED: &str = "framework.forms.hint.captcha_sound_failed";
+    pub const CAPTCHA_UNAVAILABLE: &str = "framework.forms.hint.captcha_unavailable";
     pub const DIMENSIONS_MAX: &str = "framework.forms.hint.dimensions_max";
     pub const DURATION: &str = "framework.forms.hint.duration";
     pub const EXTENSIONS: &str = "framework.forms.hint.extensions";
@@ -138,6 +149,14 @@ pub mod hint {
     pub const UUID: &str = "framework.forms.hint.uuid";
 }
 pub mod label {
+    pub const CAPTCHA_ANGLE: &str = "framework.forms.label.captcha_angle";
+    pub const CAPTCHA_CHECK: &str = "framework.forms.label.captcha_check";
+    pub const CAPTCHA_CODE: &str = "framework.forms.label.captcha_code";
+    pub const CAPTCHA_HORIZONTAL: &str = "framework.forms.label.captcha_horizontal";
+    pub const CAPTCHA_LISTEN: &str = "framework.forms.label.captcha_listen";
+    pub const CAPTCHA_RENEW: &str = "framework.forms.label.captcha_renew";
+    pub const CAPTCHA_SOUND: &str = "framework.forms.label.captcha_sound";
+    pub const CAPTCHA_VERTICAL: &str = "framework.forms.label.captcha_vertical";
     pub const DIGITS_BEFORE_POINT: &str = "framework.forms.label.digits_before_point";
     pub const NO_LIMIT: &str = "framework.forms.label.no_limit";
 }

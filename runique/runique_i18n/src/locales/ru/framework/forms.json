@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Решите головоломку перед отправкой формы",
+    "captcha_not_served": "полю captcha нужен `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Ошибка при создании папки загрузки",
     "file_create": "Ошибка при создании файла",
     "multipart_stream": "Ошибка в потоке multipart",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "блокировка временной папки — символическая ссылка"
   },
   "hint": {
+    "captcha_sound": "Прослушайте четыре серии сигналов и введите число сигналов в каждой, например 3142.",
+    "captcha_sound_failed": "Не совсем точно: вот новый звук.",
+    "captcha_slide": "Передвиньте деталь на её место.",
+    "captcha_place": "Поместите деталь на её место.",
+    "captcha_rotate": "Поверните диск, чтобы восстановить изображение.",
+    "captcha_solved": "Проверка пройдена.",
+    "captcha_failed": "Не совсем точно: вот новое изображение.",
+    "captcha_unavailable": "Не удалось загрузить проверку. Повторите попытку через минуту.",
+    "captcha_no_script": "Для этой формы нужен JavaScript.",
     "slug": "Формат: буквы-цифры-дефисы",
     "uuid": "Формат: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Требуется корректный формат JSON",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "очистка ожидающих загрузок: каталог не удалён"
   },
   "label": {
+    "captcha_sound": "Звуковая версия",
+    "captcha_listen": "Прослушать",
+    "captcha_code": "Услышанный код",
+    "captcha_horizontal": "Положение по горизонтали",
+    "captcha_vertical": "Положение по вертикали",
+    "captcha_angle": "Поворот",
+    "captcha_check": "Проверить",
+    "captcha_renew": "Новое изображение",
     "no_limit": "без ограничения",
     "digits_before_point": "{} цифр до запятой"
   }

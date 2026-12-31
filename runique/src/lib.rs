@@ -259,6 +259,7 @@ pub mod prelude {
             fields::{
                 CheckboxField, DateField, DurationField, RadioField, TimeField,
                 boolean::BooleanField,
+                captcha::CaptchaField,
                 choice::{ChoiceField, ChoiceOption},
                 datetime::DateTimeField,
                 file::FileField,

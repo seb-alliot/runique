@@ -1,4 +1,5 @@
-//! Form field types: text, number, boolean, choice, datetime, file, media, binary, hidden, special.
+//! Form field types: text, number, boolean, choice, datetime, file, media, binary, hidden, special,
+//! captcha.
 
 // Defined before the modules below so they all see it.
 /// What every field type repeats: access to its `base` config and, unless the
@@ -60,6 +61,7 @@ macro_rules! stored_as_text {
 
 pub mod binary;
 pub mod boolean;
+pub mod captcha;
 pub mod choice;
 pub mod datetime;
 pub mod file;
@@ -74,6 +76,7 @@ pub mod upload;
 
 pub use binary::*;
 pub use boolean::*;
+pub use captcha::*;
 pub use choice::*;
 pub use datetime::*;
 pub use file::*;

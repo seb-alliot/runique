@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Lösen Sie das Puzzle, bevor Sie das Formular senden",
+    "captcha_not_served": "ein Captcha-Feld benötigt `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Fehler beim Erstellen des Upload-Verzeichnisses",
     "file_create": "Fehler beim Erstellen der Datei",
     "multipart_stream": "Multipart-Stream-Fehler",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "die Sperre des Zwischenordners ist ein symbolischer Link"
   },
   "hint": {
+    "captcha_sound": "Hören Sie vier Folgen von Pieptönen und geben Sie die Anzahl der Töne jeder Folge ein, zum Beispiel 3142.",
+    "captcha_sound_failed": "Nicht ganz: Hier ist ein neuer Ton.",
+    "captcha_slide": "Schieben Sie das Teil an seinen Platz.",
+    "captcha_place": "Legen Sie das Teil auf seinen Platz.",
+    "captcha_rotate": "Drehen Sie die Scheibe, bis das Bild wieder vollständig ist.",
+    "captcha_solved": "Überprüfung bestanden.",
+    "captcha_failed": "Nicht ganz: Hier ist ein neues Bild.",
+    "captcha_unavailable": "Die Überprüfung kann nicht geladen werden. Versuchen Sie es in einer Minute erneut.",
+    "captcha_no_script": "Dieses Formular benötigt JavaScript.",
     "slug": "Format: buchstaben-zahlen-bindestriche",
     "uuid": "Format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Gültiges JSON-Format erforderlich",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "Aufräumen der wartenden Uploads: ein Verzeichnis wurde nicht entfernt"
   },
   "label": {
+    "captcha_sound": "Audioversion",
+    "captcha_listen": "Anhören",
+    "captcha_code": "Gehörter Code",
+    "captcha_horizontal": "Horizontale Position",
+    "captcha_vertical": "Vertikale Position",
+    "captcha_angle": "Drehung",
+    "captcha_check": "Prüfen",
+    "captcha_renew": "Neues Bild",
     "no_limit": "keine Grenze",
     "digits_before_point": "{} Stellen vor dem Komma"
   }

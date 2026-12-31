@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "フォームを送信する前にパズルを解いてください",
+    "captcha_not_served": "captcha フィールドには `.middleware(|m| m.with_captcha())` が必要です",
     "upload_dir": "アップロードディレクトリの作成エラー",
     "file_create": "ファイルの作成エラー",
     "multipart_stream": "マルチパートストリームエラー",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "一時フォルダーのロックがシンボリックリンクです"
   },
   "hint": {
+    "captcha_sound": "4組のビープ音を聞き、それぞれの回数を続けて入力してください(例:3142)。",
+    "captcha_sound_failed": "正しくありません。新しい音声を用意しました。",
+    "captcha_slide": "ピースを正しい位置までスライドしてください。",
+    "captcha_place": "ピースを正しい位置に置いてください。",
+    "captcha_rotate": "画像が元に戻るまで円盤を回してください。",
+    "captcha_solved": "確認できました。",
+    "captcha_failed": "位置がずれています。新しい画像を表示します。",
+    "captcha_unavailable": "確認画像を読み込めません。1分後にもう一度お試しください。",
+    "captcha_no_script": "このフォームには JavaScript が必要です。",
     "slug": "形式: 文字-数字-ハイフン",
     "uuid": "形式: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "有効なJSON形式が必要です",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "保留中のアップロードの整理：ディレクトリを削除できませんでした"
   },
   "label": {
+    "captcha_sound": "音声版",
+    "captcha_listen": "聞く",
+    "captcha_code": "聞こえたコード",
+    "captcha_horizontal": "横の位置",
+    "captcha_vertical": "縦の位置",
+    "captcha_angle": "回転",
+    "captcha_check": "確認",
+    "captcha_renew": "新しい画像",
     "no_limit": "制限なし",
     "digits_before_point": "小数点の前に {} 桁"
   }

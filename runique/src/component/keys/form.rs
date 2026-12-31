@@ -35,6 +35,8 @@ component_keys! {
         Color => "color" was "base_color.html",
         /// slug, UUID, JSON, IP address.
         Special => "special" was "base_special.html",
+        /// the puzzle of a captcha.
+        Captcha => "captcha",
         /// the errors of the form itself, above its fields.
         Errors => "errors" was "form_errors.html",
     }

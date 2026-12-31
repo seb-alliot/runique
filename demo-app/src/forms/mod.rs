@@ -24,3 +24,6 @@ pub use components::ComponentsForm;
 
 pub mod search_demo;
 pub use search_demo::SearchDemoForm;
+
+pub mod captcha;
+pub use captcha::{PlaceContactForm, RotateContactForm, SlideContactForm};

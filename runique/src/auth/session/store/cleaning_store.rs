@@ -20,12 +20,12 @@ use tower_sessions::{
     session_store::{self, ExpiredDeletion},
 };
 
-use super::freed_memory;
 #[cfg(feature = "orm")]
 use super::session_db::RuniqueSessionStore;
 use crate::{
     auth::constants::{SESSION_ACTIVE_KEY, SESSION_USER_ID_KEY},
     schema::pk_type::Pk,
+    utils::freed_memory,
 };
 
 // ═══════════════════════════════════════════════════════════════

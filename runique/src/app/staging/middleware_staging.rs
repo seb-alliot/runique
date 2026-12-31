@@ -324,6 +324,26 @@ impl MiddlewareStaging {
         self
     }
 
+    /// Serves the puzzles of [`CaptchaField`](crate::forms::fields::CaptchaField),
+    /// under `/runique/captcha`. Without it, a form with such a field shows an
+    /// error in its place. One address gets 30 puzzles a minute.
+    pub fn with_captcha(mut self) -> Self {
+        self.server.security.captcha = true;
+        self
+    }
+
+    /// [`with_captcha`](Self::with_captcha), its puzzles cut in the images of
+    /// `folder` instead of the ones Runique draws. A relative path starts from
+    /// the folder the application runs in.
+    ///
+    /// The images (JPEG, PNG, GIF, WebP) are read once, at startup, which stops
+    /// on an empty folder or a file that is no image. They are best many, and
+    /// changed from time to time: a robot can learn a small set.
+    pub fn with_captcha_images(mut self, folder: impl Into<std::path::PathBuf>) -> Self {
+        self.server.security.captcha_images = Some(folder.into());
+        self.with_captcha()
+    }
+
     /// Answers each visitor in the language of its browser, among `langs`.
     ///
     /// The `Accept-Language` header of the request picks the language; when

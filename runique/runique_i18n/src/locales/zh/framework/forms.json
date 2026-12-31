@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "请先完成拼图再提交表单",
+    "captcha_not_served": "captcha 字段需要 `.middleware(|m| m.with_captcha())`",
     "upload_dir": "创建上传目录时出错",
     "file_create": "创建文件时出错",
     "multipart_stream": "多部分流错误",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "暂存目录的锁是符号链接"
   },
   "hint": {
+    "captcha_sound": "请听四组提示音，然后依次输入每组的次数，例如 3142。",
+    "captcha_sound_failed": "不正确：已更换新的声音。",
+    "captcha_slide": "将拼块滑动到缺口处。",
+    "captcha_place": "将拼块放到缺口处。",
+    "captcha_rotate": "旋转圆盘，直到图像恢复完整。",
+    "captcha_solved": "验证通过。",
+    "captcha_failed": "位置不准确：已更换新图像。",
+    "captcha_unavailable": "无法加载验证。请一分钟后重试。",
+    "captcha_no_script": "此表单需要 JavaScript。",
     "slug": "格式示例：字母-数字-连字符",
     "uuid": "格式示例：xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "需要有效的 JSON 格式",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "清理待处理上传：有一个目录未删除"
   },
   "label": {
+    "captcha_sound": "声音版本",
+    "captcha_listen": "播放",
+    "captcha_code": "听到的代码",
+    "captcha_horizontal": "水平位置",
+    "captcha_vertical": "垂直位置",
+    "captcha_angle": "旋转",
+    "captcha_check": "验证",
+    "captcha_renew": "换一张图像",
     "no_limit": "无限制",
     "digits_before_point": "小数点前 {} 位"
   }

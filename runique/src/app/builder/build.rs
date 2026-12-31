@@ -20,6 +20,7 @@ use crate::{
     errors::types::build_error::BuildError,
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
+    utils::freed_memory,
 };
 
 impl<P> RuniqueAppBuilder<P> {
@@ -30,7 +31,7 @@ impl<P> RuniqueAppBuilder<P> {
     /// 2. **Validation** of all components (Core, Middleware, Statics, Admin)
     /// 3. **Database** connection
     /// 4. **Templates**, then the **engine** (config, Tera, security policies)
-    /// 5. **Routes** Runique adds: welcome page, password reset, admin
+    /// 5. **Routes** Runique adds: welcome page, password reset, captcha, admin
     /// 6. **Middlewares**, sorted by slot, with the session stores created before the engine
     /// 7. **Static files**, the body size limit, the admin's `no-store`
     pub async fn build(mut self) -> Result<RuniqueApp, BuildError> {
@@ -128,6 +129,7 @@ impl<P> RuniqueAppBuilder<P> {
         let admin_reset = None;
         let router =
             routes::router_reset_password(router, &engine, self.password_reset, admin_reset);
+        let router = routes::router_captcha(router, &config.server.security)?;
         #[cfg(feature = "admin")]
         let router = routes::router_admin(router, &engine, self.admin, &integrity).await?;
         // Mounted before the middlewares: they all apply to it.
@@ -151,6 +153,8 @@ impl<P> RuniqueAppBuilder<P> {
         #[cfg(feature = "admin")]
         let router = routes::no_store_on_admin(router, admin_cache_policy);
 
+        // Reading and checking the templates takes several times what they keep.
+        freed_memory::return_soon();
         Ok(RuniqueApp {
             engine,
             router,

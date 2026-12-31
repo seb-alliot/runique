@@ -21,7 +21,7 @@ channels! {
         host_validation: Useful,
         /// Open redirect: external redirect attempts blocked.
         open_redirect: Useful,
-        /// Anti-bot honeypot triggers.
+        /// Anti-bot honeypot triggers, captcha puzzles that couldn't be drawn.
         anti_bot: Useful,
         /// HTTPS/ACME-TLS lifecycle: cert loaded, renewed, binding port 443, HTTP→HTTPS upgrade.
         https: Useful,
@@ -35,6 +35,7 @@ messages! {
     fn anti_bot_filled(form) [middleware.anti_bot] => keys::framework::forms::log::ANTI_BOT_FILLED;
     fn honeypot_name_not_read(?error) [middleware.anti_bot] => keys::framework::forms::log::ANTI_BOT_READ_NAME;
     fn honeypot_name_not_kept(%error) [WARN] => keys::framework::middleware::log::HONEYPOT_FIELD_NAME_INSERT_INTO_SESSION;
+    fn captcha_not_drawn(%error) [WARN] => keys::framework::middleware::log::CAPTCHA_NOT_DRAWN;
     fn rate_limited(%ip, retry_after) [middleware.rate_limit] => keys::framework::middleware::log::RATE_LIMITED;
     fn csrf_token_not_kept(?error) [middleware.csrf] => keys::framework::csrf::log::KEEP_TOKEN;
     fn csrf_token_dropped() [middleware.csrf] => keys::framework::csrf::log::TOKEN_DROPPED;

@@ -75,6 +75,8 @@ pub mod error {
     pub const BLOCK_IN_ITSELF: &str = "framework.build.error.block_in_itself";
     pub const BLOCK_MARKER: &str = "framework.build.error.block_marker";
     pub const CACHE_CONTROL_INVALID: &str = "framework.build.error.cache_control_invalid";
+    pub const CAPTCHA_IMAGE_UNREADABLE: &str = "framework.build.error.captcha_image_unreadable";
+    pub const CAPTCHA_IMAGES_EMPTY: &str = "framework.build.error.captcha_images_empty";
     pub const CHECK_FAILED: &str = "framework.build.error.check_failed";
     pub const COMPONENT_CSRF_IN_FORM: &str = "framework.build.error.component_csrf_in_form";
     pub const COMPONENT_CSRF_NOT_DECLARED: &str =

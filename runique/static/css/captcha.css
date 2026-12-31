@@ -1,0 +1,82 @@
+/* The captcha field. Every selector sits in `:where()` (zero specificity) and
+ * every colour is a `var()` fallback: any rule or variable of the project wins. */
+
+:where(.captcha) {
+    max-width: 320px;
+}
+
+:where(.captcha-help, .captcha-status) {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+}
+
+:where(.captcha-status) {
+    min-height: 1.3em;
+    margin: 0.5rem 0 0;
+}
+
+:where(.captcha.is-solved .captcha-status) {
+    color: var(--runique-captcha-solved-color, #15803d);
+}
+
+:where(.captcha.is-refused .captcha-status) {
+    color: var(--runique-form-error-color, #ef4444);
+}
+
+:where(.captcha-stage) {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    line-height: 0;
+}
+
+:where(.captcha-image) {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* Its place and its width are set by the script, in percent of the image. */
+:where(.captcha-piece) {
+    position: absolute;
+    height: auto;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+}
+
+:where(.captcha-place .captcha-piece) {
+    cursor: grab;
+    touch-action: none;
+}
+
+:where(.captcha-place .captcha-piece.is-held) {
+    cursor: grabbing;
+}
+
+:where(.captcha-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+:where(.captcha-range) {
+    flex: 1 1 100%;
+    width: 100%;
+    margin: 0;
+}
+
+:where(.captcha-sound) {
+    display: none;
+}
+
+:where(.captcha.is-sound .captcha-sound) {
+    display: block;
+}
+
+:where(.captcha.is-sound > .captcha-stage, .captcha.is-sound > .captcha-controls, .captcha.is-sound > .captcha-help) {
+    display: none;
+}
+
+:where(.captcha.is-solved > .captcha-stage, .captcha.is-solved > .captcha-controls, .captcha.is-solved > .captcha-help, .captcha.is-solved > .captcha-sound) {
+    display: none;
+}

@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_images_empty": "captcha 图像文件夹 {} 中没有图像",
+    "captcha_image_unreadable": "无法读取 captcha 图像 {}：{}",
     "subscriber_already_installed": "tracing subscriber 已安装；Runique 的日志配置无效（RUST_LOG / with_log 不起作用）",
     "external_outputs_ignored": "`with_log(|l| l.external())` 已设置；已配置的日志输出将被忽略（应用程序拥有该 subscriber）",
     "validation_failed": "构建验证失败：{}",

@@ -1,8 +1,9 @@
-//! Gives the memory of purged sessions back to the system.
+//! Gives freed memory back to the system.
 //!
-//! Dropping a session hands its memory to the allocator, which keeps it for
-//! later: after a burst of visitors the process would stay at the size of its
-//! largest purge for good. The allocator only returns it when asked to.
+//! What is dropped goes to the allocator, which keeps it for later: after a
+//! burst of visitors, or a start that read every template, the process would
+//! stay at its largest size for good. The allocator only returns it when asked
+//! to.
 
 /// Asks the allocator to return the memory it holds and no longer uses. It
 /// walks its whole heap under its own locks: call it away from the requests
@@ -41,10 +42,11 @@ fn return_to_system() {
 fn return_to_system() {}
 
 /// Returns the freed memory on a thread of its own, so that no request waits
-/// for it. A thread the system refuses leaves the memory to the allocator:
+/// for it. To call once something large is dropped: a purge of the sessions, the
+/// start of the application. A thread the system refuses leaves the memory to the allocator:
 /// Tokio's blocking pool would panic there, in the middle of a purge. Outside
 /// of a Tokio runtime nothing is done: there is no burst to recover from.
-pub(super) fn return_soon() {
+pub(crate) fn return_soon() {
     if tokio::runtime::Handle::try_current().is_ok() {
         let _ = std::thread::Builder::new().spawn(return_to_system);
     }

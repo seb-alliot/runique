@@ -4,6 +4,7 @@ pub mod test_admin_prefix;
 pub mod test_admin_rights_matrix;
 pub mod test_anonymous_form_session;
 pub mod test_builder_steps;
+pub mod test_captcha;
 pub mod test_components;
 #[cfg(feature = "admin")]
 pub mod test_declared_admin_routes;

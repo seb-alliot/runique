@@ -3,7 +3,7 @@ use runique::prelude::*;
 use crate::forms::{EmailForm, LoginForm};
 
 #[derive(Serialize)]
-struct Constat {
+pub struct Constat {
     formulaire: &'static str,
     resultat: &'static str,
     methode_sure: bool,
@@ -37,7 +37,7 @@ pub async fn deux_formulaires(mut request: Request) -> AppResult<Response> {
     request.render("test_deux_formulaires.html")
 }
 
-fn constat<F: RuniqueForm>(
+pub fn constat<F: RuniqueForm>(
     tried: Result<ValidationForm<F>, F>,
     formulaire: &'static str,
     methode_sure: bool,

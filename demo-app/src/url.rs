@@ -3,6 +3,7 @@ use runique::prelude::*;
 // TEMPORAIRE — à supprimer avec src/test_deux_formulaires.rs.
 use crate::{
     backend::{cours::cours_moved, seeds},
+    test_captcha::captcha,
     test_deux_formulaires::deux_formulaires,
     views::{
         about, activate_account, admin_declaration, admin_hub, admin_setup, admin_surcharge,
@@ -33,6 +34,7 @@ pub fn routes() -> Routes {
 
         // TEMPORAIRE — à supprimer avec src/test_deux_formulaires.rs.
         "/test/deux-formulaires"         => view! { deux_formulaires },       name = "test_deux_formulaires",
+        "/test/captcha"                  => view! { captcha },                name = "test_captcha",
 
         // Auth
         // POST only, with the page's CSRF token: a GET could be triggered by another site.

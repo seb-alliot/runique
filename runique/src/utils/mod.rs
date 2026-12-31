@@ -1,5 +1,7 @@
 //! Tables read from the entity alone: a row's key as text, its fields by name.
+//! Freed memory given back to the system.
 mod by_field_name;
+pub(crate) mod freed_memory;
 mod row_key;
 #[cfg(feature = "admin")]
 mod with_primary_key;

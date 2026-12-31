@@ -10,6 +10,7 @@ pub mod error {
     pub const SUBPROCESS_NOT_LOOPBACK: &str = "framework.middleware.error.subprocess_not_loopback";
 }
 pub mod log {
+    pub const CAPTCHA_NOT_DRAWN: &str = "framework.middleware.log.captcha_not_drawn";
     pub const CORS_ACTIVE: &str = "framework.middleware.log.cors_active";
     pub const CORS_ORIGIN_REFUSED: &str = "framework.middleware.log.cors_origin_refused";
     pub const CSP_ACTIVE: &str = "framework.middleware.log.csp_active";

@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Resuelva el puzle antes de enviar el formulario",
+    "captcha_not_served": "un campo captcha necesita `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Error al crear el directorio de subida",
     "file_create": "Error al crear el archivo",
     "multipart_stream": "Error en el stream multipart",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "el bloqueo de la carpeta temporal es un enlace simbólico"
   },
   "hint": {
+    "captcha_sound": "Escuche cuatro series de pitidos y escriba cuántos tiene cada una, por ejemplo 3142.",
+    "captcha_sound_failed": "No es exacto: aquí tiene un nuevo sonido.",
+    "captcha_slide": "Deslice la pieza hasta su hueco.",
+    "captcha_place": "Coloque la pieza en su hueco.",
+    "captcha_rotate": "Gire el disco hasta recomponer la imagen.",
+    "captcha_solved": "Verificación superada.",
+    "captcha_failed": "No es exacto: aquí tiene una nueva imagen.",
+    "captcha_unavailable": "No se puede cargar la verificación. Inténtelo de nuevo en un minuto.",
+    "captcha_no_script": "Este formulario necesita JavaScript.",
     "slug": "Formato: letras-números-guiones",
     "uuid": "Formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Se requiere un formato JSON válido",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "limpieza de los archivos en espera: no se eliminó una carpeta"
   },
   "label": {
+    "captcha_sound": "Versión sonora",
+    "captcha_listen": "Escuchar",
+    "captcha_code": "Código escuchado",
+    "captcha_horizontal": "Posición horizontal",
+    "captcha_vertical": "Posición vertical",
+    "captcha_angle": "Rotación",
+    "captcha_check": "Comprobar",
+    "captcha_renew": "Nueva imagen",
     "no_limit": "sin límite",
     "digits_before_point": "{} dígitos antes del punto"
   }

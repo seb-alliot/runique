@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_images_empty": "la carpeta de imágenes del captcha {} no contiene ninguna imagen",
+    "captcha_image_unreadable": "no se puede leer la imagen de captcha {}: {}",
     "subscriber_already_installed": "Ya hay un subscriber de tracing instalado; la configuración de log de Runique está inactiva (RUST_LOG / with_log no tienen efecto)",
     "external_outputs_ignored": "`with_log(|l| l.external())` está definido; las salidas de log configuradas se ignoran (la aplicación posee el subscriber)",
     "validation_failed": "La validación del build falló: {}",

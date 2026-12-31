@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Résolvez le puzzle avant d'envoyer le formulaire",
+    "captcha_not_served": "un champ captcha a besoin de `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Erreur lors de la création du dossier d'upload",
     "file_create": "Erreur lors de la création du fichier",
     "multipart_stream": "Erreur dans le flux multipart",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "le verrou du dossier de dépôt est un lien symbolique"
   },
   "hint": {
+    "captcha_sound": "Écoutez quatre séries de bips, puis tapez le nombre de bips de chacune, par exemple 3142.",
+    "captcha_sound_failed": "Ce n'est pas tout à fait ça : voici un nouveau son.",
+    "captcha_slide": "Glissez la pièce jusqu'à son emplacement.",
+    "captcha_place": "Déposez la pièce sur son emplacement.",
+    "captcha_rotate": "Tournez le disque jusqu'à reconstituer l'image.",
+    "captcha_solved": "Vérification réussie.",
+    "captcha_failed": "Ce n'est pas tout à fait ça : voici une nouvelle image.",
+    "captcha_unavailable": "La vérification ne peut pas être chargée. Réessayez dans une minute.",
+    "captcha_no_script": "Ce formulaire a besoin de JavaScript.",
     "slug": "Format : lettres-chiffres-tirets",
     "uuid": "Format : xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Format JSON valide requis",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "nettoyage des fichiers en attente : un dossier n'a pas été supprimé"
   },
   "label": {
+    "captcha_sound": "Version sonore",
+    "captcha_listen": "Écouter",
+    "captcha_code": "Code entendu",
+    "captcha_horizontal": "Position horizontale",
+    "captcha_vertical": "Position verticale",
+    "captcha_angle": "Rotation",
+    "captcha_check": "Vérifier",
+    "captcha_renew": "Nouvelle image",
     "no_limit": "aucune limite",
     "digits_before_point": "{} chiffres avant la virgule"
   }

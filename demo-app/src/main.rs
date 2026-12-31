@@ -9,6 +9,8 @@ mod url;
 mod views;
 // TEMPORAIRE — page de test à deux formulaires, à supprimer après vérification.
 mod test_deux_formulaires;
+// Page de test du captcha, bâtie sur la précédente.
+mod test_captcha;
 
 #[cfg(test)]
 mod runique_test;
@@ -63,6 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .host("127.0.0.1:3000")
                 })
                 .with_anti_bot()
+                .with_captcha()
                 .with_csp(csp::config)
         })
         .with_admin(admin::config)

@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Risolvi il puzzle prima di inviare il modulo",
+    "captcha_not_served": "un campo captcha richiede `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Errore durante la creazione della cartella di upload",
     "file_create": "Errore durante la creazione del file",
     "multipart_stream": "Errore nel stream multipart",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "il blocco della cartella temporanea è un collegamento simbolico"
   },
   "hint": {
+    "captcha_sound": "Ascolta quattro serie di bip, poi scrivi quanti bip ha ciascuna, per esempio 3142.",
+    "captcha_sound_failed": "Non è esatto: ecco un nuovo suono.",
+    "captcha_slide": "Fai scorrere il pezzo fino al suo posto.",
+    "captcha_place": "Posa il pezzo al suo posto.",
+    "captcha_rotate": "Ruota il disco fino a ricomporre l'immagine.",
+    "captcha_solved": "Verifica superata.",
+    "captcha_failed": "Non è esatto: ecco una nuova immagine.",
+    "captcha_unavailable": "Impossibile caricare la verifica. Riprova tra un minuto.",
+    "captcha_no_script": "Questo modulo richiede JavaScript.",
     "slug": "Formato: lettere-numeri-trattini",
     "uuid": "Formato: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Formato JSON valido richiesto",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "pulizia dei file in attesa: una cartella non è stata rimossa"
   },
   "label": {
+    "captcha_sound": "Versione sonora",
+    "captcha_listen": "Ascolta",
+    "captcha_code": "Codice ascoltato",
+    "captcha_horizontal": "Posizione orizzontale",
+    "captcha_vertical": "Posizione verticale",
+    "captcha_angle": "Rotazione",
+    "captcha_check": "Verifica",
+    "captcha_renew": "Nuova immagine",
     "no_limit": "nessun limite",
     "digits_before_point": "{} cifre prima della virgola"
   }

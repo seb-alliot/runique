@@ -1,5 +1,5 @@
 //! The routes Runique adds to the project's: the welcome page, the password
-//! reset, the admin. All are merged before the middleware stack: `.layer()`
+//! reset, the captcha, the admin. All are merged before the middleware stack: `.layer()`
 //! in Axum only covers the routes present when it's called, so a route merged
 //! after would run without Session, CSRF or the engine.
 use std::sync::Arc;
@@ -11,8 +11,6 @@ use crate::admin::AdminStaging;
 #[cfg(feature = "admin")]
 use crate::admin::middleware::cache::AdminCachePolicy;
 #[cfg(feature = "admin")]
-use crate::errors::types::build_error::BuildError;
-#[cfg(feature = "admin")]
 use crate::templates::loader::Integrity;
 use crate::{
     aliases::{AEngine, AppResult},
@@ -20,8 +18,11 @@ use crate::{
         PasswordResetConfig, PasswordResetStaging,
         password::{build_reset_router, build_router},
     },
+    config::server::security::SecurityConfig,
+    errors::types::build_error::BuildError,
     http::request::Request,
     router::register_name_url,
+    security::abuse::captcha::{Backgrounds, captcha_router},
 };
 #[cfg(feature = "admin")]
 use crate::{
@@ -96,6 +97,22 @@ pub(super) fn router_reset_password(
     } else {
         router
     }
+}
+
+/// Serves the captcha's puzzles, when `.with_captcha()` asked for them. Fails
+/// on images of the project that can't be used.
+pub(super) fn router_captcha(
+    router: Router,
+    security: &SecurityConfig,
+) -> Result<Router, BuildError> {
+    if !security.captcha {
+        return Ok(router);
+    }
+    let backgrounds = match &security.captcha_images {
+        Some(folder) => Backgrounds::load(folder)?,
+        None => Backgrounds::default(),
+    };
+    Ok(router.merge(captcha_router(backgrounds)))
 }
 
 /// Mounts the admin, names its URLs, and serves `robots.txt` when asked.

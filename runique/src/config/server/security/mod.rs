@@ -1,5 +1,5 @@
-//! The secret key, and the field that catches bots.
-use std::fmt;
+//! The secret key, and what catches bots: a hidden field, a captcha.
+use std::{fmt, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +30,14 @@ pub struct SecurityConfig {
     /// Adds a hidden field to every form and refuses the ones that fill it
     /// (default: `false`), set with `.with_anti_bot()`.
     pub anti_bot_field: bool,
+    /// Serves the puzzles of the captcha fields (default: `false`), set with
+    /// `.with_captcha()`.
+    #[serde(default)]
+    pub captcha: bool,
+    /// The folder of the images the puzzles are cut in, set with
+    /// `.with_captcha_images(…)`; `None`: Runique draws them.
+    #[serde(default)]
+    pub captcha_images: Option<PathBuf>,
 }
 
 /// Written by hand: the secret key never reaches a log.
@@ -38,6 +46,8 @@ impl fmt::Debug for SecurityConfig {
         f.debug_struct("SecurityConfig")
             .field("secret_key", &"***")
             .field("anti_bot_field", &self.anti_bot_field)
+            .field("captcha", &self.captcha)
+            .field("captcha_images", &self.captcha_images)
             .finish()
     }
 }
@@ -57,6 +67,8 @@ impl SecurityConfig {
         Self {
             secret_key,
             anti_bot_field: false,
+            captcha: false,
+            captcha_images: None,
         }
     }
 }

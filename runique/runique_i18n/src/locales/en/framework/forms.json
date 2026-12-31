@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_unsolved": "Solve the puzzle before sending the form",
+    "captcha_not_served": "a captcha field needs `.middleware(|m| m.with_captcha())`",
     "upload_dir": "Error creating upload directory",
     "file_create": "Error creating file",
     "multipart_stream": "Multipart stream error",
@@ -120,6 +122,15 @@
     "staging_lock_symlink": "staging lock is a symlink"
   },
   "hint": {
+    "captcha_sound": "Listen to four series of beeps, then type how many beeps each one has, for example 3142.",
+    "captcha_sound_failed": "Not quite: here is a new sound.",
+    "captcha_slide": "Slide the piece to its hole.",
+    "captcha_place": "Drop the piece on its hole.",
+    "captcha_rotate": "Turn the disc until the image is whole again.",
+    "captcha_solved": "Verification passed.",
+    "captcha_failed": "Not quite: here is a new image.",
+    "captcha_unavailable": "The verification can't be loaded. Try again in a minute.",
+    "captcha_no_script": "This form needs JavaScript.",
     "slug": "Format: letters-digits-hyphens",
     "uuid": "Format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
     "json": "Valid JSON format required",
@@ -186,6 +197,14 @@
     "abandoned_staging_directory_not_removed": "sweep of the staged uploads: a directory was not removed"
   },
   "label": {
+    "captcha_sound": "Sound version",
+    "captcha_listen": "Listen",
+    "captcha_code": "Code heard",
+    "captcha_horizontal": "Horizontal position",
+    "captcha_vertical": "Vertical position",
+    "captcha_angle": "Rotation",
+    "captcha_check": "Check",
+    "captcha_renew": "New image",
     "no_limit": "no limit",
     "digits_before_point": "{} digits before the point"
   }

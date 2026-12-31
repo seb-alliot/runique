@@ -481,7 +481,7 @@ fn every_component_is_defined_under_its_name_and_only_once() {
     names.sort_unstable();
     names.dedup();
     let forms = names.iter().filter(|name| name.starts_with("form."));
-    assert_eq!(forms.count(), 14);
+    assert_eq!(forms.count(), 15);
     assert_eq!(names.len(), all().count());
     let closed: Vec<&str> = all()
         .filter(|c| c.key.is_none() && c.name.starts_with("form."))

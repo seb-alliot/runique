@@ -1,5 +1,7 @@
 {
   "error": {
+    "captcha_images_empty": "в папке изображений captcha {} нет изображений",
+    "captcha_image_unreadable": "не удалось прочитать изображение captcha {}: {}",
     "subscriber_already_installed": "Tracing subscriber уже установлен; конфигурация логов Runique неактивна (RUST_LOG / with_log не действуют)",
     "external_outputs_ignored": "`with_log(|l| l.external())` установлен; настроенные выходы логов игнорируются (приложение владеет subscriber)",
     "validation_failed": "Ошибка валидации сборки: {}",
