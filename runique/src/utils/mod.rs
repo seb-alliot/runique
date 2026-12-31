@@ -1,7 +1,8 @@
 //! Tables read from the entity alone: a row's key as text, its fields by name.
-//! Freed memory given back to the system.
+//! Freed memory given back to the system, huge pages refused.
 mod by_field_name;
 pub(crate) mod freed_memory;
+pub(crate) mod huge_pages;
 mod row_key;
 #[cfg(feature = "admin")]
 mod with_primary_key;

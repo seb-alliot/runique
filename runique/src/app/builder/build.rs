@@ -20,7 +20,7 @@ use crate::{
     errors::types::build_error::BuildError,
     router::add_urls,
     security::password::{password_init, sign_in_dummy_hash},
-    utils::freed_memory,
+    utils::{freed_memory, huge_pages},
 };
 
 impl<P> RuniqueAppBuilder<P> {
@@ -36,6 +36,7 @@ impl<P> RuniqueAppBuilder<P> {
     /// 7. **Static files**, the body size limit, the admin's `no-store`
     pub async fn build(mut self) -> Result<RuniqueApp, BuildError> {
         let log_guards = start_logging(&mut self.config);
+        huge_pages::refuse_if_asked();
         // The project's own translations, before anything is said in its
         // language: the checks below answer in it.
         self.middleware.project_langs = load_project_locales(self.config.lang.as_deref())?;

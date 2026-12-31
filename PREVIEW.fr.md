@@ -314,6 +314,24 @@ Un formulaire sans fichier, ou un JSON lu par `Request`, était limité à 2 Mio
 
 **Migrer :** rien.
 
+### Les grandes pages de Linux se refusent
+
+**Statut :** Stable
+
+**Avant**
+
+Quand `/sys/kernel/mm/transparent_hugepage/enabled` vaut `always`, Linux regroupe la mémoire en pages de 2 Mio et regonfle le processus après le démarrage, même sans visiteur.
+
+**Après**
+
+`RUNIQUE_DISABLE_HUGE_PAGES=true` les refuse pour l'application et pour les programmes qu'elle lance ensuite. Sans cette clé, le système décide, comme avant. Hors de Linux, elle est sans effet.
+
+Mesuré sur un gros site après le même test de charge : 237 Mo au lieu de 325, pour un débit de 0 à 6 % plus bas selon la page.
+
+Pour vérifier : `THP_enabled` vaut 0 dans `/proc/<pid>/status`.
+
+**Migrer :** rien.
+
 ### Un `PORT` réservé au système est refusé
 
 **Statut :** Stable

@@ -314,6 +314,24 @@ A form without files, or a JSON body read by `Request`, was limited to 2 MiB wit
 
 **Migrate:** nothing.
 
+### Linux huge pages can be refused
+
+**Status:** Stable
+
+**Before**
+
+When `/sys/kernel/mm/transparent_hugepage/enabled` is `always`, Linux gathers memory into pages of 2 MiB and the process grows again after the start, even with no visitor.
+
+**After**
+
+`RUNIQUE_DISABLE_HUGE_PAGES=true` refuses them for the application and for the programs it starts afterwards. Without this key, the system decides, as before. Outside Linux it has no effect.
+
+Measured on a large site after the same load test: 237 MB instead of 325, for a throughput 0 to 6% lower depending on the page.
+
+To check: `THP_enabled` is 0 in `/proc/<pid>/status`.
+
+**Migrate:** nothing.
+
 ### A `PORT` reserved for the system is refused
 
 **Status:** Stable
