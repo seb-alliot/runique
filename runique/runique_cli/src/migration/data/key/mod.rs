@@ -2,6 +2,7 @@
 //! through Runique, which does it as the engine needs; a plain statement of
 //! SeaORM in an FK cycle and in a snapshot.
 mod add_in_place;
+mod added_again;
 pub(crate) mod create;
 pub(crate) mod delete;
 mod drop_in_place;
@@ -20,11 +21,12 @@ mod supported;
 mod tests;
 
 use add_in_place::add_in_place;
+pub(crate) use added_again::added_again;
 use drop_in_place::drop_in_place;
 use drop_statement::drop_statement;
 use fk_constraint_name::fk_constraint_name;
 use key_identity::key_identity;
-use key_now::key_now;
+use key_now::{key_followed, key_now};
 pub use parsed_fk::ParsedFk;
 pub use renamed_key::RenamedKey;
 pub(crate) use render_fk_create::render_fk_create;

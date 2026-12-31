@@ -36,7 +36,7 @@ pub(super) fn col<'a>(schema: &'a ParsedSchema, name: &str) -> &'a ParsedColumn 
 /// The destructive elements of what the variants answered, each as the
 /// line shown to the developer, in the order of the couples.
 pub(crate) fn destructive_lines(diff: &Diff) -> Vec<String> {
-    destructive_items(&diff.create, &diff.update, &diff.delete)
+    destructive_items(&diff.create, &diff.rename, &diff.update, &diff.delete)
         .iter()
         .map(ToString::to_string)
         .collect()

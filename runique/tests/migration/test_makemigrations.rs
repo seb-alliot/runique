@@ -337,8 +337,8 @@ fn test_scan_entities_belongs_to_table_framework() {
 // ═══════════════════════════════════════════════════════════════
 
 use runique_cli::migration::{
-    Create, CreateAnswer, CreateKey, Delete, DeleteAnswer, DeleteColumn, DeleteKey, Order, Update,
-    UpdateAnswer, UpdateColumn, destructive_items,
+    Create, CreateAnswer, CreateKey, Delete, DeleteAnswer, DeleteColumn, DeleteKey, Order,
+    RenameAnswer, Update, UpdateAnswer, UpdateColumn, destructive_items,
     types::{ParsedColumn, ParsedFk},
 };
 
@@ -376,7 +376,7 @@ fn lines(create: Vec<Create>, update: Vec<Update>, delete: Vec<Delete>) -> Vec<S
             .map(|c| (Order::DeleteColumns, c))
             .collect(),
     );
-    destructive_items(&create, &update, &delete)
+    destructive_items(&create, &RenameAnswer::default(), &update, &delete)
         .iter()
         .map(ToString::to_string)
         .collect()

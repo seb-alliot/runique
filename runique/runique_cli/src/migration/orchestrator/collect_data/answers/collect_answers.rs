@@ -47,7 +47,7 @@ pub(in crate::migration::orchestrator) fn answers_of(
 
     // What the run would lose, or may: found on the answers, put in
     // order by the sort.
-    diff.destructive = destructive_items(&diff.create, &diff.update, &diff.delete);
+    diff.destructive = destructive_items(&diff.create, &diff.rename, &diff.update, &diff.delete);
     // A table the database doesn't have yet has no row to fill.
     diff.destructive.retain(|item| {
         !(matches!(item, DestructiveItem::AddRequired { .. })

@@ -14,6 +14,7 @@ mod expected_failures;
 mod field_limits;
 mod form_save;
 mod form_upload;
+mod migration_cli;
 mod model_into_form;
 mod relations;
 mod search_macro;

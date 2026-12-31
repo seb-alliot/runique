@@ -99,7 +99,7 @@ fn a_dropped_table_is_announced_as_a_loss_of_data() {
             ),
             ..Diff::default()
         };
-        destructive_items(&diff.create, &diff.update, &diff.delete)
+        destructive_items(&diff.create, &diff.rename, &diff.update, &diff.delete)
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()

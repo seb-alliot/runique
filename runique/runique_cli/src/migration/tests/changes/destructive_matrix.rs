@@ -84,6 +84,48 @@ fn destructive_drop_fk_is_flagged() {
     );
 }
 
+// A key follows its renamed column: it is removed and added again, and says
+// what it said. With another action, it is another key.
+#[test]
+fn a_key_whose_column_is_renamed_is_neither_dropped_nor_added() {
+    use crate::migration::{FkAction, Order, Rename, RenameAnswer, RenameColumn};
+
+    let lines = |renamed: bool, on_delete: FkAction| {
+        let before = cascade_fk();
+        let mut diff = answered(
+            vec![Create::Key(CreateKey {
+                table: "t".into(),
+                key: ParsedFk {
+                    from_column: "other_id".into(),
+                    on_delete,
+                    ..before.clone()
+                },
+            })],
+            vec![],
+            vec![Delete::Key(DeleteKey {
+                table: "t".into(),
+                named_for: "t".into(),
+                target_at_run: before.to_table.clone(),
+                key: before,
+            })],
+        );
+        if renamed {
+            diff.rename = RenameAnswer(vec![(
+                Order::RenameColumns,
+                Rename::Column(RenameColumn {
+                    table: "t".into(),
+                    from: "parent_id".into(),
+                    to: "other_id".into(),
+                }),
+            )]);
+        }
+        destructive_lines(&diff)
+    };
+    assert!(lines(true, FkAction::Cascade).is_empty());
+    assert_eq!(lines(false, FkAction::Cascade).len(), 2);
+    assert_eq!(lines(true, FkAction::SetNull).len(), 1);
+}
+
 #[test]
 fn non_destructive_change_yields_no_messages() {
     // Adding a nullable column is safe.
@@ -135,7 +177,7 @@ fn a_dropped_table_is_listed_with_the_other_destructive_elements() {
     );
 
     assert_eq!(
-        destructive_items(&diff.create, &diff.update, &diff.delete),
+        destructive_items(&diff.create, &diff.rename, &diff.update, &diff.delete),
         [
             DestructiveItem::DropTable {
                 table: "menus".into()
@@ -203,7 +245,7 @@ fn a_dropped_table_lists_the_enum_types_that_go_with_it() {
         enum_name: enum_name.into(),
     };
     assert_eq!(
-        destructive_items(&diff.create, &diff.update, &diff.delete),
+        destructive_items(&diff.create, &diff.rename, &diff.update, &diff.delete),
         [
             DestructiveItem::DropTable {
                 table: "child".into()
@@ -279,7 +321,12 @@ fn a_merged_enum_value_is_listed_once_with_its_columns() {
             ]
         )]
     );
-    let items = destructive_items(&merged.create, &merged.update, &merged.delete);
+    let items = destructive_items(
+        &merged.create,
+        &merged.rename,
+        &merged.update,
+        &merged.delete,
+    );
     assert_eq!(items[0].table(), "books");
 
     assert!(destructive_lines(&removed(None, &places)).is_empty());
