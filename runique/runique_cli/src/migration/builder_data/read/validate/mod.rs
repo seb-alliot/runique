@@ -1,5 +1,4 @@
 //! Read 3: what the read refuses.
-mod anomalies;
 mod parallel;
 mod unknown;
 mod unreadable;

@@ -1,5 +1,4 @@
 //! Read 1: what is read, each source in its folder.
-mod database;
 pub(crate) mod models;
 pub(crate) mod snapshots;
 mod state;

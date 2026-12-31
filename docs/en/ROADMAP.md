@@ -22,8 +22,9 @@ been checked on demo-app and on a project created by `runique new`, and when the
   renames. Constraint names are read from the database, and destructive changes state what they
   affect.
   `makemigrations` connects to the database before computing, and snapshots are only written
-  when migrations are applied. `migration up` becomes all-or-nothing: when a migration fails, none
-  of that run stays applied (transaction on PostgreSQL and SQLite, compensation on MySQL).
+  when migrations are applied. `migration up` leaves nothing half done: when a migration fails, none
+  of that run stays applied on PostgreSQL and SQLite (transaction); on MySQL, the one that fails is
+  undone (compensation), and those before it stay applied.
   `migration down` undoes the last migration and removes the generated migration.
   Queries: `get_or_create`, `update_or_create`, `exists()` and `last()`.
   Security: a cap on the number of keys held in memory by `RateLimiter` and `LoginGuard`, and

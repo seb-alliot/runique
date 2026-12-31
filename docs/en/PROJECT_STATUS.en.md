@@ -41,9 +41,11 @@ The `runique` command decided the primary key type and the engine from its own f
 |:---:|---|
 | ✓ | Plan, validation, atomic commit or rollback |
 | ✓ | Plain column rename (`changed_from`) |
+| ✓ | Tables or columns that swap their names, or pass them along a chain |
 | ✓ | Destructive operations asked table by table (a table refused is set aside for the run, the tables that depend on it follow), applied with `--force`, refused without a terminal: `DROP COLUMN`, type change, nullable to `NOT NULL`, reduced length or decimals, `DROP FK`, new `CASCADE` FK |
 | ✓ | Length limit of index and foreign key names: refused beyond 63 characters, on every engine, for a name that is created or renamed; a key or an index that is dropped is never refused for its name |
 | ✓ | Connection to the database before any computation: `makemigrations` stops with an error when it does not answer |
+| ✓ | Engine of the `.env` compared with the project's features and those of `migration/Cargo.toml`: a mismatch stops the command |
 | ✓ | The `migration/` crate is required (written by `runique new` only); a `migration/` crate out of the workspace must ask `runique` for the engine of `.env` (a member builds with the app) |
 | ✓ | One connection rule for the app and the commands: `DATABASE_URL` first, fallback on the `DB_*` keys when it is incomplete or doesn't answer; keys without `DB_ENGINE` refused; user and password of the keys encoded |
 | ✓ | A database that doesn't match the project is refused: a migration recorded in the database and missing from `lib.rs` stops the command |
@@ -53,7 +55,7 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Drop a table when its model disappears: asked first (or `--force`), `DROP TABLE IF EXISTS` in `up`, recreation in `down`, reverse FK order, enum types removed once no column uses them |
 | ✓ | `managed: false` in a model's `meta`: `makemigrations` no longer generates or drops anything for its table, and recalls the paused tables at every run |
 | ✓ | Table and list field rename (`changed_from`), with indexes, keys and list tables; the directive is removed from the model after `migration up` |
-| ☐ | Destructive changes: state what they affect, relations included |
+| ☐ | Destructive changes: state what they affect, relations included. Done: each line names the table and the column, the former and the new type, the table a key points to, every column of a merged enum value. Left: the relations that point to a dropped table or column |
 | ✓ | A column's type change, once agreed to or with `--force`: values converted on PostgreSQL (`USING`), column redefined on MySQL, table rebuilt on SQLite |
 | ✓ | SQLite: table rebuilt when a column is modified, or a foreign key is added or removed, with its rows, its indexes and its keys |
 | ✓ | SQLite: unique column removed, unique or `auto_now` column added to a table that holds rows, by the table rebuild |
@@ -63,39 +65,56 @@ The `runique` command decided the primary key type and the engine from its own f
 | ✓ | Detect a default value change |
 | ✓ | `auto_now` or `auto_now_update` added to or removed from an existing column: the default written or removed in the database (under SQLite, with the table rebuild) |
 | ✓ | `unique` removed from a column: the constraint removed in the database, on the three engines |
+| ✓ | Foreign keys named by the model (`as "name"`), renamed in place, or made of several columns; tables that point to each other created and dropped in the right order |
+| ✓ | `belongs_to` checked before anything is written: the model and the column exist, the columns it points to are unique together |
+| ✓ | Index of each foreign key on the three engines, and an index renamed with its table or its columns |
+| ✓ | Partial indexes (`where`) on PostgreSQL and SQLite; search indexes (`using`) and extensions on PostgreSQL |
+| ✓ | What the engine can't do is refused: a column it can't index (`json`, long text on MySQL), a PostgreSQL array, a partial index on MySQL |
 | ✓ | Column redefined: no second unique constraint on PostgreSQL and MySQL for a column already unique; its default is kept on MySQL (it is written with the column) |
-| ☐ | Constraint names read from the database instead of assumed |
+| ✓ | `unique` constraint removed by the name read in the database, on PostgreSQL and MySQL |
+| ☐ | Foreign key names read from the database: the migration uses the model's (`as "name"`) or the one Runique builds |
 | ✓ | Enums: an enum name is declared only once in the project, or alike with `as "Name"`, otherwise `makemigrations` stops, naming the enum and the models |
 | ✓ | Two tables whose names only differ by upper and lower case (`Post` and `post`) are refused: on Windows and macOS their migration files and their snapshots would be one and the same. An upper case alone is still accepted |
 | ✓ | A migration that was applied is never written again: a `makemigrations` run in the same second, for the same table, writes a new migration instead of overwriting the previous one |
 | ✓ | Enums: removed value handled, by a merge into a value that stays; without it, refused when a column uses the enum |
+| ✓ | Enums: an added value can be used in the same `migration up`, PostgreSQL included |
 | ✓ | Removed `extend!{}` block: its columns are removed from the database (with `--force`), the framework's table stays |
+| ✓ | Entities in sub-folders: the whole tree is read, and `makemigrations` declares each file in `src/entities/mod.rs` |
 | ✓ | Changed primary key (name or type): refused with the list of tables, until it is really migrated; the `Pk` alias follows the project's feature, read from its `Cargo.toml` |
 | ✓ | In an ALTER migration, a column drop comes last: it is the one instruction that destroys data, and `down` starts by putting the column back |
 | ✓ | Code laid out by object: for each object of a migration (table, column, key, index, primary key, enum type, enum value), an action (create, rename, modify, delete) and, for each one, what the comparison finds, its refusal, the text written and the run on the database; the generated text doesn't change |
 | ✓ | One entry point for `makemigrations` and `migration up`, `down`, `status`: the project is read, checked and connected to once, the same way for all |
 | ✓ | State of each migration read once (present in `lib.rs`, recorded in the database, marked "waiting"), instead of three separate readings |
 | ✓ | `up` and `down` branches of a migration separated: `down` is `up` backwards, each instruction replaced by its inverse |
-| ☐ | Steps of the command laid out in three sets (reading the project and connecting, comparing, writing the files); refusals returned as values and displayed in one place. Done: reading the project and connecting, then reading the models and the snapshots, where a refused run no longer writes anything on its way; this reading no longer stops at the first file it can't read: it notes what it could not read, and the refusal comes once everything is read. Also done: comparing, which returns each change on its own (a table created, a column renamed, a key removed…), and writing the files from these changes; the generated text does not change; then the writing, step by step (order of the files, building, validation, batch declared then written). Also done: the refusals of `makemigrations` returned as values, and what the command displays shown in one place, once it is over; the steps of `migration up`, and what it displays shown in the same place. Also done: the generic message of `migration up` and `migration down`, with the link to their errors folder. Also done: the steps of `migration down` on the database side. Left: its files (snapshots, `lib.rs`, migrations undone) |
-| ✓ | A refused `makemigrations` writes the reason in `migration/src/errors/makemigrations/`, one file per table, enum or file involved; the console gives the link to the folder. The folder describes the last run only: a run without error empties it. It is out of git for a project created by `runique new`. `migration up` and `migration down` do the same in `errors/up/` and `errors/down/`, with a generic message that names the command; an `up` without error empties its folder |
+| ✓ | Steps of `makemigrations`, `migration up` and `migration down` laid out in the same order: reading the project and connecting, treatment, validation, writing the files in one batch |
+| ✓ | Refusals returned as values and displayed in one place, once the command is done. A refused run writes nothing on its way, and the reading goes to the end before refusing a file it can't read |
+| ✓ | A refused `makemigrations` writes the reason in `migration/src/errors/makemigrations/`, one file per table, enum or file involved; the console gives the link to the folder. The folder describes the last run only: a run without error empties it. It is out of git for a project created by `runique new`. `migration up` and `migration down` do the same in `errors/up/` and `errors/down/`, with a generic message that names the command; a run without error empties its own |
 | ✓ | Enums: a value renamed in an enum several columns use is written once, in the migration of the enum, with its places |
 | ✓ | Enum values renamed or merged only by `[changed_from: "old"]` on the value that stays, never guessed from their order; a value taken out that a column uses is refused without it, `--force` or not; the `default` of an enum field must be one of its values; `changed_from` replaces `renamed_from` for tables, columns and list fields |
 | ✓ | The rows of a merged enum value take the value that stays, on the three engines |
 | ✓ | A change of a column's default value is migrated (`SET DEFAULT`; taken away: `SET DEFAULT NULL` under PostgreSQL, the redefined column under MySQL); a redefined enum column keeps the type of its enum |
 | ✓ | Missing or unreadable migration file: `makemigrations`, `migration up` and `migration down` stop and name it, and the reason is written in their errors folder. Before, such a file counted as "unmarked", which could pass an unfinished migration off as finished |
+| ✓ | 67 model changes tried by the tests on the engines concerned: up, down, then up |
 
 ### migration up and down
 
 | Status | Step |
 |:---:|---|
 | ✓ | All-or-nothing `migration up` and `migration down` on PostgreSQL and SQLite: when a migration fails, none of that run stays applied or undone (one transaction around the run) |
-| ☐ | All-or-nothing `migration up` and `migration down` on MySQL, by compensation |
+| ✓ | SQLite: foreign keys checked before the run is committed; a row that points to nothing takes everything back |
+| ✓ | MySQL, which commits each table change at once: a migration that fails, up or down, is undone, and its tables get their former definition back. The migrations of the run already finished stay. Lost rows don't come back, the message names the tables and the columns |
 | ✓ | Snapshots written when applied: `makemigrations` no longer writes any, `migration up` writes the one of each table it changed once the run succeeded and removes the "pending" mark |
 | ✓ | `migration up` reads back from the database what it applied: only an applied migration loses its mark and gets its snapshots, migration by migration, in one batch of files; cut between the database and its files, it finishes them at the next run without replaying the migration; a migration recorded in the database and missing from `lib.rs` stops it before anything is launched; it rewrites the snapshots from before 3.0 (`makemigrations` no longer touches them); it shows the migrations it finished, or on failure those the database applied before the error |
 | ✓ | `migration up`, `down` and `status` repair a batch of files cut short (power cut, killed process) before they start, instead of refusing |
-| ☐ | Snapshots brought back by `migration down` |
+| ✓ | Snapshots brought back by `migration down`, from what each undone migration changes; when Runique can't read one, the command stops before touching the database |
+| ✓ | `changed_from` put back in the models by `migration down`; those it can't put back are listed |
 | ☐ | Tables already in the database without being recorded: checked, then recorded without being recreated |
-| ☐ | `migration down`: undoes the last migration, leaving nothing half done, and removes the generated migration; also removes a generated migration not applied yet. Done: the database goes back. Left: the files, and the compensation on MySQL |
+| ☐ | `migration status` displayed by Runique, with the state the other commands read; today, the display is SeaORM's |
+| ✓ | `eihwaz_migration` table: the migrations of each `migration up` under a version number, taken out by `migration down` |
+| ✓ | Messages written while the migrations run in the project's language |
+| ✓ | `migration down`: undoes the last migration, or the last `-n`, then removes their files and their lines in `lib.rs`, in one batch with the snapshots. A generated migration never applied is removed the same way |
+| ✓ | A migration written by hand keeps its file and its place in `lib.rs`: `migration down` names it, the next `migration up` applies it again |
+| ✓ | `migration down` that fails midway: the files follow what the database undid before the error, and the command shows both |
 | ✓ | `migration down` gives a value to the rows that no longer have one: a required column brought back, a column that becomes required again, a value added to an enum that leaves it. The column's default, otherwise the value is asked on the console before the database is touched; without an answer or a terminal, nothing is rolled back |
 | ✓ | One `runique` command at a time on a project: each command waits for its double and for those that would get in its way (locks of `migration/.runique/`, let go when the command ends, even killed). Run together: `makemigrations` or `migration status` with `create-superuser` or `runique test`, and `create-superuser` with `runique test`. A refused run writes nothing, except this folder, created at the first run |
 
