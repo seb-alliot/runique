@@ -2,7 +2,7 @@
 
 Ce qui reste à faire pour les deux prochaines versions. Un élément peut passer d'une version à l'autre en cours de route, s'il faut les livrer ensemble. La suite du projet est dans la [feuille de route](https://github.com/seb-alliot/runique/blob/main/docs/fr/ROADMAP.fr.md).
 
-**Dernière mise à jour** : 19 décembre 2026
+**Dernière mise à jour** : 31 décembre 2026
 
 ## 4.1 : infrastructure base de données (en cours)
 
@@ -107,6 +107,14 @@ La commande `runique` décidait du type de clé primaire et du moteur d'après s
 | ☐ | `get_or_create` : récupérer une ligne selon des conditions, ou la créer avec des valeurs par défaut |
 | ☐ | `update_or_create` : mettre à jour une ligne selon des conditions, ou la créer |
 | ☐ | `exists()` et `last()` |
+
+### Formulaires
+
+| État | Étape |
+|:---:|---|
+| ✓ | `CaptchaField` : un puzzle à résoudre avant l'envoi (glisser, déposer ou tourner), activé par `.with_captcha()` et vérifié par le serveur |
+| ✓ | Images du projet pour les puzzles : `.with_captcha_images("dossier")` |
+| ☐ | Captcha pour les personnes qui ne voient pas l'image : version définitive. Fait : un son avec des bips à compter |
 
 ### Limiteurs
 

@@ -2,7 +2,7 @@
 
 What remains for the next two versions. An item may move from one version to the other along the way, when they have to ship together. What comes next for the project is in the [roadmap](https://github.com/seb-alliot/runique/blob/main/docs/en/ROADMAP.md).
 
-**Last update**: December 19, 2026
+**Last update**: December 31, 2026
 
 ## 4.1: database infrastructure (in progress)
 
@@ -107,6 +107,14 @@ The `runique` command decided the primary key type and the engine from its own f
 | ☐ | `get_or_create`: fetch a row from conditions, or create it with default values |
 | ☐ | `update_or_create`: update a row from conditions, or create it |
 | ☐ | `exists()` and `last()` |
+
+### Forms
+
+| Status | Step |
+|:---:|---|
+| ✓ | `CaptchaField`: a puzzle to solve before sending (slide, drop or turn), enabled by `.with_captcha()` and checked by the server |
+| ✓ | The project's own images for the puzzles: `.with_captcha_images("folder")` |
+| ☐ | Captcha for people who can't see the image: final version. Done: a sound with beeps to count |
 
 ### Limiters
 

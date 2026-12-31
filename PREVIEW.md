@@ -1207,6 +1207,43 @@ The content must define the component of the same name, with a compatible signat
 
 **Migrate:** only if your code reads or changes the `fields` of a `Forms`. Differences and risks: [Helpers](/docs/en/formulaire/helpers), section "Reading and changing fields".
 
+### Captcha field: `CaptchaField`
+
+**Status:** In progress
+
+**Before**
+
+No captcha provided: against robots, only the hidden field of `.with_anti_bot()`.
+
+**After**
+
+A puzzle to solve, declared like the form's other fields:
+
+```rust
+// main.rs
+.middleware(|m| m.with_captcha())
+
+// the form
+form.field(&CaptchaField::slide("captcha").label("Verification"));
+```
+
+Three variants:
+
+- `CaptchaField::slide(…)`: a piece to slide to its hole;
+- `CaptchaField::place(…)`: a piece to drop on its hole, anywhere on the image;
+- `CaptchaField::rotate(…)`: a disc to turn until the image is whole again.
+
+The field is always required. The solution stays on the server, which checks the answer. A solved puzzle is good for one submission, and stays solved when another field is refused.
+
+- Images: drawn by Runique, or taken from a folder of the project with `.with_captcha_images("folder")`, which replaces `.with_captcha()` (JPEG, PNG, GIF, WebP). Startup stops when the folder is empty or a file is not an image.
+- Appearance: the `form.component.captcha` component, replaceable like those of the other fields.
+- Limits: 30 puzzles per minute and per IP address. Puzzles are kept in memory for 15 minutes: a restart loses them, and several instances don't share them.
+- JavaScript is needed to solve the puzzle.
+
+Still to be settled: the version for people who can't see the image. Today, a sound with beeps to count.
+
+**Migrate:** nothing to change. Without `.with_captcha()`, a form that holds this field shows an error in its place.
+
 ## Admin
 
 ### Admin pages are changed through components and blocks

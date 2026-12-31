@@ -1207,6 +1207,43 @@ Le contenu doit définir le composant du même nom, avec une signature compatibl
 
 **Migrer :** seulement si votre code lit ou modifie `fields` d'un `Forms`. Différences et risques : [Helpers](/docs/fr/formulaire/helpers), section « Accéder aux champs ».
 
+### Champ captcha : `CaptchaField`
+
+**Statut :** En cours
+
+**Avant**
+
+Aucun captcha fourni : contre les robots, seulement le champ caché de `.with_anti_bot()`.
+
+**Après**
+
+Un puzzle à résoudre, déclaré comme les autres champs du formulaire :
+
+```rust
+// main.rs
+.middleware(|m| m.with_captcha())
+
+// le formulaire
+form.field(&CaptchaField::slide("captcha").label("Vérification"));
+```
+
+Trois variantes :
+
+- `CaptchaField::slide(…)` : une pièce à glisser jusqu'à son trou ;
+- `CaptchaField::place(…)` : une pièce à déposer sur son trou, n'importe où dans l'image ;
+- `CaptchaField::rotate(…)` : un disque à tourner jusqu'à retrouver l'image entière.
+
+Le champ est toujours obligatoire. La solution reste sur le serveur, qui vérifie la réponse. Un puzzle résolu sert à un seul envoi et reste résolu si un autre champ est refusé.
+
+- Images : dessinées par Runique, ou prises dans un dossier du projet avec `.with_captcha_images("dossier")`, qui remplace `.with_captcha()` (JPEG, PNG, GIF, WebP). Le démarrage s'arrête si le dossier est vide ou si un fichier n'est pas une image.
+- Apparence : composant `form.component.captcha`, remplaçable comme celui des autres champs.
+- Limites : 30 puzzles par minute et par adresse IP. Les puzzles sont gardés 15 minutes en mémoire : un redémarrage les perd, et plusieurs instances ne les partagent pas.
+- JavaScript est nécessaire pour résoudre le puzzle.
+
+Reste à fixer : la version pour les personnes qui ne voient pas l'image. Aujourd'hui, un son avec des bips à compter.
+
+**Migrer :** rien à changer. Sans `.with_captcha()`, un formulaire qui contient ce champ affiche une erreur à sa place.
+
 ## Admin
 
 ### Les pages de l'admin se modifient par composants et par blocs
