@@ -137,7 +137,7 @@ fn hollow(pixel: Rgb<u8>) -> Rgb<u8> {
 /// Whether the pixel is in the piece: a square with a tab on its top and one
 /// on its right side.
 fn in_piece(x: u32, y: u32) -> bool {
-    let body = x < 40 && y >= 12;
+    let body = x < 40 && (12..PIECE_SIZE).contains(&y);
     let tab = |center_x: u32, center_y: u32| {
         let (dx, dy) = (x.abs_diff(center_x), y.abs_diff(center_y));
         dx * dx + dy * dy <= 81
