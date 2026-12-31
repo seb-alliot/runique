@@ -1,6 +1,7 @@
 //! Alone in its process: the global subscriber installs once, and
-//! `RUNIQUE_ENV` is read once. Development: the default level lets `debug`
-//! through, and `RUNIQUE_LOG_FILE` adds a file next to the configured one.
+//! `RUNIQUE_ENV` is read once. Development without `DEBUG`: the default level
+//! is `info`, the `debug` lines of Runique also pass, and `RUNIQUE_LOG_FILE`
+//! adds a file next to the configured one.
 //! Its twin, `log_subscriber_prod.rs`, is the other side.
 use std::path::Path;
 
@@ -19,7 +20,7 @@ fn read_files(dir: &Path, prefix: &str) -> String {
 }
 
 #[test]
-fn in_development_the_subscriber_lets_debug_through_and_writes_both_files() {
+fn in_development_the_subscriber_lets_the_debug_of_runique_through_and_writes_both_files() {
     let dir = std::env::temp_dir().join(format!("runique_log_dev_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -43,8 +44,10 @@ fn in_development_the_subscriber_lets_debug_through_and_writes_both_files() {
         "the configured file and the one of RUNIQUE_LOG_FILE each hold a guard"
     );
 
+    tracing::info!("marker-info-dev");
     tracing::debug!("marker-debug-dev");
-    tracing::trace!("marker-trace-dev");
+    tracing::debug!(target: "runique::log::forms", "marker-debug-runique");
+    tracing::trace!(target: "runique::log::forms", "marker-trace-runique");
 
     // A second installation is refused, and says so without any guard.
     assert!(RuniqueLog::new().init_subscriber().is_empty());
@@ -54,11 +57,15 @@ fn in_development_the_subscriber_lets_debug_through_and_writes_both_files() {
         ("app.log", read_files(&dir, "app.log")),
         ("env.log", read_files(&dir, "env.log")),
     ] {
-        assert!(content.contains("marker-debug-dev"), "{name}: {content}");
-        assert!(
-            !content.contains("marker-trace-dev"),
-            "{name} is too permissive: {content}"
-        );
+        for passes in ["marker-info-dev", "marker-debug-runique"] {
+            assert!(content.contains(passes), "{name} lacks {passes}: {content}");
+        }
+        for stays_out in ["marker-debug-dev", "marker-trace-runique"] {
+            assert!(
+                !content.contains(stays_out),
+                "{name} is too permissive, {stays_out} passed: {content}"
+            );
+        }
     }
 
     // `dev()` is on in this process: every category, at DEBUG.
